@@ -7,6 +7,7 @@
 <p align="center">
   <a href="https://github.com/33gsen/accela-android/releases"><img src="https://img.shields.io/github/v/release/33gsen/accela-android?style=for-the-badge&labelColor=140d11&color=E39AB0&logo=github&logoColor=F3D9E1" alt="Latest release" /></a>
   <a href="https://github.com/33gsen/accela-android/releases"><img src="https://img.shields.io/github/downloads/33gsen/accela-android/total?style=for-the-badge&labelColor=140d11&color=E39AB0" alt="Downloads" /></a>
+  <a href="https://discord.gg/8rCCzYytn"><img src="https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?style=for-the-badge&labelColor=140d11&logo=discord&logoColor=F3D9E1" alt="Join the ACCELA Discord" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-E39AB0?style=for-the-badge&labelColor=140d11" alt="GPL-3.0" /></a>
   <img src="https://img.shields.io/badge/Android%208%2B-arm64-E39AB0?style=for-the-badge&labelColor=140d11&logo=android&logoColor=F3D9E1" alt="Android 8+ · arm64" />
   <img src="https://img.shields.io/badge/AYN%20Thor-Companion-E39AB0?style=for-the-badge&labelColor=140d11" alt="AYN Thor Companion" />
@@ -27,6 +28,8 @@
 ACCELA is an Android app for PC games. You can search for a game, download it, keep installed games in a library, and see each game's size, build number and build date. It can check for newer builds and update a game in place. On the AYN Thor, the second display shows a Companion that follows the game on the main screen.
 
 It's a community-built port of the ACCELA desktop project (Enter The Wired). The app is an APK you install yourself. The interface is Material 3 Expressive, with a dark theme and rose accents by default and Material You as an option. It runs in English and Portuguese.
+
+> ACCELA is early in development. It's an experimental project maintained by one person, so expect rough edges and changes between releases.
 
 ---
 
@@ -69,6 +72,8 @@ The AYN Thor has two displays, and ACCELA uses both. The main screen shows the a
 ---
 
 ## Community
+
+Join the [ACCELA Discord](https://discord.gg/8rCCzYytn) for questions, bug reports and release news.
 
 Compatibility reports and runner configurations come from [EmuReady](https://www.emuready.com). ACCELA shows them on the game page, read-only. Reports are user-submitted, so they may be missing or out of date.
 
