@@ -201,8 +201,8 @@ class GameUpdatesCoordinator(
         val key = state.value.settings.hubcapApiKey
         if (key.isBlank()) {
             return UpdateFailure(
-                title = tr("No Hubcap API key", "Sem API key do Hubcap"),
-                body = tr("Add your key in Settings to download.", "Adicione sua key em Ajustes para baixar."),
+                title = tr("No Hubcap key", "Sem chave do Hubcap"),
+                body = tr("Add your key in Settings to download.", "Adicione sua chave em Ajustes para baixar."),
                 kind = HubcapErrorKind.MISSING_KEY,
             )
         }

@@ -646,7 +646,7 @@ private fun DepotHeroCard(job: DepotJob, compact: Boolean) {
         val url = job.headerUrl
         if (!url.isNullOrBlank() && !coverFailed) {
             AsyncImage(
-                model = ImageRequest.Builder(context).data(url).crossfade(280).build(),
+                model = remember(url, context) { ImageRequest.Builder(context).data(url).crossfade(280).build() },
                 contentDescription = tr("Cover of ${job.gameName}", "Capa de ${job.gameName}"),
                 contentScale = ContentScale.Crop,
                 onError = { coverFailed = true },

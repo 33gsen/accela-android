@@ -68,6 +68,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,6 +99,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tachibanalabs.accela.ui.components.pressScale
+import com.tachibanalabs.accela.ui.components.surfaceVisible
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
 import com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics
@@ -449,11 +451,12 @@ internal fun FocusActionGroup(
     )
     // Only for the short fetches: a job can take an hour, and its progress is on its own screen.
     val indeterminate = (cta == FocusCta.FETCHING || cta == FocusCta.UPDATE_FETCHING) && fill == null
-    val sweep = if (indeterminate && !reduced) {
+    // Read while drawing: the band moves without recomposing the button.
+    val sweep: State<Float>? = if (indeterminate && !reduced && surfaceVisible()) {
         val t = rememberInfiniteTransition(label = "cta-sweep")
-        t.animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart), label = "sweep").value
+        t.animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart), label = "sweep")
     } else {
-        0f
+        null
     }
 
     Row(
@@ -478,7 +481,7 @@ internal fun FocusActionGroup(
                     }
                     if (indeterminate) {
                         val band = size.width * 0.42f
-                        val x = -band + (size.width + band) * sweep
+                        val x = -band + (size.width + band) * (sweep?.value ?: 0f)
                         drawRect(
                             brush = Brush.horizontalGradient(
                                 listOf(fillColor.copy(alpha = 0f), fillColor, fillColor.copy(alpha = 0f)),

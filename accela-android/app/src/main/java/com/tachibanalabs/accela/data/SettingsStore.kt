@@ -53,9 +53,6 @@ interface SettingsRepository {
     suspend fun setMaxDownloads(value: Int): AppSettings =
         update { it.copy(maxDownloads = value.coerceIn(AppSettings.MIN_MAX_DOWNLOADS, AppSettings.MAX_MAX_DOWNLOADS)) }
 
-    suspend fun setAutoApplyGoldberg(enabled: Boolean): AppSettings =
-        update { it.copy(autoApplyGoldberg = enabled) }
-
     suspend fun setRunSteamless(enabled: Boolean): AppSettings =
         update { it.copy(runSteamless = enabled) }
 
@@ -192,7 +189,6 @@ class SettingsStore(
         val API_KEY = stringPreferencesKey("hubcap_api_key")
         val DESTINATION = stringPreferencesKey("destination")
         val MAX_DOWNLOADS = intPreferencesKey("max_downloads")
-        val AUTO_GOLDBERG = booleanPreferencesKey("auto_apply_goldberg")
         val RUN_STEAMLESS = booleanPreferencesKey("run_steamless")
         val AUTO_SKIP = booleanPreferencesKey("auto_skip_single_choice")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
@@ -234,7 +230,6 @@ class SettingsStore(
             destination = normalizeDestination(safeGet(Keys.DESTINATION, defaults.destination)),
             maxDownloads = safeGet(Keys.MAX_DOWNLOADS, defaults.maxDownloads)
                 .coerceIn(AppSettings.MIN_MAX_DOWNLOADS, AppSettings.MAX_MAX_DOWNLOADS),
-            autoApplyGoldberg = safeGet(Keys.AUTO_GOLDBERG, defaults.autoApplyGoldberg),
             runSteamless = safeGet(Keys.RUN_STEAMLESS, defaults.runSteamless),
             autoSkipSingleChoice = safeGet(Keys.AUTO_SKIP, defaults.autoSkipSingleChoice),
             dynamicColor = dynamicColor,
@@ -264,7 +259,6 @@ class SettingsStore(
         this[Keys.API_KEY] = s.hubcapApiKey
         this[Keys.DESTINATION] = s.destination
         this[Keys.MAX_DOWNLOADS] = s.maxDownloads
-        this[Keys.AUTO_GOLDBERG] = s.autoApplyGoldberg
         this[Keys.RUN_STEAMLESS] = s.runSteamless
         this[Keys.AUTO_SKIP] = s.autoSkipSingleChoice
         this[Keys.DYNAMIC_COLOR] = s.dynamicColor

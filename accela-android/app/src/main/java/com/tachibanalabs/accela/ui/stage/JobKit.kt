@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tachibanalabs.accela.ui.components.ScrollCenteredColumn
 import com.tachibanalabs.accela.ui.components.pressScale
+import com.tachibanalabs.accela.ui.components.surfaceVisible
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
 import com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics
@@ -172,7 +173,7 @@ internal fun LainOrb(gifRes: Int, ring: OrbRing, tint: Color, modifier: Modifier
                 trackStroke = stroke,
                 amplitude = { if (ring.still || reduced || it >= 0.97f) 0f else 1f },
                 wavelength = wavelength,
-                waveSpeed = if (reduced) 0.dp else wavelength / 2,
+                waveSpeed = if (reduced || !surfaceVisible()) 0.dp else wavelength / 2,
             )
             is OrbRing.Stopped -> CircularWavyProgressIndicator(
                 progress = { ring.at ?: 0f },

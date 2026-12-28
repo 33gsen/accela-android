@@ -138,6 +138,23 @@ class AppUpdateRepositoryTest {
     }
 
     @Test
+    fun `what was closed and read survives checks and restarts`() = runBlocking {
+        page("/latest.json", latestJson())
+        record.writeText("""{"checkedAtMs":1,"notifiedTag":"v1.6.0"}""")
+        assertNull("written before these fields existed", repository().record().seenVersionCode)
+        repository().apply {
+            markDismissed("v1.6.1")
+            markSeen(17)
+            markSeen(16)
+            check()
+        }
+        val later = repository().record()
+        assertEquals("v1.6.1", later.dismissedTag)
+        assertEquals("a downgrade forgets nothing", 17, later.seenVersionCode)
+        assertEquals("v1.6.0", later.notifiedTag)
+    }
+
+    @Test
     fun `two checks at once ask once`() = runBlocking {
         val asked = AtomicInteger()
         val gate = CompletableDeferred<Unit>()

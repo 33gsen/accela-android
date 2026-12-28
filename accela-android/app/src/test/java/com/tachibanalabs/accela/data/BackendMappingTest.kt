@@ -27,11 +27,11 @@ class BackendMappingTest {
     fun `hubcap exceptions map to the exact UI failure kinds`() {
         val missing = HubcapException.MissingApiKey().toHubcapFailure()
         assertEquals(UiHubcapErrorKind.MISSING_KEY, missing.kind)
-        assertTrue(missing.title.contains("API key"))
+        assertTrue(missing.title.contains("Hubcap key"))
 
         val unauthorized = HubcapException.Unauthorized("bad key").toHubcapFailure()
         assertEquals(UiHubcapErrorKind.UNAUTHORIZED, unauthorized.kind)
-        assertEquals("Invalid or missing API key", unauthorized.title)
+        assertEquals("Invalid or missing Hubcap key", unauthorized.title)
         assertTrue(unauthorized.technical!!.contains("HTTP 401"))
 
         assertEquals(UiHubcapErrorKind.FORBIDDEN, HubcapException.Forbidden().toHubcapFailure().kind)
@@ -47,7 +47,7 @@ class BackendMappingTest {
         val cf = HubcapException.CloudflareChallenge(status = 403, cfRay = "abc").toHubcapFailure()
         assertEquals(UiHubcapErrorKind.CLOUDFLARE, cf.kind)
         assertEquals("Hubcap asked for verification", cf.title)
-        assertTrue(cf.body.contains("not an API key error"))
+        assertTrue(cf.body.contains("Your Hubcap key is not the problem"))
         assertTrue(cf.technical!!.contains("cf-mitigated: challenge"))
 
         val timeout = HubcapException.Network(java.net.SocketTimeoutException("timeout"), isTimeout = true).toHubcapFailure()
@@ -76,7 +76,7 @@ class BackendMappingTest {
     fun `hubcap failures and formatting follow the selected language`() {
         try {
             AppText.setLanguageForTest(AppLanguage.PT_BR)
-            assertEquals("API key inválida ou ausente", HubcapException.Unauthorized("bad key").toHubcapFailure().title)
+            assertEquals("Chave do Hubcap inválida ou ausente", HubcapException.Unauthorized("bad key").toHubcapFailure().title)
             assertEquals("O Hubcap pediu verificação", HubcapException.CloudflareChallenge(status = 403).toHubcapFailure().title)
             assertEquals("Sem conexão com o Hubcap", HubcapException.Network(java.net.UnknownHostException("hubcapmanifest.com"), isTimeout = false).toHubcapFailure().title)
             assertEquals("1,00 KB", formatBytes(1024))
@@ -94,7 +94,6 @@ class BackendMappingTest {
             hubcapApiKey = "sk-roundtrip-123456",
             destination = "/sdcard/Games/Pc",
             maxDownloads = 8,
-            autoApplyGoldberg = false,
             runSteamless = false,
             autoSkipSingleChoice = false,
             dynamicColor = true,
@@ -125,7 +124,6 @@ class BackendMappingTest {
         assertEquals("sk-roundtrip-123456", ui.hubcapApiKey)
         assertEquals("/sdcard/Games/Pc", ui.destination)
         assertEquals(8, ui.maxDownloads)
-        assertFalse(ui.autoApplyGoldberg)
         assertFalse(ui.runSteamless)
         assertFalse(ui.autoSkipSingleChoice)
         assertEquals("dynamic", ui.themeMode)

@@ -598,7 +598,7 @@ fun AccelaSecretField(
     visible: Boolean,
     onToggleVisible: () -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = tr("Paste your Morrenus API key", "Cole sua API key do Morrenus"),
+    placeholder: String = tr("Your Hubcap key", "Sua chave do Hubcap"),
     enabled: Boolean = true,
     height: Dp = 56.dp,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
@@ -618,7 +618,7 @@ fun AccelaSecretField(
         trailing = {
             AccelaSmallIconButton(
                 icon = if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                contentDescription = if (visible) tr("Hide API key", "Ocultar API key") else tr("Show API key", "Mostrar API key"),
+                contentDescription = if (visible) tr("Hide Hubcap key", "Ocultar chave do Hubcap") else tr("Show Hubcap key", "Mostrar chave do Hubcap"),
                 onClick = onToggleVisible,
                 container = Color.Transparent,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -626,7 +626,7 @@ fun AccelaSecretField(
                 iconSize = 20.dp,
             )
         },
-        contentDescription = tr("Hubcap API key", "API key do Hubcap"),
+        contentDescription = tr("Hubcap key", "Chave do Hubcap"),
     )
 }
 

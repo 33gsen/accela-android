@@ -1,6 +1,7 @@
 package com.tachibanalabs.accela.ui.state
 
 import com.tachibanalabs.accela.data.update.AppUpdateFailure
+import com.tachibanalabs.accela.data.update.BundledNotes
 import com.tachibanalabs.accela.data.update.UpdateInfo
 
 /** What an error interrupted, so "Try again" repeats the right thing. */
@@ -23,6 +24,9 @@ sealed interface AppUpdatePhase {
     data class Failed(val kind: AppUpdateFailure, val step: AppUpdateStep) : AppUpdatePhase
 }
 
+/** What ACCELA says about itself on the whole main screen. */
+enum class AppUpdateMoment { WHATS_NEW, UPDATE }
+
 data class AppUpdateState(
     val phase: AppUpdatePhase = AppUpdatePhase.Idle,
     /** Latest published release, newer than this app or not. */
@@ -30,6 +34,12 @@ data class AppUpdateState(
     val newer: Boolean = false,
     val checkedAtMs: Long? = null,
     val engineVersion: String? = null,
+    /** On screen now. The phase goes on without it: closing it never stops a download. */
+    val moment: AppUpdateMoment? = null,
+    /** Wants to be on screen as soon as it interrupts nothing. */
+    val waiting: AppUpdateMoment? = null,
+    /** "What's new" of the running version. */
+    val ownNotes: BundledNotes? = null,
 ) {
     /** Something to install: drives the discreet mark in Settings. */
     val available: Boolean get() = newer && latest != null
@@ -69,6 +79,9 @@ fun AppUpdateState.on(event: AppUpdateEvent): AppUpdateState = when (event) {
                 event.downloaded -> AppUpdatePhase.Downloaded
                 else -> AppUpdatePhase.Available
             },
+            // The release was taken back: there is nothing left to offer.
+            moment = moment.takeIf { event.newer || it != AppUpdateMoment.UPDATE },
+            waiting = waiting.takeIf { event.newer || it != AppUpdateMoment.UPDATE },
         )
 
     is AppUpdateEvent.CheckFailed ->
@@ -105,3 +118,10 @@ fun AppUpdateState.on(event: AppUpdateEvent): AppUpdateState = when (event) {
             ),
         ) else this
 }
+
+/**
+ * Whether the main screen can give way to a moment that opens by itself: not over something the user
+ * opened or is typing. It waits and opens afterwards.
+ */
+fun quietForMoment(screenPushed: Boolean, detailOpen: Boolean, sheetOpen: Boolean, typing: Boolean): Boolean =
+    !screenPushed && !detailOpen && !sheetOpen && !typing

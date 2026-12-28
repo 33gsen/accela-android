@@ -170,7 +170,7 @@ fun CloudflareScreen(
         Spacer(Modifier.height(6.dp))
         AccelaBackHeader(
             title = tr("Verify Hubcap", "Verificar o Hubcap"),
-            subtitle = tr("Cloudflare challenge · your API key is fine", "Desafio Cloudflare · sua API key está ok"),
+            subtitle = tr("Cloudflare challenge · your Hubcap key is fine", "Desafio Cloudflare · sua chave do Hubcap está ok"),
             onBack = onClose,
             actions = {
                 FilledTonalIconButton(

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -28,11 +29,14 @@ import com.tachibanalabs.accela.data.update.GitHubReleases
 import com.tachibanalabs.accela.data.update.UpdateHttp
 import com.tachibanalabs.accela.service.AndroidAppUpdatePlatform
 import com.tachibanalabs.accela.ui.i18n.tr
+import com.tachibanalabs.accela.ui.stage.StageDisplayInfo
 import com.tachibanalabs.accela.ui.stage.StageDisplays
 import com.tachibanalabs.accela.ui.theme.AccentPreset
 import com.tachibanalabs.accela.ui.theme.ThemeMode
 import com.tachibanalabs.accela.service.AccelaDownloads
 import com.tachibanalabs.accela.service.DownloadControl
+import com.tachibanalabs.accela.service.ProgressNotice
+import com.tachibanalabs.accela.service.ProgressNoticeGate
 import com.tachibanalabs.accela.util.StoragePaths
 import com.tachibanalabs.accela.util.StorageProbe
 import kotlinx.coroutines.CancellationException
@@ -46,6 +50,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,11 +79,16 @@ class AppController(
     private val _state = MutableStateFlow(AppUiState())
     val state: StateFlow<AppUiState> = _state.asStateFlow()
 
+    /** Console lines, apart from [state]: a chatty engine must not redraw the screens around it. */
+    private val logBuffer = LogBuffer(scope)
+    val logs: StateFlow<List<LogLine>> = logBuffer.lines
+
+    private val progressNotices = ProgressNoticeGate(clock = SystemClock::elapsedRealtime)
+
     private var logSeq = 0L
     private var jobSeq = 0L
     private var runJob: Job? = null
     private var searchJob: Job? = null
-    private var clockJob: Job? = null
     private var demoApplied = false
     private var searchSeq = 0
 
@@ -160,12 +170,6 @@ class AppController(
             backend.settings.collect { s -> _state.update { it.copy(settings = s) } }
         }
         scope.launch { refreshAll() }
-        scope.launch {
-            while (true) {
-                _state.update { it.copy(clock = nowHm()) }
-                delay(20_000)
-            }
-        }
     }
 
     /** Releases coroutines and backend resources (called by [AppViewModel.onCleared]). */
@@ -173,7 +177,6 @@ class AppController(
         DownloadControl.onCancel = null
         runJob?.cancel()
         searchJob?.cancel()
-        clockJob?.cancel()
         AccelaDownloads.stop(appContext)
         backend.dispose()
         scope.cancel()
@@ -192,7 +195,29 @@ class AppController(
         refreshHubcapAccount(silent = true)
     }
 
+    /** Package manager, display, notification and storage lookups: binder and disk, never on main. */
     suspend fun refreshDevice() {
+        val facts = withContext(Dispatchers.IO) { readDevice() }
+        _state.update {
+            it.copy(
+                versionName = facts.versionName,
+                displays = facts.displays,
+                permission = facts.permission,
+                storageFreeBytes = facts.freeBytes,
+                storageTotalBytes = facts.totalBytes,
+            )
+        }
+    }
+
+    private class DeviceFacts(
+        val versionName: String,
+        val displays: List<StageDisplayInfo>,
+        val permission: PermissionState,
+        val freeBytes: Long?,
+        val totalBytes: Long?,
+    )
+
+    private fun readDevice(): DeviceFacts {
         val pm = appContext.packageManager
         val version = runCatching { pm.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "0.1.0"
         val displays = runCatching { StageDisplays.all(appContext) }.getOrDefault(emptyList())
@@ -210,22 +235,12 @@ class AppController(
             notifications = notif,
             targetSdk = appContext.applicationInfo.targetSdkVersion,
         )
-        val (free, total) = withContext(Dispatchers.IO) {
-            runCatching {
-                val path = StorageProbe.TARGET_DIR
-                val stat = StatFs(if (File(path).exists()) path else Environment.getExternalStorageDirectory().absolutePath)
-                stat.availableBytes to stat.totalBytes
-            }.getOrDefault(null to null)
-        }
-        _state.update {
-            it.copy(
-                versionName = version,
-                displays = displays,
-                permission = perms,
-                storageFreeBytes = free,
-                storageTotalBytes = total,
-            )
-        }
+        val (free, total) = runCatching {
+            val path = StorageProbe.TARGET_DIR
+            val stat = StatFs(if (File(path).exists()) path else Environment.getExternalStorageDirectory().absolutePath)
+            stat.availableBytes to stat.totalBytes
+        }.getOrDefault(null to null)
+        return DeviceFacts(version, displays, perms, free, total)
     }
 
     suspend fun refreshEngine() {
@@ -261,14 +276,13 @@ class AppController(
     fun appendLog(module: String, level: LogLevel, message: String) {
         val clean = sanitizeLogLine(message, _state.value.settings.hubcapApiKey)
         val line = LogLine(id = ++logSeq, time = nowTime(), module = EngineCopy.module(module), level = level, message = clean)
-        _state.update { st -> st.copy(logs = (st.logs + line).takeLast(MAX_LOGS)) }
+        logBuffer.append(line)
     }
 
-    fun clearLogs() {
-        _state.update { it.copy(logs = emptyList()) }
-    }
+    fun clearLogs() = logBuffer.clear()
 
-    fun logsAsText(): String = _state.value.logs.joinToString("\n") { "${it.time} ${it.module} ${it.level.tag} ${it.message}" }
+    /** Every line so far, including the ones a console hasn't drawn yet. */
+    fun logsAsText(): String = logBuffer.snapshot().joinToString("\n") { "${it.time} ${it.module} ${it.level.tag} ${it.message}" }
 
     // =========================================================================================
     // Queue / jobs
@@ -339,7 +353,6 @@ class AppController(
                 fromBuild = request.fromBuild,
                 toBuild = request.ready.toBuild,
                 availableDepotIds = request.ready.availableDepotIds,
-                keepGoldberg = request.game.goldberg,
                 keepSteamless = request.game.steamless,
             ),
         )
@@ -448,6 +461,8 @@ class AppController(
         val st = _state.value
         val job = st.jobs.firstOrNull { it.id == jobId } ?: return
         if (job.status != JobStatus.RUNNING) return
+        val notice = ProgressNotice(job.id, job.titleLabel, job.progress, job.detail, st.settings.notificationsEnabled)
+        if (!progressNotices.shouldSend(notice)) return
         AccelaDownloads.update(
             context = appContext,
             jobId = job.id,
@@ -483,6 +498,7 @@ class AppController(
             )
         }
         val startSettings = _state.value.settings
+        progressNotices.reset()
         AccelaDownloads.start(
             context = appContext,
             jobId = started.id,
@@ -492,9 +508,10 @@ class AppController(
         )
         runJob = scope.launch {
             try {
-                engine.run(started, _state.value.settings, nextQueuedName).collect { event ->
-                    handleEngineEvent(started.id, event)
-                }
+                engine.run(started, _state.value.settings, nextQueuedName)
+                    .coalesceTicks()
+                    .flowOn(Dispatchers.Default)
+                    .collect { event -> handleEngineEvent(started.id, event) }
             } catch (c: CancellationException) {
                 throw c
             } catch (t: Throwable) {
@@ -843,29 +860,39 @@ class AppController(
     /** Saves the key and validates it (health + stats). */
     fun saveAndTestKey(key: String) {
         val clean = key.trim()
+        // Before the save, so whoever waits for the result never reads the previous one.
+        if (clean.isNotEmpty()) markTesting()
         scope.launch {
-            backend.updateSettings { it.copy(hubcapApiKey = clean) }
-            testHubcap()
+            // Test what was just saved: `state` only receives the new settings a moment later, and
+            // reading it here made the very first key fail as if none had been pasted.
+            val saved = backend.updateSettings { it.copy(hubcapApiKey = clean) }
+            testKey(saved)
         }
     }
 
-    fun testHubcap() {
-        val key = _state.value.settings.hubcapApiKey
+    fun testHubcap() = testKey(_state.value.settings)
+
+    private fun markTesting() {
+        _state.update { st -> st.copy(hubcap = st.hubcap.copy(testState = TestState.TESTING, testMessage = tr("Testing your Hubcap key…", "Testando sua chave do Hubcap…"))) }
+    }
+
+    private fun testKey(settings: AppSettings) {
+        val key = settings.hubcapApiKey
         scope.launch {
             if (key.isBlank()) {
                 _state.update { st ->
                     st.copy(
                         hubcap = st.hubcap.copy(
                             testState = TestState.ERROR,
-                            testMessage = tr("Paste your Morrenus API key to connect.", "Cole sua API key do Morrenus para conectar."),
+                            testMessage = tr("Paste your Hubcap key to connect.", "Cole sua chave do Hubcap para conectar."),
                             account = HubcapAccount(status = HubcapStatus.NO_KEY),
                         ),
                     )
                 }
                 return@launch
             }
-            _state.update { st -> st.copy(hubcap = st.hubcap.copy(testState = TestState.TESTING, testMessage = tr("Testing API key…", "Testando API key…"))) }
-            appendLog("hubcap.api", LogLevel.INFO, "Testando API key ${_state.value.settings.maskedKey()}")
+            markTesting()
+            appendLog("hubcap.api", LogLevel.INFO, "Testando API key ${settings.maskedKey()}")
             try {
                 val account = backend.hubcapTest(key)
                 _state.update { st ->
@@ -903,7 +930,20 @@ class AppController(
                 throw c
             } catch (t: Throwable) {
                 _state.update { st ->
-                    st.copy(hubcap = st.hubcap.copy(testState = TestState.ERROR, testMessage = tr("No connection to Hubcap. Check your internet connection.", "Sem conexão com o Hubcap. Verifique sua internet.")))
+                    st.copy(
+                        hubcap = st.hubcap.copy(
+                            testState = TestState.ERROR,
+                            testMessage = tr("No connection to Hubcap. Check your internet connection.", "Sem conexão com o Hubcap. Verifique sua internet."),
+                            // An older "key refused" must not outlive a test that never got an answer.
+                            account = st.hubcap.account.copy(
+                                status = HubcapStatus.OFFLINE,
+                                errorKind = HubcapErrorKind.NETWORK,
+                                errorTitle = tr("No connection to Hubcap", "Sem conexão com o Hubcap"),
+                                errorBody = tr("Check your internet connection.", "Verifique sua internet."),
+                                lastCheck = nowHm(),
+                            ),
+                        ),
+                    )
                 }
             }
         }
@@ -963,8 +1003,8 @@ class AppController(
                         results = emptyList(),
                         failure = HubcapFailure(
                             HubcapErrorKind.MISSING_KEY,
-                            tr("Connect your API key", "Conecte sua API key"),
-                            tr("Hubcap search uses the Morrenus API key. Paste it in Settings → Hubcap Account.", "A busca no Hubcap usa a API key do Morrenus. Cole em Ajustes → Conta Hubcap."),
+                            tr("Connect your Hubcap key", "Conecte sua chave do Hubcap"),
+                            tr("Search and downloads use your Hubcap key. Paste it in Settings → Account.", "A busca e os downloads usam a sua chave do Hubcap. Cole em Ajustes → Conta."),
                         ),
                         lastSearchedQuery = query,
                     ),
@@ -1007,7 +1047,7 @@ class AppController(
                             lastCheck = nowHm(),
                         ),
                         testState = if (s.hubcap.testState == TestState.ERROR) TestState.OK else s.hubcap.testState,
-                        testMessage = if (s.hubcap.testState == TestState.ERROR) tr("Connected · valid API key", "Conectado · API key válida") else s.hubcap.testMessage,
+                        testMessage = if (s.hubcap.testState == TestState.ERROR) tr("Connected · valid key", "Conectado · chave válida") else s.hubcap.testMessage,
                     ),
                 )
             }
@@ -1086,8 +1126,8 @@ class AppController(
                     hubcap = s.hubcap.copy(
                         downloadFailure = HubcapFailure(
                             HubcapErrorKind.MISSING_KEY,
-                            tr("No Hubcap API key", "Sem API key do Hubcap"),
-                            tr("Add your key in Settings to download.", "Adicione sua key em Ajustes para baixar."),
+                            tr("No Hubcap key", "Sem chave do Hubcap"),
+                            tr("Add your key in Settings to download.", "Adicione sua chave em Ajustes para baixar."),
                         ),
                         downloadFailureAppId = result.appId,
                     ),
@@ -1220,8 +1260,6 @@ class AppController(
 
     fun setMaxDownloads(value: Int) = updateSettings { it.copy(maxDownloads = value.coerceIn(1, 16)) }
 
-    fun setAutoGoldberg(enabled: Boolean) = updateSettings { it.copy(autoApplyGoldberg = enabled) }
-
     fun setRunSteamless(enabled: Boolean) = updateSettings { it.copy(runSteamless = enabled) }
 
     fun setAutoSkip(enabled: Boolean) = updateSettings { it.copy(autoSkipSingleChoice = enabled) }
@@ -1350,7 +1388,7 @@ class AppController(
                 errorCode = "CONNECTION_TIMEOUT",
             )
         }
-        if (_state.value.logs.isEmpty()) {
+        if (logBuffer.isEmpty) {
             val stamp = now - 60_000
             if (done) {
                 appendDemoLog(stamp, "core.process", LogLevel.INFO, "Iniciando 1002300.zip")
@@ -1377,11 +1415,7 @@ class AppController(
 
     private fun appendDemoLog(millis: Long, module: String, level: LogLevel, message: String) {
         val line = LogLine(id = ++logSeq, time = nowTime(millis), module = EngineCopy.module(module), level = level, message = message)
-        _state.update { st -> st.copy(logs = (st.logs + line).takeLast(MAX_LOGS)) }
-    }
-
-    companion object {
-        private const val MAX_LOGS = 600
+        logBuffer.append(line)
     }
 }
 

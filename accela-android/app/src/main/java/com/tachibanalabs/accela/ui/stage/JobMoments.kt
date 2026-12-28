@@ -55,6 +55,7 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -82,6 +83,7 @@ import com.tachibanalabs.accela.R
 import com.tachibanalabs.accela.ui.components.LainGifs
 import com.tachibanalabs.accela.ui.components.PressDefaults
 import com.tachibanalabs.accela.ui.components.expressiveClickable
+import com.tachibanalabs.accela.ui.components.surfaceVisible
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.runner.nextStep
 import com.tachibanalabs.accela.ui.runner.stageOpenLabel
@@ -346,6 +348,7 @@ private fun WavyBar(known: Boolean, progress: State<Float>, paused: Boolean, col
             color = colors.accent,
             trackColor = track,
             amplitude = { if (paused || reduced || it <= 0.03f || it >= 0.97f) 0f else 1f },
+            waveSpeed = if (surfaceVisible()) WavyProgressIndicatorDefaults.LinearDeterminateWavelength else 0.dp,
         )
     } else {
         LinearWavyProgressIndicator(modifier = modifier, color = colors.accent, trackColor = track)

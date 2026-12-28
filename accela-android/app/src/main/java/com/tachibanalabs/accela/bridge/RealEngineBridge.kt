@@ -256,8 +256,7 @@ class RealEngineBridge(
                 if (!gameName.isNullOrBlank()) { add("--game-name"); add(gameName) }
                 add("--events-file"); add(eventsFile.absolutePath)
                 add("--max-downloads"); add(settings.maxDownloads.toString())
-                if (settings.runSteamless || job.update?.keepSteamless == true) add("--steamless") else add("--no-steamless")
-                if (settings.autoApplyGoldberg || job.update?.keepGoldberg == true) add("--apply-goldberg") else add("--no-goldberg")
+                addAll(downloadPostProcessArgs(settings, job))
             }
 
             emit(

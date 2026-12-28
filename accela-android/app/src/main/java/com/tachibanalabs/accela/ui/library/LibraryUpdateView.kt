@@ -14,6 +14,7 @@ import com.tachibanalabs.accela.ui.state.UpdatesUiState
 import com.tachibanalabs.accela.ui.state.approxSize
 import com.tachibanalabs.accela.ui.state.formatBuildDate
 import com.tachibanalabs.accela.ui.state.formatWhen
+import com.tachibanalabs.accela.ui.state.versionJobs
 
 /** What the version line of a game is saying right now. */
 enum class UpdateTone { QUIET, CURRENT, AVAILABLE, BUSY, FAILED }
@@ -46,15 +47,7 @@ data class LibraryUpdates(
     companion object {
         fun from(state: AppUiState) = LibraryUpdates(
             ui = state.updates,
-            jobs = state.jobs.filter { it.isUpdate && it.destinationOverride != null }.associate { job ->
-                job.destinationOverride.orEmpty() to job.copy(
-                    progress = job.progress?.let { (it * 100).toInt() / 100f },
-                    bytesDone = 0L,
-                    speedBps = 0L,
-                    elapsedMs = 0L,
-                    detail = "",
-                )
-            },
+            jobs = state.jobs.versionJobs().associateBy { it.destinationOverride.orEmpty() },
             canCheck = state.engine.available && !state.hasActive,
             finishedJobId = state.lastFinished?.takeIf { it.status == JobStatus.DONE }?.id,
             stopped = stoppedBy(state.lastFinished),

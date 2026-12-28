@@ -4,13 +4,18 @@ Releases are produced by [`.github/workflows/release.yml`](../.github/workflows/
 tag `vX.Y.Z` is pushed. The tag must match `versionName` in
 `accela-android/app/build.gradle.kts`, and `versionCode` must be higher than the previous release's.
 
+Every version ships its user-facing notes. The app embeds the current version's notes for its What's
+New screen; the app build and the release workflow both fail without the two files.
+
 ## Before tagging
 
 1. Bump `versionName` and `versionCode` in `accela-android/app/build.gradle.kts`.
    The version name must be `MAJOR.MINOR.PATCH`; the workflow refuses a mismatched tag.
 2. Write the user-facing notes in `release/notes/<version>.en.md` and
    `release/notes/<version>.pt-BR.md`. They are embedded in `latest.json` (max 20,000 characters each,
-   the in-app limit) and combined into the GitHub Release body.
+   the in-app limit) and combined into the GitHub Release body. The app also packages them inside the
+   APK, so they must exist before building. The build fails if either file is missing, empty or over
+   the limit.
 3. Run the checks locally (`./gradlew :app:testDebugUnitTest`), then tag:
 
    ```bash

@@ -2,7 +2,24 @@
 
 ACCELA Android uses semantic version names (`MAJOR.MINOR.PATCH`) and increasing Android `versionCode`s.
 User-facing release notes live under [`release/notes/`](release/notes/). Each GitHub Release embeds them
-in its body and in `latest.json` (English and Português).
+in its body and in `latest.json` (English and Português). The app bundles the current version's notes for
+its What's New screen, so every release must include them.
+
+## 1.6.1
+
+- **Updates on screen.** A new version opens its own page with the notes and the download and install
+  flow. “Later” is remembered for that version; Settings → Updates and the notification open the same
+  page.
+- **What's new after an update.** The first launch of a new version shows its notes, bundled in the app
+  for offline reading. Settings → Updates keeps them available.
+- **Compatibility is automatic.** Every download and update applies it; the manual Apply compatibility
+  and Remove compatibility controls are gone. Preparation stays optional.
+- **Smoother on phones and Thor.** GIFs use Android's decoder on Android 9+ and pause off-screen; hidden
+  tabs and the Thor's second screen do less work, and progress and log updates are less frequent.
+- **A clearer Hubcap start.** Search explains Hubcap and how to get a key when none is set; Settings →
+  Account has the same help, and the first saved key is tested straight away.
+
+Full notes: [English](release/notes/1.6.1.en.md) · [Português](release/notes/1.6.1.pt-BR.md).
 
 ## 1.6.0
 

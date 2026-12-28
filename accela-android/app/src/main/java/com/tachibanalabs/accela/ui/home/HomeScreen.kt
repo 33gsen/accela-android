@@ -3,6 +3,7 @@
 
 package com.tachibanalabs.accela.ui.home
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tachibanalabs.accela.ui.components.expressiveClickable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -13,6 +14,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import com.tachibanalabs.accela.ui.components.LocalDockInsets
+import com.tachibanalabs.accela.ui.state.LogLine
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
 import com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics
@@ -143,6 +145,7 @@ import com.tachibanalabs.accela.ui.theme.eyebrowSmall
 import com.tachibanalabs.accela.ui.theme.eyebrow
 import com.tachibanalabs.accela.ui.theme.stateTitle
 import com.tachibanalabs.accela.util.StoragePaths
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /** Callbacks Home needs from the shell (navigation, Palco, snackbar). */
@@ -298,6 +301,7 @@ fun HomeScreen(
                 // while the Companion is active.
                 HomeMode.PROCESSING, HomeMode.SUCCESS, HomeMode.ERROR -> HomeCompanionControl(
                     state = state,
+                    logs = controller.logs,
                     landscape = landscape,
                     onOpenQueue = { showQueue = true },
                     onOpenConsole = { showConsole = true },
@@ -337,8 +341,9 @@ fun HomeScreen(
 
     // ---- Console sheet ----
     if (showConsole) {
+        val lines by controller.logs.collectAsStateWithLifecycle()
         ConsoleSheet(
-            lines = state.logs,
+            lines = lines,
             onDismiss = { showConsole = false },
             onCopyAll = {
                 copyText(context, controller.logsAsText(), "accela.log")
@@ -868,12 +873,14 @@ private fun StageHint(
 @Composable
 private fun HomeCompanionControl(
     state: AppUiState,
+    logs: StateFlow<List<LogLine>>,
     landscape: Boolean,
     onOpenQueue: () -> Unit,
     onOpenConsole: () -> Unit,
     onCopyConsole: () -> Unit,
     onPickZip: () -> Unit,
 ) {
+    val tail by logs.collectAsStateWithLifecycle()
     val c = MaterialTheme.colorScheme
     val queueCard: @Composable (Modifier) -> Unit = { m ->
         Surface(
@@ -991,7 +998,7 @@ private fun HomeCompanionControl(
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                val lines = state.logs.takeLast(if (landscape) 9 else 7)
+                val lines = tail.takeLast(if (landscape) 9 else 7)
                 if (lines.isEmpty()) {
                     Text(
                         text = tr("Waiting for the engine…", "Aguardando o motor…"),

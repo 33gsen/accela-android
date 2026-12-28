@@ -4,8 +4,10 @@ import com.tachibanalabs.accela.data.update.AppUpdatePolicy
 import com.tachibanalabs.accela.data.update.AppUpdateRepository
 import com.tachibanalabs.accela.data.update.AppUpdateException
 import com.tachibanalabs.accela.data.update.AppUpdateFailure
+import com.tachibanalabs.accela.data.update.BundledNotes
 import com.tachibanalabs.accela.data.update.UpdateInfo
 import com.tachibanalabs.accela.data.update.UpdateRecord
+import com.tachibanalabs.accela.data.update.WhatsNewPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -46,12 +48,19 @@ interface AppUpdatePlatform {
     fun notify(info: UpdateInfo)
     fun cancelNotification()
     fun engineVersion(): String?
+
+    /** Android has replaced this app with another version since it was first installed. */
+    fun updatedBefore(): Boolean
+
+    /** Blocking. The release notes this APK was built with. */
+    fun bundledNotes(): BundledNotes?
 }
 
 /**
- * ACCELA's own updates. A silent check runs when the app is opened (at most once a day) and only
- * ever adds a discreet notice; downloading and installing start from a tap, and Android always
- * asks before replacing the app.
+ * ACCELA's own updates. A silent check runs when the app is opened (at most once a day). A new
+ * release opens on screen once, until the user closes it; downloading and installing start from a
+ * tap, and Android always asks before replacing the app. The first launch of a new version opens
+ * its "What's new", once.
  */
 class AppUpdateCoordinator(
     private val scope: CoroutineScope,
@@ -75,18 +84,30 @@ class AppUpdateCoordinator(
     /** The user was sent to Android's settings to allow installs; continue once they are back. */
     private var awaitingPermission = false
 
+    /** The update was closed while it was working: come back if it ends up needing the user. */
+    private var closedWhileBusy = false
+
+    /** "What's new" was read on this visit: a second full screen right after it would be too much. */
+    private var readThisVisit = false
+
     private val current: AppUpdateState get() = state.value.appUpdate
 
     private val restored: Job = scope.launch {
         val record = repository.record()
         val engine = withContext(io) { platform.engineVersion() }
+        val notes = withContext(io) { platform.bundledNotes() }
         val done = record.takeIf { it.checkedAtMs > 0L }?.let { answer(it) }
         state.update { st ->
             val now = st.appUpdate
             // A check the user already started wins over what was on disk.
-            st.copy(appUpdate = (if (done != null && now.phase == AppUpdatePhase.Idle) now.on(done) else now).copy(engineVersion = engine))
+            st.copy(appUpdate = (if (done != null && now.phase == AppUpdatePhase.Idle) now.on(done) else now).copy(engineVersion = engine, ownNotes = notes))
         }
         if (!current.available) forgetUpdate()
+        when (WhatsNewPolicy.onLaunch(record.seenVersionCode, platform.versionCode, withContext(io) { platform.updatedBefore() })) {
+            WhatsNewPolicy.Launch.SHOW -> if (notes != null) edit { it.copy(waiting = AppUpdateMoment.WHATS_NEW) }
+            WhatsNewPolicy.Launch.REMEMBER -> repository.markSeen(platform.versionCode)
+            WhatsNewPolicy.Launch.NOTHING -> Unit
+        }
     }
 
     private suspend fun answer(record: UpdateRecord): AppUpdateEvent.CheckDone {
@@ -106,7 +127,9 @@ class AppUpdateCoordinator(
         withContext(io) { repository.clearDownloads() }
     }
 
-    private fun send(event: AppUpdateEvent) = state.update { it.copy(appUpdate = it.appUpdate.on(event)) }
+    private fun edit(change: (AppUpdateState) -> AppUpdateState) = state.update { it.copy(appUpdate = change(it.appUpdate)) }
+
+    private fun send(event: AppUpdateEvent) = edit { it.on(event) }
 
     // ---- app lifecycle --------------------------------------------------------------------------
 
@@ -117,6 +140,7 @@ class AppUpdateCoordinator(
 
     fun onBackground() {
         foreground = false
+        readThisVisit = false
     }
 
     /** Back from another screen of Android (its settings or its installer). */
@@ -133,11 +157,79 @@ class AppUpdateCoordinator(
         }
     }
 
+    // ---- on screen ------------------------------------------------------------------------------
+
+    /** Asks for the main screen when there is an update to show; the shell opens it when it can. */
+    private suspend fun offer(asked: Boolean) {
+        val dismissed = repository.record().dismissedTag
+        val autoCheck = savedSettings().autoCheckUpdates
+        edit { st ->
+            val free = st.moment == null && (asked || (st.waiting == null && !st.busy && !readThisVisit))
+            if (free && AppUpdatePolicy.shouldOffer(asked, autoCheck, st.latest, dismissed, st.available)) {
+                st.copy(waiting = AppUpdateMoment.UPDATE)
+            } else {
+                st
+            }
+        }
+    }
+
+    /** Opens what was waiting. Called by the shell once nothing would be interrupted. */
+    fun openWaiting() {
+        current.waiting?.let(::open)
+    }
+
+    fun openUpdate() {
+        if (current.available) open(AppUpdateMoment.UPDATE)
+    }
+
+    fun openWhatsNew() {
+        if (current.ownNotes != null) open(AppUpdateMoment.WHATS_NEW)
+    }
+
+    private fun open(moment: AppUpdateMoment) {
+        edit { st -> st.copy(moment = moment, waiting = st.waiting.takeIf { it != moment }) }
+        when (moment) {
+            AppUpdateMoment.UPDATE -> closedWhileBusy = false
+            // Remembered as soon as it is on screen: not even a killed process shows it twice.
+            AppUpdateMoment.WHATS_NEW -> scope.launch { repository.markSeen(platform.versionCode) }
+        }
+    }
+
+    /** "Later", back or "Continue". A download goes on by itself. */
+    fun close() {
+        val st = current
+        when (st.moment ?: return) {
+            AppUpdateMoment.UPDATE -> {
+                closedWhileBusy = st.phase is AppUpdatePhase.Downloading || st.phase == AppUpdatePhase.Installing
+                st.latest?.let { scope.launch { repository.markDismissed(it.tag) } }
+            }
+            AppUpdateMoment.WHATS_NEW -> readThisVisit = true
+        }
+        edit { it.copy(moment = null) }
+    }
+
+    /** The update notification was tapped. */
+    fun onNotificationOpened() {
+        scope.launch {
+            restored.join()
+            offer(asked = true)
+        }
+    }
+
+    /** What the user started and then closed stopped: it needs them again. */
+    private fun comeBack() {
+        if (!closedWhileBusy) return
+        closedWhileBusy = false
+        edit { if (it.moment == null && it.available) it.copy(waiting = AppUpdateMoment.UPDATE) else it }
+    }
+
     // ---- check ----------------------------------------------------------------------------------
 
     private suspend fun checkSilently() {
         restored.join()
         val settings = savedSettings()
+        // Known since an earlier check: no need to wait for the next one.
+        offer(asked = false)
         val now = clock()
         if (!AppUpdatePolicy.shouldAutoCheck(settings.autoCheckUpdates, platform.online(), current.checkedAtMs ?: 0L, lastSilentTryMs, now)) return
         if (current.busy) return
@@ -149,6 +241,7 @@ class AppUpdateCoordinator(
         }
         send(answer(check.record))
         afterCheck()
+        offer(asked = false)
         val latest = current.latest
         if (AppUpdatePolicy.shouldNotify(savedSettings().notifyUpdates, platform.canNotify(), latest, check.record.notifiedTag, current.available)) {
             platform.notify(latest!!)
@@ -171,6 +264,7 @@ class AppUpdateCoordinator(
             afterCheck()
             // The user is looking at it: a notification about the same version would be noise.
             current.latest?.takeIf { current.available }?.let { repository.markNotified(it.tag) }
+            offer(asked = true)
         }
     }
 
@@ -187,6 +281,7 @@ class AppUpdateCoordinator(
 
     fun download() {
         val info = current.latest ?: return
+        closedWhileBusy = false
         send(AppUpdateEvent.DownloadStarted)
         if (current.phase !is AppUpdatePhase.Downloading) return
         downloadJob = scope.launch {
@@ -206,12 +301,17 @@ class AppUpdateCoordinator(
                 send(AppUpdateEvent.DownloadDone)
                 log(LogLevel.OK, "update ${info.tag} downloaded and verified")
                 // Android blocks windows opened from the background; the button stays there.
-                if (foreground && !gameJobRunning()) install()
+                when {
+                    gameJobRunning() -> closedWhileBusy = false
+                    foreground -> install()
+                    else -> comeBack()
+                }
             } catch (c: CancellationException) {
                 throw c
             } catch (e: AppUpdateException) {
                 log(LogLevel.ERROR, "update ${info.tag}: ${e.kind} (${e.message})")
                 send(AppUpdateEvent.DownloadFailed(e.kind))
+                comeBack()
             }
         }
     }
@@ -234,18 +334,24 @@ class AppUpdateCoordinator(
             if (problem != null || apk == null) {
                 withContext(io) { repository.clearDownloads() }
                 send(AppUpdateEvent.InstallFailed(problem ?: AppUpdateFailure.HASH))
+                comeBack()
                 return@launch
             }
             if (!platform.canInstall()) {
                 send(AppUpdateEvent.InstallFailed(AppUpdateFailure.PERMISSION))
+                comeBack()
                 return@launch
             }
             when (val outcome = platform.install(apk)) {
                 InstallOutcome.Success -> forgetUpdate()
-                InstallOutcome.Dismissed -> send(AppUpdateEvent.InstallDismissed)
+                InstallOutcome.Dismissed -> {
+                    closedWhileBusy = false
+                    send(AppUpdateEvent.InstallDismissed)
+                }
                 is InstallOutcome.Failed -> {
                     log(LogLevel.ERROR, "update ${info.tag}: installer ${outcome.kind}")
                     send(AppUpdateEvent.InstallFailed(outcome.kind))
+                    comeBack()
                 }
             }
         }

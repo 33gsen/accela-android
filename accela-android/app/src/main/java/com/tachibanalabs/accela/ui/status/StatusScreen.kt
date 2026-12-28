@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tachibanalabs.accela.R
 import com.tachibanalabs.accela.ui.components.AccelaBackHeader
 import com.tachibanalabs.accela.ui.components.ConsolePanel
@@ -185,7 +186,7 @@ fun StatusScreen(
         appendLine(tr("  permissions: files=${state.permission.storage || state.permission.allFiles} (allFiles=${state.permission.allFiles}) · notifications=${state.permission.notifications} · battery=${if (batteryOk) "unrestricted" else "optimized"}", "  permissões: arquivos=${state.permission.storage || state.permission.allFiles} (allFiles=${state.permission.allFiles}) · notificações=${state.permission.notifications} · bateria=${if (batteryOk) "sem otimização" else "otimizada"}"))
         appendLine()
         appendLine(tr("[hubcap] status=${state.hubcap.account.status} · user=${state.hubcap.account.username ?: "—"} · usage=${state.hubcap.account.dailyUsage}/${state.hubcap.account.dailyLimit} · total=${state.hubcap.account.totalCalls} · expires=${state.hubcap.account.expiresAt ?: "—"}", "[hubcap] status=${state.hubcap.account.status} · user=${state.hubcap.account.username ?: "—"} · uso=${state.hubcap.account.dailyUsage}/${state.hubcap.account.dailyLimit} · total=${state.hubcap.account.totalCalls} · expira=${state.hubcap.account.expiresAt ?: "—"}"))
-        appendLine(tr("  api key: ${if (state.settings.hasApiKey) state.settings.maskedKey() else "not configured"}", "  api key: ${if (state.settings.hasApiKey) state.settings.maskedKey() else "não configurada"}"))
+        appendLine(tr("  hubcap key: ${if (state.settings.hasApiKey) state.settings.maskedKey() else "not configured"}", "  chave do hubcap: ${if (state.settings.hasApiKey) state.settings.maskedKey() else "não configurada"}"))
         appendLine()
         if (!phoneDiag) appendLine(tr("[companion] second screen=${if (state.settings.secondScreenEnabled) "enabled" else "off (opt-in)"} · display=${state.stageDisplay?.let { "${it.displayId} ${it.widthPx}×${it.heightPx}" } ?: "not detected"}", "[companion] 2ª tela=${if (state.settings.secondScreenEnabled) "ligada" else "desligada (opt-in)"} · display=${state.stageDisplay?.let { "${it.displayId} ${it.widthPx}×${it.heightPx}" } ?: "não detectada"}"))
         appendLine()
@@ -257,7 +258,7 @@ fun StatusScreen(
                         HubcapStatus.CHECKING -> tr("Checking", "Verificando")
                         HubcapStatus.OFFLINE -> "Offline"
                         HubcapStatus.CLOUDFLARE -> "Cloudflare"
-                        HubcapStatus.NO_KEY -> tr("No key", "Sem key")
+                        HubcapStatus.NO_KEY -> tr("No key", "Sem chave")
                         HubcapStatus.UNKNOWN -> tr("Not checked", "Não verificado")
                     },
                     tone = when (acc.status) {
@@ -395,7 +396,7 @@ fun StatusScreen(
             DetailRow(Icons.Outlined.Person, tr("Account", "Conta"), acc.username ?: "—")
             if (acc.dailyLimit > 0) DetailRow(Icons.Outlined.Speed, tr("Today", "Hoje"), "${acc.dailyUsage} / ${acc.dailyLimit}")
             DetailRow(Icons.Outlined.Schedule, tr("Last health check", "Último health check"), acc.lastCheck ?: "—")
-            DetailRow(Icons.Outlined.Key, "API key", if (state.settings.hasApiKey) state.settings.maskedKey() else tr("Not configured", "Não configurada"), mono = state.settings.hasApiKey)
+            DetailRow(Icons.Outlined.Key, tr("Hubcap key", "Chave do Hubcap"), if (state.settings.hasApiKey) state.settings.maskedKey() else tr("Not configured", "Não configurada"), mono = state.settings.hasApiKey)
         }
     }
     val versionsSection: @Composable () -> Unit = {
@@ -418,8 +419,9 @@ fun StatusScreen(
         )
     }
     val console: @Composable () -> Unit = {
+        val lines by controller.logs.collectAsStateWithLifecycle()
         ConsolePanel(
-            lines = state.logs,
+            lines = lines,
             height = 200.dp,
             onExpand = onOpenConsole,
             onCopy = {
@@ -739,7 +741,7 @@ private fun LastJobCard(
                     JobStep(tr("Zip", "Zip"), done || job.progress != null || job.phase.stepIndex > 0),
                     JobStep(tr("Content", "Conteúdo") + " ${job.depotsDone}/${job.depotsTotal.coerceAtLeast(1)}", done || job.phase.stepIndex > 1),
                     JobStep(tr("Preparation", "Preparação"), done || job.phase.stepIndex > 2, skipped = !state.settings.runSteamless && job.update?.keepSteamless != true),
-                    JobStep(tr("Compatibility", "Compatibilidade"), done || job.phase.stepIndex > 3, skipped = !state.settings.autoApplyGoldberg && job.update?.keepGoldberg != true),
+                    JobStep(tr("Compatibility", "Compatibilidade"), done || job.phase.stepIndex > 3, skipped = false),
                 ),
             )
             if (isActive) {

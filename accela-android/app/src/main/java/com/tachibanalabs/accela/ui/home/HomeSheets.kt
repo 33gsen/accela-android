@@ -555,7 +555,8 @@ fun ConsoleSheet(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                             ) {
-                                LoadingIndicator(modifier = Modifier.size(40.dp), color = palette.primary.copy(alpha = if (lines.isEmpty()) 1f else 0f))
+                                // Same room either way; an invisible indicator would keep animating.
+                                if (lines.isEmpty()) LoadingIndicator(modifier = Modifier.size(40.dp), color = palette.primary) else Spacer(Modifier.size(40.dp))
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = if (lines.isEmpty()) {

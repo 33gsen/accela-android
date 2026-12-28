@@ -149,6 +149,7 @@ internal fun IdleMoment(scene: CompanionScene, ctx: StageContext) {
 }
 
 internal fun searchLine(stats: PalcoStats): String = when {
+    stats.needsKey -> tr("Set up Hubcap to search", "Configure o Hubcap para buscar")
     stats.apiOnline == false -> tr("Hubcap is offline", "Hubcap fora do ar")
     !stats.apiUsage.isNullOrBlank() -> tr("${stats.apiUsage} used today", "${stats.apiUsage} usados hoje")
     else -> tr("Find a game on Hubcap", "Ache um jogo no Hubcap")

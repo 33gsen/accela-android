@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.tachibanalabs.accela.service.UPDATES_ROUTE
 import com.tachibanalabs.accela.service.ensureAccelaNotificationChannels
 import com.tachibanalabs.accela.ui.AccelaApp
 import com.tachibanalabs.accela.ui.AppLaunch
@@ -52,7 +53,7 @@ class MainActivity : ComponentActivity() {
         // Canais criados com a Activity já iniciada: no Android 13 (targetSdk 28) é o gatilho
         // para o sistema exibir o pedido de permissão de notificações na primeira abertura.
         runCatching { ensureAccelaNotificationChannels(this) }
-        consumeIntent(intent)
+        consumeIntent(intent, again = savedInstanceState != null)
         setContent { AccelaApp(launch = launch) }
     }
 
@@ -76,9 +77,12 @@ class MainActivity : ComponentActivity() {
         consumeIntent(intent)
     }
 
-    private fun consumeIntent(intent: Intent?) {
+    private fun consumeIntent(intent: Intent?, again: Boolean = false) {
         if (intent == null) return
         val route = intent.getStringExtra(EXTRA_ROUTE)?.takeIf { it.isNotBlank() }
+            // Android hands the same intent over again when the app comes back from Recents or is
+            // recreated: the notification was tapped once.
+            ?.takeUnless { it == UPDATES_ROUTE && (again || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) }
         val demo = intent.getStringExtra(EXTRA_DEMO)?.takeIf { it.isNotBlank() }
         val uri: Uri? = when (intent.action) {
             Intent.ACTION_VIEW -> intent.data

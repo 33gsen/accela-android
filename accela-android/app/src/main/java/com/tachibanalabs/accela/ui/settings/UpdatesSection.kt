@@ -2,9 +2,6 @@
 
 package com.tachibanalabs.accela.ui.settings
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -29,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PhoneAndroid
@@ -49,36 +47,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.tachibanalabs.accela.BuildConfig
 import com.tachibanalabs.accela.data.update.AppUpdateConfig
-import com.tachibanalabs.accela.data.update.NoteBlock
-import com.tachibanalabs.accela.data.update.NoteSpan
 import com.tachibanalabs.accela.data.update.ReleaseNotes
 import com.tachibanalabs.accela.data.update.UpdateInfo
 import com.tachibanalabs.accela.ui.components.AccelaButton
@@ -90,11 +72,13 @@ import com.tachibanalabs.accela.ui.i18n.AppLanguage
 import com.tachibanalabs.accela.ui.i18n.AppText
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.state.AppController
+import com.tachibanalabs.accela.ui.state.AppUpdateCoordinator
 import com.tachibanalabs.accela.ui.state.AppUiState
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
 import com.tachibanalabs.accela.ui.theme.LocalAccelaColors
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
-import com.tachibanalabs.accela.util.startOnMainDisplay
+import com.tachibanalabs.accela.ui.update.NoteLine
+import com.tachibanalabs.accela.ui.update.openUrl
 
 /** Settings → Updates: one card that morphs through the whole update, then the choices around it. */
 @Composable
@@ -115,16 +99,9 @@ internal fun UpdatesSection(
 
     UpdateCard(
         view = appUpdateView(state.appUpdate, gameJobRunning = state.hasActive),
-        onAction = { action ->
-            when (action) {
-                AppUpdateAction.CHECK -> updater.check()
-                AppUpdateAction.DOWNLOAD -> updater.download()
-                AppUpdateAction.CANCEL -> updater.cancelDownload()
-                AppUpdateAction.INSTALL -> updater.install()
-                AppUpdateAction.RETRY, AppUpdateAction.DOWNLOAD_AGAIN, AppUpdateAction.ALLOW -> updater.retry()
-            }
-        },
+        onAction = { it.run(updater) },
         onOpenUrl = { open(it) },
+        onOpenUpdate = updater::openUpdate,
     )
     SettingValueRow(
         title = tr("This version", "Esta versão"),
@@ -137,9 +114,18 @@ internal fun UpdatesSection(
         icon = Icons.Outlined.PhoneAndroid,
         onClick = null,
     )
+    if (state.appUpdate.ownNotes != null) {
+        SettingValueRow(
+            title = tr("What's new in ${BuildConfig.VERSION_NAME}", "Novidades da ${BuildConfig.VERSION_NAME}"),
+            value = tr("Read", "Ler"),
+            subtitle = tr("What changed in the version you have", "O que mudou na versão que você tem"),
+            icon = Icons.Outlined.AutoAwesome,
+            onClick = updater::openWhatsNew,
+        )
+    }
     SettingSwitchRow(
         title = tr("Check automatically", "Verificar automaticamente"),
-        subtitle = tr("When you open ACCELA, at most once a day.", "Ao abrir o ACCELA, no máximo uma vez por dia."),
+        subtitle = tr("When you open ACCELA, at most once a day. A new version shows up on screen.", "Ao abrir o ACCELA, no máximo uma vez por dia. Uma versão nova aparece na tela."),
         icon = Icons.Outlined.Update,
         checked = settings.autoCheckUpdates,
         onCheckedChange = controller::setAutoCheckUpdates,
@@ -176,7 +162,7 @@ internal fun UpdatesSection(
 }
 
 @Composable
-private fun UpdateCard(view: AppUpdateView, onAction: (AppUpdateAction) -> Unit, onOpenUrl: (String) -> Unit) {
+private fun UpdateCard(view: AppUpdateView, onAction: (AppUpdateAction) -> Unit, onOpenUrl: (String) -> Unit, onOpenUpdate: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
     Surface(
@@ -220,7 +206,7 @@ private fun UpdateCard(view: AppUpdateView, onAction: (AppUpdateAction) -> Unit,
             ) {
                 AccelaProgressBar(progress = view.progress, modifier = Modifier.fillMaxWidth())
             }
-            view.release?.let { ReleaseDetails(it, onOpenUrl) }
+            view.release?.let { ReleaseDetails(it, onOpenUrl, onOpenUpdate) }
             view.action?.let { action ->
                 AccelaButton(
                     text = action.label(),
@@ -278,7 +264,7 @@ private fun AppUpdateTone.icon(): ImageVector = when (this) {
     AppUpdateTone.PROBLEM -> Icons.Rounded.Warning
 }
 
-private fun AppUpdateAction.icon(): ImageVector? = when (this) {
+internal fun AppUpdateAction.icon(): ImageVector? = when (this) {
     AppUpdateAction.CHECK, AppUpdateAction.RETRY, AppUpdateAction.DOWNLOAD_AGAIN -> Icons.Rounded.Refresh
     AppUpdateAction.DOWNLOAD -> Icons.Rounded.Download
     AppUpdateAction.INSTALL -> Icons.Rounded.ArrowUpward
@@ -286,74 +272,43 @@ private fun AppUpdateAction.icon(): ImageVector? = when (this) {
     AppUpdateAction.ALLOW -> null
 }
 
-private const val NOTES_PREVIEW = 6
+internal fun AppUpdateAction.run(updater: AppUpdateCoordinator) = when (this) {
+    AppUpdateAction.CHECK -> updater.check()
+    AppUpdateAction.DOWNLOAD -> updater.download()
+    AppUpdateAction.CANCEL -> updater.cancelDownload()
+    AppUpdateAction.INSTALL -> updater.install()
+    AppUpdateAction.RETRY, AppUpdateAction.DOWNLOAD_AGAIN, AppUpdateAction.ALLOW -> updater.retry()
+}
 
-/** The release notes in the app's language, short at first. */
+private const val NOTES_PREVIEW = 4
+
+/** The start of the release notes in the app's language; all of them are on the update's own screen. */
 @Composable
-private fun ReleaseDetails(release: UpdateInfo, onOpenUrl: (String) -> Unit) {
+private fun ReleaseDetails(release: UpdateInfo, onOpenUrl: (String) -> Unit, onOpenUpdate: () -> Unit) {
     val notes = release.notes(portuguese = AppText.language == AppLanguage.PT_BR)
     val blocks = remember(notes) { ReleaseNotes.parse(notes) }
-    if (blocks.isEmpty()) return
-    var expanded by rememberSaveable(release.tag) { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     Surface(shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                tr("What's new", "Novidades"),
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = scheme.onSurface,
-                modifier = Modifier.semantics { heading() },
-            )
-            (if (expanded) blocks else blocks.take(NOTES_PREVIEW)).forEach { NoteLine(it, onOpenUrl) }
-            if (blocks.size > NOTES_PREVIEW) {
-                AccelaButton(
-                    text = if (expanded) tr("Show less", "Ver menos") else tr("Show all", "Ver tudo"),
-                    onClick = { expanded = !expanded },
-                    style = AccelaButtonStyle.GHOST,
-                    height = 48.dp,
+            if (blocks.isNotEmpty()) {
+                Text(
+                    tr("What's new", "Novidades"),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = scheme.onSurface,
+                    modifier = Modifier.semantics { heading() },
                 )
+                blocks.take(NOTES_PREVIEW).forEach { NoteLine(it, onOpenUrl) }
             }
+            AccelaButton(
+                text = tr("See the whole update", "Ver a atualização completa"),
+                onClick = onOpenUpdate,
+                style = AccelaButtonStyle.GHOST,
+                modifier = Modifier.fillMaxWidth(),
+                height = 48.dp,
+            )
         }
     }
 }
-
-@Composable
-private fun NoteLine(block: NoteBlock, onOpenUrl: (String) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val text = annotated(block.spans, scheme.primary, onOpenUrl)
-    when (block.kind) {
-        NoteBlock.Kind.HEADING -> Text(
-            text,
-            style = MaterialTheme.typography.titleSmall,
-            color = scheme.onSurface,
-            modifier = Modifier.padding(top = 4.dp).semantics { heading() },
-        )
-        NoteBlock.Kind.PARAGRAPH -> Text(text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-        NoteBlock.Kind.BULLET -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.padding(top = 8.dp).size(5.dp).clip(MaterialShapes.Circle.toShape()).background(scheme.primary))
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        }
-    }
-}
-
-private fun annotated(spans: List<NoteSpan>, accent: Color, onOpenUrl: (String) -> Unit): AnnotatedString = buildAnnotatedString {
-    spans.forEach { span ->
-        val url = span.url
-        when {
-            url != null -> withLink(
-                LinkAnnotation.Clickable(
-                    tag = url,
-                    styles = TextLinkStyles(SpanStyle(color = accent, textDecoration = TextDecoration.Underline)),
-                ) { onOpenUrl(url) },
-            ) { append(span.text) }
-            span.code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(span.text) }
-            span.bold -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(span.text) }
-            else -> append(span.text)
-        }
-    }
-}
-
-private fun Context.openUrl(url: String): Boolean = startOnMainDisplay(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
 private fun deviceName(): String {
     val maker = Build.MANUFACTURER.orEmpty().replaceFirstChar { it.uppercase() }

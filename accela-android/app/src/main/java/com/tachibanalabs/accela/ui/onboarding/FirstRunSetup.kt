@@ -55,7 +55,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.draw.clip
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -102,6 +102,7 @@ import com.tachibanalabs.accela.ui.components.AccelaSegmented
 import com.tachibanalabs.accela.ui.components.StatusBadge
 import com.tachibanalabs.accela.ui.i18n.AppLanguage
 import com.tachibanalabs.accela.ui.i18n.AppText
+import com.tachibanalabs.accela.ui.hubcap.HubcapCopy
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.settings.FolderPickerDialog
 import com.tachibanalabs.accela.ui.state.AppController
@@ -583,12 +584,9 @@ fun FirstRunSetup(
             }
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.Lock, contentDescription = null, tint = extra.dimText, modifier = Modifier.size(16.dp))
+                Icon(Icons.Outlined.Search, contentDescription = null, tint = extra.dimText, modifier = Modifier.size(16.dp))
                 Text(
-                    text = tr(
-                        "Your Hubcap API key stays on this device only. Permissions and the folder can be reviewed later in Settings.",
-                        "A API key do Hubcap fica só neste aparelho. Permissões e pasta podem ser revistas depois em Ajustes.",
-                    ),
+                    text = HubcapCopy.firstRunNote(),
                     style = MaterialTheme.typography.bodySmall,
                     color = extra.dimText,
                     modifier = Modifier.weight(1f),

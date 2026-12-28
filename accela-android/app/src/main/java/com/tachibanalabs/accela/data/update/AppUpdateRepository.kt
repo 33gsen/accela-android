@@ -59,6 +59,15 @@ class AppUpdateRepository(
         change { it.copy(notifiedTag = tag) }
     }
 
+    suspend fun markDismissed(tag: String) {
+        change { it.copy(dismissedTag = tag) }
+    }
+
+    /** "What's new" of [versionCode] doesn't open by itself again. */
+    suspend fun markSeen(versionCode: Int) {
+        change { it.copy(seenVersionCode = maxOf(versionCode, it.seenVersionCode ?: 0)) }
+    }
+
     /** The APK downloaded earlier for [info], if it is still there. Checked again before installing. */
     suspend fun downloaded(info: UpdateInfo): File? = withContext(io) {
         apkFile(info).takeIf { it.isFile && (info.size == null || it.length() == info.size) }

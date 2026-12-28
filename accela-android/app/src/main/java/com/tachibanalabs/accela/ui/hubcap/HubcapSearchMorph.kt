@@ -61,7 +61,9 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -91,6 +93,7 @@ import com.tachibanalabs.accela.ui.components.AccelaSmallIconButton
 import com.tachibanalabs.accela.ui.components.LainGif
 import com.tachibanalabs.accela.ui.components.LainGifs
 import com.tachibanalabs.accela.ui.components.LocalDockInsets
+import com.tachibanalabs.accela.ui.components.LocalSurfaceVisible
 import com.tachibanalabs.accela.ui.components.OnTabReselect
 import com.tachibanalabs.accela.ui.components.OriginTracker
 import com.tachibanalabs.accela.ui.components.PressDefaults
@@ -171,6 +174,9 @@ internal fun SearchMorphSurface(
     // is fine for alpha/glow, layout uses the clamped value.
     val p = { progress.coerceIn(0f, 1f) }
     val lp = p()
+    // The hero stays composed while results are up (it grows back), but it has nothing to play for.
+    val surface = LocalSurfaceVisible.current
+    val heroVisible = remember(surface) { derivedStateOf { surface.value && progress < 0.999f } }
 
     BoxWithConstraints(
         modifier = modifier
@@ -305,11 +311,13 @@ internal fun SearchMorphSurface(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    LainGif(
-                        gifRes = LainGifs.LAIN5,
-                        modifier = Modifier.fillMaxWidth().height(if (boxHeight < 420.dp) 250.dp else 310.dp),
-                        contentScale = ContentScale.Fit,
-                    )
+                    CompositionLocalProvider(LocalSurfaceVisible provides heroVisible) {
+                        LainGif(
+                            gifRes = LainGifs.LAIN5,
+                            modifier = Modifier.fillMaxWidth().height(if (boxHeight < 420.dp) 250.dp else 310.dp),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
                 }
                 Column(
                     modifier = Modifier
@@ -342,11 +350,13 @@ internal fun SearchMorphSurface(
                 Box(Modifier.fillMaxWidth().collapseUp(p), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Spacer(Modifier.height(8.dp))
-                        LainGif(
-                            gifRes = LainGifs.LAIN5,
-                            modifier = Modifier.fillMaxWidth().height((boxHeight * 0.32f).coerceIn(160.dp, 280.dp)),
-                            contentScale = ContentScale.Fit,
-                        )
+                        CompositionLocalProvider(LocalSurfaceVisible provides heroVisible) {
+                            LainGif(
+                                gifRes = LainGifs.LAIN5,
+                                modifier = Modifier.fillMaxWidth().height((boxHeight * 0.32f).coerceIn(160.dp, 280.dp)),
+                                contentScale = ContentScale.Fit,
+                            )
+                        }
                         Spacer(Modifier.height(8.dp))
                     }
                 }
@@ -637,7 +647,7 @@ private fun ResultsPane(
             ResultsToolbar(state, controller, onShowFilterInfo, clearFocus)
         }
         if (resultsReady) {
-            gridItems(hubcap.results, key = { it.appId }) { result ->
+            gridItems(hubcap.results, key = { it.appId }, contentType = { "game" }) { result ->
                 val holder = remember { arrayOfNulls<LayoutCoordinates>(1) }
                 HubcapGameCard(
                     result = result,

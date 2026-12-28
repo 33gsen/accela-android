@@ -104,6 +104,8 @@ fun <T : Any> ContainerTransform(
      * (Download → Home hand-off), so nothing collapses off-screen or on the next visit.
      */
     releaseInstantly: Boolean = false,
+    /** True while the settled destination hides everything under it, so nobody needs to draw that. */
+    onCovered: (Boolean) -> Unit = {},
     content: @Composable (T) -> Unit,
 ) {
     val reduced = rememberReducedMotion()
@@ -111,8 +113,10 @@ fun <T : Any> ContainerTransform(
     if (target != null) held = target
     val progress = remember { Animatable(if (target != null) 1f else 0f) }
     val instant by rememberUpdatedState(releaseInstantly)
+    val covered by rememberUpdatedState(onCovered)
     LaunchedEffect(target != null) {
         val goal = if (target != null) 1f else 0f
+        if (goal == 0f) covered(false)
         if (goal == 0f && instant) {
             progress.snapTo(0f)
             held = null
@@ -122,7 +126,7 @@ fun <T : Any> ContainerTransform(
             goal,
             if (reduced) tween(120) else spring(dampingRatio = if (goal == 1f) 0.84f else 0.95f, stiffness = if (goal == 1f) 260f else 420f),
         )
-        if (goal == 0f) held = null
+        if (goal == 0f) held = null else covered(true)
     }
     val shown = held ?: return
     BoxWithConstraints(

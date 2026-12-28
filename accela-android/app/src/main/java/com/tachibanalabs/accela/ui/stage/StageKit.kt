@@ -58,6 +58,7 @@ import coil3.request.crossfade
 import com.tachibanalabs.accela.ui.components.LainGif
 import com.tachibanalabs.accela.ui.components.PressDefaults
 import com.tachibanalabs.accela.ui.components.expressiveClickable
+import com.tachibanalabs.accela.ui.components.surfaceVisible
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
@@ -238,8 +239,9 @@ internal fun StagePhoto(
     var index by remember(images) { mutableIntStateOf(scene.selectedIndex.coerceIn(0, images.lastIndex)) }
     fun request(url: String) = ImageRequest.Builder(context).data(url).size(960, 540).crossfade(false).build()
 
-    LaunchedEffect(images, slideshow, reduced) {
-        if (!slideshow || reduced || images.size < 2) return@LaunchedEffect
+    val visible = surfaceVisible()
+    LaunchedEffect(images, slideshow, reduced, visible) {
+        if (!slideshow || reduced || !visible || images.size < 2) return@LaunchedEffect
         while (true) {
             delay(SLIDE_MS)
             val next = (index + 1) % images.size

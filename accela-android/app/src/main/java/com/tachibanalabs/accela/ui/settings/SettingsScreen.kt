@@ -55,6 +55,8 @@ import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Downloading
@@ -112,6 +114,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tachibanalabs.accela.ui.components.AccelaButton
 import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
 import com.tachibanalabs.accela.ui.components.AccelaChip
@@ -136,6 +139,8 @@ import com.tachibanalabs.accela.ui.components.expressiveSelectable
 import com.tachibanalabs.accela.ui.components.heroGlow
 import com.tachibanalabs.accela.ui.i18n.AppLanguage
 import com.tachibanalabs.accela.ui.i18n.AppText
+import com.tachibanalabs.accela.ui.hubcap.HubcapCopy
+import com.tachibanalabs.accela.ui.hubcap.copiedHubcapKey
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.onboarding.isIgnoringBatteryOptimizations
 import com.tachibanalabs.accela.ui.onboarding.openBatteryOptimizationSettings
@@ -179,7 +184,7 @@ fun SettingsScreen(
     onOpenCredits: () -> Unit,
     onOpenStatus: () -> Unit,
     onOpenConsole: () -> Unit,
-    onOpenHubcap: () -> Unit,
+    onOpenHubcapSite: () -> Unit,
     onOpenPalcoFullscreen: () -> Unit,
     onTestPalco: () -> Unit,
     onRequestStorage: () -> Unit,
@@ -248,7 +253,7 @@ fun SettingsScreen(
         onOpenCredits = onOpenCredits,
         onOpenStatus = onOpenStatus,
         onOpenConsole = onOpenConsole,
-        onOpenHubcap = onOpenHubcap,
+        onOpenHubcapSite = onOpenHubcapSite,
         onOpenPalcoFullscreen = onOpenPalcoFullscreen,
         onTestPalco = onTestPalco,
         onRequestStorage = onRequestStorage,
@@ -375,13 +380,13 @@ fun SettingsScreen(
             title = tr("Restore default settings?", "Restaurar ajustes padrão?"),
             body = if (stageAvailable) {
                 tr(
-                    "Downloads, post-processing, appearance, haptics, blur, GIFs, community data, updates and Companion go back to defaults. Your API key and recent searches are kept.",
-                    "Downloads, pós-processamento, aparência, vibração, desfoque, GIFs, dados da comunidade, atualizações e Companion voltam ao padrão. Sua API key e buscas recentes são mantidas.",
+                    "Downloads, post-processing, appearance, haptics, blur, GIFs, community data, updates and Companion go back to defaults. Your Hubcap key and recent searches are kept.",
+                    "Downloads, pós-processamento, aparência, vibração, desfoque, GIFs, dados da comunidade, atualizações e Companion voltam ao padrão. Sua chave do Hubcap e buscas recentes são mantidas.",
                 )
             } else {
                 tr(
-                    "Downloads, post-processing, appearance, haptics, blur, GIFs, community data and updates go back to defaults. Your API key and recent searches are kept.",
-                    "Downloads, pós-processamento, aparência, vibração, desfoque, GIFs, dados da comunidade e atualizações voltam ao padrão. Sua API key e buscas recentes são mantidas.",
+                    "Downloads, post-processing, appearance, haptics, blur, GIFs, community data and updates go back to defaults. Your Hubcap key and recent searches are kept.",
+                    "Downloads, pós-processamento, aparência, vibração, desfoque, GIFs, dados da comunidade e atualizações voltam ao padrão. Sua chave do Hubcap e buscas recentes são mantidas.",
                 )
             },
             confirmLabel = tr("Restore", "Restaurar"),
@@ -414,7 +419,7 @@ private class SettingsEnv(
     val onOpenCredits: () -> Unit,
     val onOpenStatus: () -> Unit,
     val onOpenConsole: () -> Unit,
-    val onOpenHubcap: () -> Unit,
+    val onOpenHubcapSite: () -> Unit,
     val onOpenPalcoFullscreen: () -> Unit,
     val onTestPalco: () -> Unit,
     val onRequestStorage: () -> Unit,
@@ -735,16 +740,15 @@ private fun sectionSummary(id: SettingsSectionId, env: SettingsEnv): String {
     val account = env.state.hubcap.account
     return when (id) {
         SettingsSectionId.ACCOUNT -> when {
-            !s.hasApiKey -> tr("No API key yet", "Sem API key ainda")
+            !s.hasApiKey -> tr("No Hubcap key yet", "Sem chave do Hubcap ainda")
             account.username != null -> tr("Signed in as ${account.username}", "Conectado como ${account.username}")
-            else -> tr("API key saved", "API key salva")
+            else -> tr("Hubcap key saved", "Chave do Hubcap salva")
         }
         SettingsSectionId.DOWNLOADS -> tr("${s.maxDownloads} at a time · ", "${s.maxDownloads} por vez · ") + StoragePaths.displayPath(s.destination).substringAfterLast('/')
         SettingsSectionId.PROCESSING -> listOfNotNull(
-            if (s.autoApplyGoldberg) tr("Compatibility", "Compatibilidade") else null,
             if (s.runSteamless) tr("preparation", "preparação") else null,
             if (s.autoSkipSingleChoice) tr("auto-skip", "pular auto") else null,
-        ).ifEmpty { listOf(tr("Everything off", "Tudo desligado")) }.joinToString(" · ").replaceFirstChar { it.uppercase() }
+        ).ifEmpty { listOf(tr("No extra steps", "Sem etapas extras")) }.joinToString(" · ").replaceFirstChar { it.uppercase() }
         SettingsSectionId.LOOK -> if (s.themeModeEnum() == ThemeMode.DYNAMIC) "Material You" else accentName(s.accentPreset()) +
             if (s.pureBlack) tr(" · pure black", " · preto puro") else ""
         SettingsSectionId.FEEL -> listOf(
@@ -941,35 +945,45 @@ private fun AccountSection(env: SettingsEnv) {
     val state = env.state
     val settings = state.settings
     val account = state.hubcap.account
+    val context = LocalContext.current
+    val testing = state.hubcap.testState == TestState.TESTING
+    val pasting = env.keyInput.isBlank() && !testing
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        AnimatedVisibility(
+            visible = !settings.hasApiKey,
+            enter = expandVertically(AccelaMotion.morph()) + fadeIn(),
+            exit = shrinkVertically(AccelaMotion.morph()) + fadeOut(),
+        ) {
+            Text(HubcapCopy.accountIntro(), style = MaterialTheme.typography.bodyMedium, color = palette.onSurfaceVariant)
+        }
         AccelaSecretField(
             value = env.keyInput,
             onValueChange = env.onKeyInput,
             visible = env.keyVisible,
             onToggleVisible = env.onToggleKeyVisible,
-            placeholder = tr("Paste your Morrenus API key", "Cole sua API key do Morrenus"),
         )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             AccelaButton(
-                text = if (state.hubcap.testState == TestState.TESTING) tr("Testing…", "Testando…") else tr("Save and test", "Salvar e testar"),
+                text = if (testing) HubcapCopy.testing() else if (pasting) HubcapCopy.pasteKey() else HubcapCopy.saveAndTest(),
                 onClick = {
-                    if (env.keyInput.isBlank()) {
-                        env.notify(tr("Paste your API key first", "Cole sua API key primeiro"))
+                    if (pasting) {
+                        val copied = context.copiedHubcapKey()
+                        if (copied != null) env.onKeyInput(copied) else env.notify(HubcapCopy.nothingToPaste())
                     } else {
                         env.controller.saveAndTestKey(env.keyInput)
-                        env.notify(tr("Testing API key…", "Testando API key…"))
                     }
                 },
-                icon = Icons.Outlined.Key,
-                enabled = state.hubcap.testState != TestState.TESTING && env.keyInput.isNotBlank(),
+                icon = if (pasting) Icons.Outlined.ContentPaste else Icons.Outlined.Key,
+                enabled = !testing,
                 modifier = Modifier.weight(1f),
                 height = 48.dp,
                 contentPadding = PaddingValues(horizontal = 10.dp),
                 textStyle = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
             )
             AccelaButton(
-                text = tr("Open Hubcap", "Abrir Hubcap"),
-                onClick = env.onOpenHubcap,
+                text = HubcapCopy.openHubcap(),
+                onClick = env.onOpenHubcapSite,
+                trailingIcon = Icons.AutoMirrored.Outlined.OpenInNew,
                 style = AccelaButtonStyle.TONAL,
                 modifier = Modifier.weight(0.9f),
                 height = 48.dp,
@@ -977,6 +991,11 @@ private fun AccountSection(env: SettingsEnv) {
                 textStyle = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
             )
         }
+        Text(
+            text = if (settings.hasApiKey) HubcapCopy.accountSiteNote() else HubcapCopy.accountHowTo(),
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.onSurfaceVariant,
+        )
         // Test result morphs in under the actions (never a jump).
         val testMessage = state.hubcap.testMessage
         AnimatedVisibility(
@@ -1084,27 +1103,17 @@ private fun AccountSection(env: SettingsEnv) {
                 }
             }
             AccelaButton(
-                text = tr("Remove API key", "Remover API key"),
+                text = tr("Remove Hubcap key", "Remover chave do Hubcap"),
                 onClick = {
                     env.controller.clearApiKey()
                     env.onKeyInput("")
-                    env.notify(tr("API key removed", "API key removida"))
+                    env.notify(tr("Hubcap key removed", "Chave do Hubcap removida"))
                 },
                 icon = Icons.Outlined.Delete,
                 style = AccelaButtonStyle.GHOST,
                 height = 44.dp,
                 contentPadding = PaddingValues(horizontal = 10.dp),
                 textStyle = MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp, color = palette.error),
-            )
-        } else {
-            Text(
-                text = tr(
-                    "Paste your Morrenus key above to enable Hubcap search. The key stays on this device only.",
-                    "Cole a chave do Morrenus acima para habilitar a busca no Hubcap. A chave fica só neste aparelho.",
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 6.dp),
             )
         }
     }
@@ -1147,16 +1156,6 @@ private fun DownloadsSection(env: SettingsEnv) {
 @Composable
 private fun ProcessingSection(env: SettingsEnv) {
     val settings = env.state.settings
-    SettingSwitchRow(
-        title = tr("Apply compatibility automatically", "Aplicar compatibilidade automaticamente"),
-        subtitle = tr(
-            "After the download, adjusts the game so it can open on this device. Games that don't need it stay as they are.",
-            "Depois do download, ajusta o jogo para ele abrir neste aparelho. Jogos que não precisam ficam como estão.",
-        ),
-        icon = Icons.Outlined.Security,
-        checked = settings.autoApplyGoldberg,
-        onCheckedChange = { env.controller.setAutoGoldberg(it) },
-    )
     SettingSwitchRow(
         title = tr("Prepare the game", "Preparar o jogo"),
         subtitle = tr("Gets the game's files ready to run, when needed", "Deixa os arquivos do jogo prontos para rodar, quando necessário"),
@@ -1413,13 +1412,7 @@ private fun SystemSection(env: SettingsEnv) {
         icon = Icons.Outlined.Info,
         onClick = env.onOpenStatus,
     )
-    SettingValueRow(
-        title = tr("Log console", "Console de logs"),
-        value = tr("${state.logs.size} lines", "${state.logs.size} linhas"),
-        subtitle = tr("accela.log live", "accela.log ao vivo"),
-        icon = Icons.Outlined.Terminal,
-        onClick = env.onOpenConsole,
-    )
+    LogConsoleRow(env)
     SettingValueRow(
         title = tr("Permissions", "Permissões"),
         value = buildString {
@@ -1474,6 +1467,19 @@ private fun SystemSection(env: SettingsEnv) {
     )
 }
 
+/** On its own so the line count only redraws this row. */
+@Composable
+private fun LogConsoleRow(env: SettingsEnv) {
+    val lines by env.controller.logs.collectAsStateWithLifecycle()
+    SettingValueRow(
+        title = tr("Log console", "Console de logs"),
+        value = tr("${lines.size} lines", "${lines.size} linhas"),
+        subtitle = tr("accela.log live", "accela.log ao vivo"),
+        icon = Icons.Outlined.Terminal,
+        onClick = env.onOpenConsole,
+    )
+}
+
 @Composable
 private fun AboutSection(env: SettingsEnv) {
     SettingValueRow(
@@ -1493,7 +1499,7 @@ private fun AboutSection(env: SettingsEnv) {
     SettingValueRow(
         title = tr("Restore default settings", "Restaurar ajustes padrão"),
         value = tr("Reset", "Resetar"),
-        subtitle = tr("Keeps your API key and recent searches", "Mantém API key e buscas recentes"),
+        subtitle = tr("Keeps your Hubcap key and recent searches", "Mantém a chave do Hubcap e as buscas recentes"),
         icon = Icons.Outlined.Refresh,
         onClick = env.onReset,
         valueColor = MaterialTheme.colorScheme.error,

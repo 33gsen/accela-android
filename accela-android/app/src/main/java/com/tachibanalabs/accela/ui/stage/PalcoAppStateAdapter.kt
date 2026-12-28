@@ -127,9 +127,10 @@ fun AppUiState.toPalcoUiState(
     val processing: PalcoProcessing? = active?.let { job ->
         job.toPalcoProcessing(nextFileName = queuedJobs.firstOrNull()?.fileName, queueCount = jobs.size)
             .copy(
-                // An update keeps what the installed game already has, whatever Settings say now.
+                // An update keeps what the installed game already has for preparation. Compatibility
+                // is always part of the pipeline now.
                 steamlessPlanned = settings.runSteamless || job.update?.keepSteamless == true,
-                goldbergPlanned = settings.autoApplyGoldberg || job.update?.keepGoldberg == true,
+                goldbergPlanned = true,
             )
     }
     val phase = processing?.phase
@@ -147,6 +148,7 @@ fun AppUiState.toPalcoUiState(
             else -> null
         },
         apiUsage = if (hubcap.account.dailyLimit > 0) "${hubcap.account.dailyUsage}/${hubcap.account.dailyLimit}" else null,
+        needsKey = hubcap.account.status == HubcapStatus.NO_KEY,
         engineOk = engine.palcoEngineOk(),
         engineDetail = engine.palcoEngineDetail(),
     )

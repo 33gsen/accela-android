@@ -193,8 +193,9 @@ import kotlinx.coroutines.launch
  *    badges, play, action group, quick-facts tiles, path, delete. Back shrinks it home.
  *
  * Behaviour preserved from 1.4.0: real scan of the destination (`AndroidLibraryDataSource`),
- * Goldberg detection/apply/remove via `GoldbergBridge`, opening in any installed runner (`RunnerCoordinator`),
- * open folder, copy/share path, delete with confirmation, Companion focus (`PalcoBridge`) — with
+ * compatibility detection (compatibility is applied automatically on download), opening in any
+ * installed runner (`RunnerCoordinator`), open folder, copy/share path, delete with confirmation,
+ * Companion focus (`PalcoBridge`) — with
  * the Companion on, tapping only focuses the game there and details stay in the ⋮ menu.
  */
 @Composable
@@ -250,7 +251,6 @@ fun LibraryRoute(
 
     var detailsGame by remember { mutableStateOf<LibraryGameUi?>(null) }
     var deleteTarget by remember { mutableStateOf<LibraryGameUi?>(null) }
-    var removeGoldbergTarget by remember { mutableStateOf<LibraryGameUi?>(null) }
     var menuGameId by remember { mutableStateOf<String?>(null) }
     var fieldFocused by remember { mutableStateOf(false) }
     var showUpdates by remember { mutableStateOf(false) }
@@ -284,7 +284,7 @@ fun LibraryRoute(
         }
     }
     // Installed builds against Steam: quiet, cached for a day, no Hubcap quota.
-    val installedKeys = updates.ui.rows.map { it.game.path to it.game.appId }
+    val installedKeys = remember(updates.ui.rows) { updates.ui.rows.map { it.game.path to it.game.appId } }
     LaunchedEffect(app, tabActive, installedKeys, updates.canCheck) { if (tabActive) app?.updates?.checkIfStale() }
     // A download or update that ends while the Library is open shows its new build right away.
     var seenFinished by remember { mutableStateOf(updates.finishedJobId) }
@@ -351,9 +351,6 @@ fun LibraryRoute(
         } else {
             block()
         }
-    }
-    val toggleGoldberg: (LibraryGameUi) -> Unit = { game ->
-        whenUnlocked(game) { if (game.goldberg) removeGoldbergTarget = game else ctrl.toggleGoldberg(game) }
     }
     val requestDelete: (LibraryGameUi) -> Unit = { game -> whenUnlocked(game) { deleteTarget = game } }
     val onUpdateAction: (String, UpdateAction) -> Unit = { path, action ->
@@ -530,7 +527,7 @@ fun LibraryRoute(
                         )
                     }
                     LibraryBody.GRID -> {
-                        items(state.visibleGames, key = { it.id }) { game ->
+                        items(state.visibleGames, key = { it.id }, contentType = { "game" }) { game ->
                             val holder = remember { arrayOfNulls<LayoutCoordinates>(1) }
                             LibraryCoverCard(
                                 game = game,
@@ -551,7 +548,6 @@ fun LibraryRoute(
                                     .onGloballyPositioned { holder[0] = it },
                                 menu = {
                                     GameMenuItems(
-                                        game = game,
                                         openLabel = openLabel(runnerNames),
                                         onDetails = {
                                             menuGameId = null
@@ -559,7 +555,6 @@ fun LibraryRoute(
                                             forceDetails(game)
                                         },
                                         onPlay = { menuGameId = null; play(game) },
-                                        onToggleGoldberg = { menuGameId = null; toggleGoldberg(game) },
                                         onOpenFolder = { menuGameId = null; openFolder(game) },
                                         onCopyPath = { menuGameId = null; copyPath(game) },
                                         onShare = { menuGameId = null; share(game) },
@@ -614,7 +609,6 @@ fun LibraryRoute(
                 onOpenFolder = { openFolder(game) },
                 onCopyPath = { copyPath(game) },
                 onShare = { share(game) },
-                onToggleGoldberg = { toggleGoldberg(game) },
                 onDelete = { requestDelete(game) },
                 community = { app?.let { LibraryCommunity(it, game) } },
             )
@@ -674,25 +668,6 @@ fun LibraryRoute(
             )
         }
 
-        // ---- Remove Goldberg confirmation ----
-        removeGoldbergTarget?.let { game ->
-            AccelaDialog(
-                title = tr("Remove compatibility from ${game.name}?", "Remover compatibilidade de ${game.name}?"),
-                body = tr(
-                    "The original files come back and the game may stop opening. You can apply it again later.",
-                    "Os arquivos originais voltam e o jogo pode deixar de abrir. Você pode aplicar de novo depois.",
-                ),
-                confirmLabel = tr("Remove compatibility", "Remover compatibilidade"),
-                dismissLabel = tr("Keep", "Manter"),
-                destructive = false,
-                icon = Icons.Rounded.AutoAwesome,
-                onConfirm = {
-                    ctrl.toggleGoldberg(game)
-                    removeGoldbergTarget = null
-                },
-                onDismiss = { removeGoldbergTarget = null },
-            )
-        }
     }
 }
 
@@ -1121,11 +1096,9 @@ private fun LibraryCardSkeleton(modifier: Modifier = Modifier) {
 
 @Composable
 private fun GameMenuItems(
-    game: LibraryGameUi,
     openLabel: String,
     onDetails: () -> Unit,
     onPlay: () -> Unit,
-    onToggleGoldberg: () -> Unit,
     onOpenFolder: () -> Unit,
     onCopyPath: () -> Unit,
     onShare: () -> Unit,
@@ -1156,11 +1129,6 @@ private fun GameMenuItems(
     }
     Item(openLabel, Icons.Rounded.PlayArrow, onClick = onPlay)
     Item(tr("View details", "Ver detalhes"), Icons.Rounded.AutoAwesome, onClick = onDetails)
-    Item(
-        if (game.goldberg) tr("Remove compatibility", "Remover compatibilidade") else tr("Apply compatibility", "Aplicar compatibilidade"),
-        Icons.Rounded.AutoAwesome,
-        onClick = onToggleGoldberg,
-    )
     Item(tr("Open folder", "Abrir pasta"), Icons.Rounded.FolderOpen, onClick = onOpenFolder)
     Item(tr("Copy path", "Copiar caminho"), Icons.Rounded.ContentCopy, onClick = onCopyPath)
     Item(tr("Share path", "Compartilhar caminho"), Icons.Rounded.Share, onClick = onShare)
@@ -1352,7 +1320,6 @@ private fun LibraryGameDetail(
     onOpenFolder: () -> Unit,
     onCopyPath: () -> Unit,
     onShare: () -> Unit,
-    onToggleGoldberg: () -> Unit,
     onDelete: () -> Unit,
     /** How the game runs on this device, according to other people. Draws nothing when off. */
     community: @Composable () -> Unit = {},
@@ -1413,15 +1380,6 @@ private fun LibraryGameDetail(
                     AccelaButton(text = tr("Folder", "Pasta"), onClick = onOpenFolder, icon = Icons.Rounded.FolderOpen, style = AccelaButtonStyle.TONAL, modifier = Modifier.weight(1f), height = 48.dp, contentPadding = PaddingValues(horizontal = 8.dp))
                     AccelaButton(text = tr("Share", "Compartilhar"), onClick = onShare, icon = Icons.Rounded.Share, style = AccelaButtonStyle.TONAL, modifier = Modifier.weight(1f), height = 48.dp, contentPadding = PaddingValues(horizontal = 8.dp))
                 }
-                AccelaButton(
-                    text = if (game.goldberg) tr("Remove compatibility", "Remover compatibilidade") else tr("Apply compatibility", "Aplicar compatibilidade"),
-                    onClick = onToggleGoldberg,
-                    icon = Icons.Rounded.AutoAwesome,
-                    style = AccelaButtonStyle.OUTLINED,
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth(),
-                    height = 48.dp,
-                )
             }
         }
         val facts: @Composable () -> Unit = {

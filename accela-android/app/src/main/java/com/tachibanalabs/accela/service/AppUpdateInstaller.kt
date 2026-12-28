@@ -23,6 +23,7 @@ import com.tachibanalabs.accela.bridge.EngineAssets
 import com.tachibanalabs.accela.data.update.ApkCheck
 import com.tachibanalabs.accela.data.update.ApkIdentity
 import com.tachibanalabs.accela.data.update.AppUpdateFailure
+import com.tachibanalabs.accela.data.update.BundledNotes
 import com.tachibanalabs.accela.data.update.UpdateInfo
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.state.AppUpdatePlatform
@@ -35,7 +36,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-/** Route that opens Settings on the Updates section (notification tap). */
+/** Route of the notification tap: the update on screen, with Settings → Updates behind it. */
 const val UPDATES_ROUTE = "updates"
 
 internal const val CHANNEL_APP_UPDATES = "accela_app_updates"
@@ -176,6 +177,17 @@ class AndroidAppUpdatePlatform(private val context: Context) : AppUpdatePlatform
     }
 
     override fun engineVersion(): String? = runCatching { EngineAssets(context).version() }.getOrNull()
+
+    // ---- this version ---------------------------------------------------------------------------
+
+    override fun updatedBefore(): Boolean = runCatching {
+        val info = packages.getPackageInfo(context.packageName, 0)
+        info.lastUpdateTime > info.firstInstallTime
+    }.getOrDefault(false)
+
+    override fun bundledNotes(): BundledNotes? = BundledNotes.read { asset ->
+        runCatching { context.assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull()
+    }
 }
 
 /** Answers of Android's installer for ACCELA's own update. Not exported: only our PendingIntent reaches it. */

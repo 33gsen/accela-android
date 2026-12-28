@@ -1,3 +1,4 @@
+import accela.build.BundleReleaseNotes
 import accela.build.StageEngineAssets
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -115,8 +116,8 @@ android {
         applicationId = "com.tachibanalabs.accela"
         minSdk = 26
         targetSdk = accelaTargetSdk
-        versionCode = 16
-        versionName = "1.6.0"
+        versionCode = 17
+        versionName = "1.6.1"
         vectorDrawables.useSupportLibrary = true
         buildConfigField("int", "TARGET_SDK", "$accelaTargetSdk")
         buildConfigField("boolean", "SAFE_MODE", "$accelaSafeMode")
@@ -190,8 +191,21 @@ android {
     }
 }
 
+/**
+ * "What's new" of the version being built, from the same files the release workflow publishes. Not
+ * optional: no variant builds until ../release/notes has <versionName>.en.md and .pt-BR.md.
+ */
+val bundleReleaseNotes = tasks.register<BundleReleaseNotes>("bundleReleaseNotes") {
+    group = "build"
+    description = "Puts the release notes of the current versionName into assets/release-notes/. Fails when they are missing."
+    versionName.set(providers.provider { android.defaultConfig.versionName })
+    notesDir.set(rootProject.file("../release/notes"))
+    outputDir.set(layout.buildDirectory.dir("generated/accelaReleaseNotes"))
+}
+
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(bundleReleaseNotes, BundleReleaseNotes::outputDir)
         if (accelaWithEngine || accelaEnginePayloadOverride != null) {
             variant.sources.assets?.addGeneratedSourceDirectory(stageEngineAssets, StageEngineAssets::outputDir)
         }

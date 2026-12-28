@@ -69,6 +69,8 @@ data class PalcoStats(
     val lastGameReady: Boolean = true,
     val apiOnline: Boolean? = null,
     val apiUsage: String? = null,
+    /** No Hubcap key yet: the Search door leads to the setup on the main screen. */
+    val needsKey: Boolean = false,
     val engineOk: Boolean? = null,
     val engineDetail: String? = null,
 ) {
@@ -224,6 +226,14 @@ data class PalcoError(
     val stoppedAt: Float? = null,
     /** An update stopped, not a download. */
     val isUpdate: Boolean = false,
+)
+
+/** Same scene, same facts: only the running job's numbers moved. See `AppUiState.sameWhileHidden`. */
+internal fun PalcoUiState.sameWhileHidden(other: PalcoUiState): Boolean = still() == other.still()
+
+private fun PalcoUiState.still(): PalcoUiState = copy(
+    processing = processing?.copy(progress = null, bytesDone = 0L, speedBps = null, detail = null),
+    footerStatus = null,
 )
 
 /**

@@ -10,7 +10,7 @@ object LabelCase {
         "API", "ACCELA", "GIF", "GIFS", "ID", "URL", "OK", "DLC", "OST", "UI", "PT-BR", "EN", "GPL",
         "IME", "OS", "CPU", "GPU", "RAM", "SD", "USB", "HLS", "ZIP", "PC", "ROOT", "NAVI",
     )
-    private val capitalized = mapOf("HUBCAP" to "Hubcap", "STEAM" to "Steam", "LAIN" to "Lain", "WIRED" to "Wired", "THOR" to "Thor", "GAMENATIVE" to "GameNative", "MORRENUS" to "Morrenus")
+    private val capitalized = mapOf("HUBCAP" to "Hubcap", "STEAM" to "Steam", "LAIN" to "Lain", "WIRED" to "Wired", "THOR" to "Thor", "GAMENATIVE" to "GameNative")
 
     fun sentence(raw: String): String {
         val text = raw.trim()

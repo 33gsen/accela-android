@@ -105,7 +105,6 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
             hubcapApiKey = prefs.getString(KEY_API, defaults.hubcapApiKey) ?: "",
             destination = prefs.getString(KEY_DEST, defaults.destination) ?: defaults.destination,
             maxDownloads = prefs.getInt(KEY_MAX_DL, defaults.maxDownloads),
-            autoApplyGoldberg = prefs.getBoolean(KEY_GOLDBERG, defaults.autoApplyGoldberg),
             runSteamless = prefs.getBoolean(KEY_STEAMLESS, defaults.runSteamless),
             autoSkipSingleChoice = prefs.getBoolean(KEY_AUTOSKIP, defaults.autoSkipSingleChoice),
             themeMode = prefs.getString(KEY_THEME, defaults.themeMode) ?: defaults.themeMode,
@@ -133,7 +132,6 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
             .putString(KEY_API, s.hubcapApiKey)
             .putString(KEY_DEST, s.destination)
             .putInt(KEY_MAX_DL, s.maxDownloads)
-            .putBoolean(KEY_GOLDBERG, s.autoApplyGoldberg)
             .putBoolean(KEY_STEAMLESS, s.runSteamless)
             .putBoolean(KEY_AUTOSKIP, s.autoSkipSingleChoice)
             .putString(KEY_THEME, s.themeMode)
@@ -181,16 +179,16 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
         if (k.isEmpty()) {
             return failure(
                 HubcapErrorKind.MISSING_KEY,
-                tr("Connect your API key", "Conecte sua API key"),
-                tr("Hubcap search uses the Morrenus API key. Paste it in Settings → Hubcap Account.", "A busca no Hubcap usa a API key do Morrenus. Cole em Ajustes → Conta Hubcap."),
+                tr("Connect your Hubcap key", "Conecte sua chave do Hubcap"),
+                tr("Search and downloads use your Hubcap key. Paste it in Settings → Account.", "A busca e os downloads usam a sua chave do Hubcap. Cole em Ajustes → Conta."),
             )
         }
         val l = k.lowercase(Locale.ROOT)
         return when {
             l.length < 8 || "invalid" in l || "401" in l -> failure(
                 HubcapErrorKind.UNAUTHORIZED,
-                tr("Invalid or missing API key", "API key inválida ou ausente"),
-                tr("Check the key in Settings → Hubcap Account.", "Confira a chave em Ajustes → Conta Hubcap."),
+                tr("Invalid or missing Hubcap key", "Chave do Hubcap inválida ou ausente"),
+                tr("Check the key in Settings → Account.", "Confira a chave em Ajustes → Conta."),
                 "HTTP 401 · Unauthorized",
             )
             "forbidden" in l || "403" in l -> failure(
@@ -208,7 +206,7 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
             "cloudflare" in l || "cf-" in l -> failure(
                 HubcapErrorKind.CLOUDFLARE,
                 tr("Hubcap asked for verification", "O Hubcap pediu verificação"),
-                tr("The site blocked the request with a Cloudflare challenge. This is not an API key error.", "O site bloqueou a requisição com um desafio Cloudflare. Isso não é erro da sua API key."),
+                tr("The site blocked the request with a Cloudflare challenge. Your Hubcap key is not the problem.", "O site bloqueou a requisição com um desafio Cloudflare. O problema não é a sua chave do Hubcap."),
                 "cf-mitigated: challenge · HTTP 403",
             )
             "500" in l || "server" in l -> failure(
@@ -269,7 +267,7 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
                 failure(
                     HubcapErrorKind.CLOUDFLARE,
                     tr("Hubcap asked for verification", "O Hubcap pediu verificação"),
-                    tr("The site blocked the request with a Cloudflare challenge. This is not an API key error.", "O site bloqueou a requisição com um desafio Cloudflare. Isso não é erro da sua API key."),
+                    tr("The site blocked the request with a Cloudflare challenge. Your Hubcap key is not the problem.", "O site bloqueou a requisição com um desafio Cloudflare. O problema não é a sua chave do Hubcap."),
                     "cf-mitigated: challenge · HTTP 403",
                 ),
             )
@@ -463,7 +461,6 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
         private const val KEY_API = "hubcap_api_key"
         private const val KEY_DEST = "destination"
         private const val KEY_MAX_DL = "max_downloads"
-        private const val KEY_GOLDBERG = "auto_goldberg"
         private const val KEY_STEAMLESS = "run_steamless"
         private const val KEY_AUTOSKIP = "auto_skip"
         private const val KEY_THEME = "theme_mode"

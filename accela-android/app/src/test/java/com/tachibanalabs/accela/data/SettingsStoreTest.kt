@@ -56,7 +56,6 @@ class SettingsStoreTest {
         assertEquals("", defaults.hubcapApiKey)
         assertEquals(StoragePaths.defaultDestination(), defaults.destination)
         assertEquals(16, defaults.maxDownloads)
-        assertTrue(defaults.autoApplyGoldberg)
         assertTrue(defaults.runSteamless)
         assertTrue(defaults.autoSkipSingleChoice)
         assertFalse(defaults.dynamicColor)
@@ -119,7 +118,6 @@ class SettingsStoreTest {
                 hubcapApiKey = "  Bearer sk-abcdefgh1234  ",
                 destination = "  /sdcard/Games/Pc/  ",
                 maxDownloads = 999,
-                autoApplyGoldberg = false,
                 runSteamless = false,
                 autoSkipSingleChoice = false,
                 accentColor = "c06c84",
@@ -137,7 +135,6 @@ class SettingsStoreTest {
         assertEquals("sk-abcdefgh1234", saved.hubcapApiKey)
         assertEquals("/sdcard/Games/Pc", saved.destination)
         assertEquals(255, saved.maxDownloads)
-        assertFalse(saved.autoApplyGoldberg)
         assertFalse(saved.runSteamless)
         assertFalse(saved.autoSkipSingleChoice)
         assertEquals("#C06C84", saved.accentColor)
@@ -256,13 +253,11 @@ class SettingsStoreTest {
                 destination = "/tmp/games",
                 maxDownloads = 4,
                 secondScreenEnabled = true,
-                autoApplyGoldberg = false,
             )
         }
         val reset = store.resetToDefaults()
         assertEquals(AppSettings(), reset)
         assertFalse(reset.secondScreenEnabled)
-        assertTrue(reset.autoApplyGoldberg)
         assertEquals(16, reset.maxDownloads)
         assertEquals(StoragePaths.defaultDestination(), reset.destination)
     }

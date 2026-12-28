@@ -4,9 +4,8 @@ import com.tachibanalabs.accela.ui.state.AppSettings
 import com.tachibanalabs.accela.ui.state.AppUiState
 import com.tachibanalabs.accela.ui.state.JobPhase
 import com.tachibanalabs.accela.ui.state.JobStatus
-import com.tachibanalabs.accela.ui.state.LogLevel
-import com.tachibanalabs.accela.ui.state.LogLine
 import com.tachibanalabs.accela.ui.state.QueueJob
+import com.tachibanalabs.accela.ui.state.RecentZip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -217,6 +216,7 @@ class StageSceneTest {
         assertEquals("Find a game on Hubcap", searchLine(PalcoStats()))
         assertEquals("12/100 used today", searchLine(PalcoStats(apiOnline = true, apiUsage = "12/100")))
         assertEquals("Hubcap is offline", searchLine(PalcoStats(apiOnline = false, apiUsage = "12/100")))
+        assertEquals("Set up Hubcap to search", searchLine(PalcoStats(needsKey = true)))
         assertEquals("No games yet", libraryLine(PalcoStats()))
         assertEquals("1 game", libraryLine(PalcoStats(libraryGames = 1)))
         assertEquals("2 games · 1.00 GB", libraryLine(PalcoStats(libraryGames = 2, libraryBytes = 1L shl 30)))
@@ -240,17 +240,26 @@ class StageSceneTest {
 
     @Test
     fun `settings decide the planned steps and finishing is the last one`() {
-        val settings = AppSettings(runSteamless = false, autoApplyGoldberg = true)
+        val settings = AppSettings(runSteamless = false)
         val p = AppUiState(settings = settings, jobs = listOf(job(JobStatus.RUNNING, JobPhase.FINALIZANDO))).stage().processing!!
         assertFalse(p.steamlessPlanned)
         assertTrue(p.goldbergPlanned)
         assertEquals(PalcoPhase.DONE, p.phase)
     }
 
+    /** Console lines can't reach it at all any more: they live in LogBuffer, outside AppUiState. */
     @Test
-    fun `console lines do not change the Companion state`() {
+    fun `what the Companion does not show does not change its state`() {
         val quiet = AppUiState(jobs = listOf(job(JobStatus.RUNNING)))
-        val noisy = quiet.copy(logs = listOf(LogLine(id = 1L, time = "20:43:01", module = "depot", level = LogLevel.INFO, message = "chunk")))
-        assertEquals(quiet.stage(), noisy.stage())
+        val noisy = listOf(
+            quiet.copy(hubcap = quiet.hubcap.copy(query = "hollow", recentQueries = listOf("celeste"))),
+            quiet.copy(hubcap = quiet.hubcap.copy(testMessage = "checking")),
+            quiet.copy(storageFreeBytes = 1_000L, storageTotalBytes = 2_000L),
+            quiet.copy(recentZip = RecentZip(name = "20.zip", sizeBytes = 1L, path = "/20.zip", lastModified = 1L)),
+        )
+        noisy.forEach {
+            assertNotEquals(quiet, it)
+            assertEquals(quiet.stage(), it.stage())
+        }
     }
 }

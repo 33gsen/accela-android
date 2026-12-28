@@ -2,6 +2,7 @@ package com.tachibanalabs.accela.ui.components
 
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.material3.toShape
+import androidx.compose.runtime.State
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.animateContentSize
@@ -170,11 +171,11 @@ private fun StepPill(
 @Composable
 private fun ActiveStepMark(color: Color) {
     val reduced = com.tachibanalabs.accela.ui.theme.rememberReducedMotion()
-    val rotation = if (reduced) {
-        0f
+    val rotation: State<Float>? = if (reduced || !surfaceVisible()) {
+        null
     } else {
         val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "step-mark")
-        val r by t.animateFloat(
+        t.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = androidx.compose.animation.core.infiniteRepeatable(
@@ -182,12 +183,11 @@ private fun ActiveStepMark(color: Color) {
             ),
             label = "step-mark-rotation",
         )
-        r
     }
     Box(
         Modifier
             .size(12.dp)
-            .graphicsLayer { rotationZ = rotation }
+            .graphicsLayer { rotationZ = rotation?.value ?: 0f }
             .clip(androidx.compose.material3.MaterialShapes.Cookie4Sided.toShape())
             .background(color),
     )

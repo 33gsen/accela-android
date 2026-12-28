@@ -60,6 +60,9 @@ data class LibraryGameUi(
     val buildId: String? = null,
     val hasMeta: Boolean = false,
 ) {
+    /** [name] as the search and the A–Z sort compare it. */
+    internal val nameKey: String by lazy(LazyThreadSafetyMode.PUBLICATION) { searchKey(name) }
+
     val sizeLabel: String get() = if (sizeBytes > 0L) formatBytes(sizeBytes) else tr("size n/a", "tamanho n/d")
 
     val installedAtLabel: String?
@@ -517,6 +520,13 @@ class DemoLibraryDataSource : LibraryDataSource {
 // UI state + controller
 // ---------------------------------------------------------------------------------------------
 
+private val CombiningMarks = Regex("\\p{M}+")
+
+/** Lower case without accents: "Pokémon" is found by "pokemon". */
+private fun searchKey(s: String): String = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+    .replace(CombiningMarks, "")
+    .lowercase(Locale.ROOT)
+
 data class LibraryUiState(
     val loading: Boolean = true,
     val refreshing: Boolean = false,
@@ -530,28 +540,24 @@ data class LibraryUiState(
     val busyGameId: String? = null,
     val lastScanAtMillis: Long = 0L,
 ) {
-    private fun normalized(s: String): String = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
-        .replace(Regex("\\p{M}+"), "")
-        .lowercase(Locale.ROOT)
-
-    val visibleGames: List<LibraryGameUi>
-        get() {
-            val q = normalized(query.trim())
-            val filtered = games.filter { game ->
-                val matchesQuery = q.isEmpty() || normalized(game.name).contains(q) || (game.appId?.contains(q) == true)
-                val matchesFilter = when (filter) {
-                    LibraryFilter.ALL -> true
-                    LibraryFilter.READY -> game.ready
-                    LibraryFilter.NO_GOLDBERG -> !game.goldberg
-                }
-                matchesQuery && matchesFilter
+    /** Filtered and sorted once per state, however many times the screen asks. */
+    val visibleGames: List<LibraryGameUi> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        val q = searchKey(query.trim())
+        val filtered = games.filter { game ->
+            val matchesQuery = q.isEmpty() || game.nameKey.contains(q) || (game.appId?.contains(q) == true)
+            val matchesFilter = when (filter) {
+                LibraryFilter.ALL -> true
+                LibraryFilter.READY -> game.ready
+                LibraryFilter.NO_GOLDBERG -> !game.goldberg
             }
-            return when (sort) {
-                LibrarySort.RECENT -> filtered.sortedByDescending { it.installedAtMillis }
-                LibrarySort.NAME -> filtered.sortedBy { normalized(it.name) }
-                LibrarySort.SIZE -> filtered.sortedByDescending { it.sizeBytes }
-            }
+            matchesQuery && matchesFilter
         }
+        when (sort) {
+            LibrarySort.RECENT -> filtered.sortedByDescending { it.installedAtMillis }
+            LibrarySort.NAME -> filtered.sortedBy { it.nameKey }
+            LibrarySort.SIZE -> filtered.sortedByDescending { it.sizeBytes }
+        }
+    }
 
     val totalCount: Int get() = games.size
     val readyCount: Int get() = games.count { it.ready }

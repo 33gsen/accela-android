@@ -86,9 +86,9 @@ fun AccelaDot(
     pulsing: Boolean = false,
 ) {
     val reduced = rememberReducedMotion()
-    if (pulsing && !reduced) {
+    if (pulsing && !reduced && surfaceVisible()) {
         val t = rememberInfiniteTransition(label = "dot-pulse")
-        val a by t.animateFloat(
+        val a = t.animateFloat(
             initialValue = 0.45f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
@@ -97,7 +97,7 @@ fun AccelaDot(
         Box(
             modifier = modifier
                 .size(size)
-                .drawBehind { drawCircle(color.copy(alpha = a)) },
+                .drawBehind { drawCircle(color.copy(alpha = a.value)) },
         )
     } else {
         Box(modifier = modifier.size(size).clip(CircleShape).background(color))

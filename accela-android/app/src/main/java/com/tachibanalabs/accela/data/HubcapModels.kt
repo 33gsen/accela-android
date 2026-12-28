@@ -14,8 +14,11 @@ import kotlinx.serialization.json.JsonObject
 /** Base URL da API Hubcap (mesma do ACCELA desktop). */
 const val HUBCAP_BASE_URL: String = "https://hubcapmanifest.com/api/v1"
 
-/** Site do Hubcap (usado pelo WebView de verificação Cloudflare). */
+/** Site do Hubcap: onde o usuário entra na conta e gera a chave (sempre no navegador). */
 const val HUBCAP_SITE_URL: String = "https://hubcapmanifest.com"
+
+/** O endereço do site como aparece para o usuário. */
+val HUBCAP_SITE_HOST: String = HUBCAP_SITE_URL.substringAfter("://")
 
 /** User-Agent padrão do cliente Android (injetável via construtor de [HubcapApi]). */
 const val DEFAULT_HUBCAP_USER_AGENT: String = "ACCELA-Android/0.1 (Android; Hubcap client)"
@@ -207,7 +210,7 @@ sealed class HubcapException(
 
     /** API key não configurada. */
     class MissingApiKey : HubcapException(
-        message = "API key do Hubcap não configurada. Adicione sua API key do Morrenus em Ajustes → Conta Hubcap.",
+        message = "API key do Hubcap não configurada. Adicione sua chave do Hubcap em Ajustes → Conta.",
         kind = HubcapErrorKind.MISSING_API_KEY,
     )
 

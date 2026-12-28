@@ -58,7 +58,6 @@ data class AppSettings(
     val hubcapApiKey: String = "",
     val destination: String = StoragePaths.defaultDestination(),
     val maxDownloads: Int = DEFAULT_MAX_DOWNLOADS,
-    val autoApplyGoldberg: Boolean = true,
     val runSteamless: Boolean = true,
     val autoSkipSingleChoice: Boolean = true,
     /** Material You (wallpaper). Mantido em sincronia com [themeMode] (`"dynamic"`). */
@@ -104,7 +103,7 @@ data class AppSettings(
     /** Nunca vaza a API key em logs/toString(). */
     override fun toString(): String =
         "AppSettings(hubcapApiKey=${maskedApiKey}, destination=$destination, maxDownloads=$maxDownloads, " +
-            "autoApplyGoldberg=$autoApplyGoldberg, runSteamless=$runSteamless, autoSkipSingleChoice=$autoSkipSingleChoice, " +
+            "runSteamless=$runSteamless, autoSkipSingleChoice=$autoSkipSingleChoice, " +
             "dynamicColor=$dynamicColor, themeMode=$themeMode, accentColor=$accentColor, gifEnabled=$gifEnabled, " +
             "secondScreenEnabled=$secondScreenEnabled, secondScreenMode=$secondScreenMode, showLogs=$showLogs, " +
             "pureBlack=$pureBlack, soundEnabled=$soundEnabled, notificationsEnabled=$notificationsEnabled, " +

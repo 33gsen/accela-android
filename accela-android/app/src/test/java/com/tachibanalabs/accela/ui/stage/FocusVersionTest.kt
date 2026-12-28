@@ -228,7 +228,7 @@ class FocusVersionTest {
 
     @Test
     fun `an update looks like an update from start to finish`() {
-        val running = stage(listOf(job.copy(status = JobStatus.RUNNING, update = JobUpdate("100", "200", keepGoldberg = true)))).processing!!
+        val running = stage(listOf(job.copy(status = JobStatus.RUNNING, update = JobUpdate("100", "200")))).processing!!
         assertTrue(running.isUpdate)
         assertTrue(detailLine(running).startsWith("Build 100 → 200"))
         assertTrue(running.goldbergPlanned)

@@ -216,7 +216,7 @@ class FakeEngineBridge(private val timeScale: Float = 1f) : EngineBridge {
         }
 
         // ----- 4) Goldberg -----
-        if (settings.autoApplyGoldberg && hasSteamApi) {
+        if (hasSteamApi) {
             emit(EngineEvent.Phase(JobPhase.GOLDBERG, null, EngineCopy.phaseDetail(JobPhase.GOLDBERG)))
             emit(EngineEvent.Log("core.goldberg", LogLevel.INFO, tr("Applying compatibility", "Aplicando compatibilidade")))
             delay(ms(900))
@@ -227,14 +227,14 @@ class FakeEngineBridge(private val timeScale: Float = 1f) : EngineBridge {
                 EngineEvent.Phase(
                     JobPhase.GOLDBERG,
                     1f,
-                    compatibilitySkipped(settings),
+                    compatibilitySkipped(),
                 ),
             )
             emit(
                 EngineEvent.Log(
                     "core.goldberg",
                     LogLevel.INFO,
-                    compatibilitySkipped(settings),
+                    compatibilitySkipped(),
                 ),
             )
             delay(ms(650))
@@ -248,7 +248,7 @@ class FakeEngineBridge(private val timeScale: Float = 1f) : EngineBridge {
         emit(
             EngineEvent.Done(
                 destination = dest,
-                goldbergApplied = settings.autoApplyGoldberg && hasSteamApi,
+                goldbergApplied = hasSteamApi,
                 steamlessApplied = settings.runSteamless && hasSteamApi,
                 finalBytes = total,
                 elapsedMs = System.currentTimeMillis() - startedAt,
@@ -261,9 +261,7 @@ private fun preparationSkipped(settings: AppSettings): String =
     if (settings.runSteamless) tr("Nothing to prepare in this game", "Nada para preparar neste jogo")
     else tr("Preparation is off in Settings", "A preparação está desligada em Ajustes")
 
-private fun compatibilitySkipped(settings: AppSettings): String =
-    if (settings.autoApplyGoldberg) EngineCopy.nothingExtra()
-    else tr("Compatibility is off in Settings", "A compatibilidade está desligada em Ajustes")
+private fun compatibilitySkipped(): String = EngineCopy.nothingExtra()
 
 /**
  * Placeholder for the real embedded-engine bridge. Implement [run]/[probe] with the CLI from

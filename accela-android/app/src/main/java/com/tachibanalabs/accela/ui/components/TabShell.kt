@@ -6,10 +6,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -28,6 +30,19 @@ import androidx.compose.ui.unit.dp
 
 /** `true` for the tab page currently shown (settled) with no secondary route on top. */
 val LocalTabActive = compositionLocalOf { true }
+
+/**
+ * True while any part of this page can be seen: the tab on screen, the ones sliding through a
+ * swipe, a page showing behind a back gesture. The neighbour tab stays composed but out of sight;
+ * GIFs, waves and slideshows stop there, because each of their frames would redraw the whole window.
+ *
+ * A [State], so that the first frame of a swipe only wakes whoever asks through [surfaceVisible] and
+ * not the page that is about to slide in.
+ */
+val LocalSurfaceVisible = staticCompositionLocalOf<State<Boolean>> { mutableStateOf(true) }
+
+@Composable
+fun surfaceVisible(): Boolean = LocalSurfaceVisible.current.value
 
 /** Padding that keeps the last item of a scroll container clear of the floating dock / rail. */
 val LocalDockInsets = compositionLocalOf { PaddingValues(0.dp) }

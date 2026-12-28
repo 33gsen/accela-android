@@ -565,8 +565,8 @@ fun PalcoOverlay(
 ) {
     if (controller == null) return
     val visible by controller.overlayVisible.collectAsStateWithLifecycle()
-    val state by controller.state.collectAsStateWithLifecycle()
     if (!visible) return
+    val state by controller.state.collectAsStateWithLifecycle()
 
     Dialog(
         onDismissRequest = { controller.hideOverlay() },

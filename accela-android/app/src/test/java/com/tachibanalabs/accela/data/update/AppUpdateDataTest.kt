@@ -1,11 +1,13 @@
 package com.tachibanalabs.accela.data.update
 
+import com.tachibanalabs.accela.BuildConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 internal const val SHA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 internal const val APK_URL = "https://github.com/33gsen/accela-android/releases/download/v1.6.1/Accela.apk"
@@ -110,6 +112,85 @@ class AppUpdateDataTest {
         assertFalse(notify(enabled = false))
         assertFalse(notify(permitted = false))
         assertFalse(notify(newer = false))
+    }
+
+    @Test
+    fun `an update opens by itself once per release`() {
+        val info = UpdateInfo(versionName = "1.6.1", tag = "v1.6.1")
+        fun offer(asked: Boolean = false, autoCheck: Boolean = true, dismissed: String? = null, newer: Boolean = true, latest: UpdateInfo? = info) =
+            AppUpdatePolicy.shouldOffer(asked, autoCheck, latest, dismissed, newer)
+        assertTrue(offer())
+        assertFalse("closed once", offer(dismissed = "v1.6.1"))
+        assertTrue("another release", offer(dismissed = "v1.6.0"))
+        assertFalse("automatic check off", offer(autoCheck = false))
+        assertTrue("asked for it", offer(asked = true, autoCheck = false, dismissed = "v1.6.1"))
+        assertFalse(offer(asked = true, newer = false))
+        assertFalse(offer(asked = true, latest = null))
+    }
+
+    @Test
+    fun `what's new opens after an update and never on a fresh install`() {
+        fun launch(seen: Int?, updated: Boolean) = WhatsNewPolicy.onLaunch(seen, currentCode = 17, updatedBefore = updated)
+        assertEquals("fresh install", WhatsNewPolicy.Launch.REMEMBER, launch(seen = null, updated = false))
+        assertEquals("updated from a version without this record", WhatsNewPolicy.Launch.SHOW, launch(seen = null, updated = true))
+        assertEquals(WhatsNewPolicy.Launch.SHOW, launch(seen = 16, updated = true))
+        assertEquals("same version again", WhatsNewPolicy.Launch.NOTHING, launch(seen = 17, updated = true))
+        assertEquals("downgrade", WhatsNewPolicy.Launch.NOTHING, launch(seen = 18, updated = true))
+    }
+
+    @Test
+    fun `bundled notes follow the language and survive a missing file`() {
+        val files = mapOf(BundledNotes.EN_ASSET to "New\n", BundledNotes.PT_ASSET to "Novo\n")
+        val both = BundledNotes.read(files::get)!!
+        assertEquals("New", both.text(portuguese = false))
+        assertEquals("Novo", both.text(portuguese = true))
+        assertEquals("New", BundledNotes.read((files - BundledNotes.PT_ASSET)::get)!!.text(portuguese = true))
+        assertEquals("Novo", BundledNotes.read((files - BundledNotes.EN_ASSET)::get)!!.text(portuguese = false))
+        assertNull(BundledNotes.read { null })
+        assertNull(BundledNotes.read { "  \n" })
+    }
+
+    /** The same files the build bundles: this version can't be released without a readable summary. */
+    @Test
+    fun `this version has its notes in both languages`() {
+        val files = listOf("en", "pt-BR").map { File("../../release/notes/${BuildConfig.VERSION_NAME}.$it.md") }
+        files.forEach { file ->
+            assertTrue("missing $file", file.isFile)
+            val story = ReleaseNotes.story(ReleaseNotes.parse(file.readText()))
+            assertTrue("no list of changes in $file", story.any { part -> part is NotePart.Items })
+        }
+        assertFalse("not translated", files[0].readText() == files[1].readText())
+    }
+
+    @Test
+    fun `notes read as a story`() {
+        val story = ReleaseNotes.story(
+            ReleaseNotes.parse(
+                """
+                ACCELA 1.7.0 is out.
+
+                **Highlights**
+
+                - **In-app updates.** ACCELA checks [GitHub](https://github.com/x).
+                - **Design**: calmer.
+                - Small fixes
+
+                ## Installing:
+                - Android 8.0+
+                """.trimIndent(),
+            ),
+        )
+        assertEquals(
+            listOf(NotePart.Paragraph::class, NotePart.Heading::class, NotePart.Items::class, NotePart.Heading::class, NotePart.Items::class),
+            story.map { it::class },
+        )
+        assertEquals(listOf("Highlights", "Installing"), story.filterIsInstance<NotePart.Heading>().map { it.text })
+        val changes = (story[2] as NotePart.Items).items
+        assertEquals(listOf("In-app updates", "Design", null), changes.map { it.title })
+        assertEquals("ACCELA checks GitHub.", changes[0].body.joinToString("") { it.text })
+        assertEquals("https://github.com/x", changes[0].body.first { it.url != null }.url)
+        assertEquals("calmer.", changes[1].body.single().text)
+        assertEquals("Small fixes", changes[2].body.single().text)
     }
 
     @Test

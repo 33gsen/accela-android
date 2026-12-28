@@ -2,6 +2,7 @@
 
 package com.tachibanalabs.accela.ui.hubcap
 
+import androidx.compose.ui.text.TextStyle
 import com.tachibanalabs.accela.ui.components.expressiveClickable
 import com.tachibanalabs.accela.ui.components.pressScale
 import com.tachibanalabs.accela.ui.components.PressDefaults
@@ -20,14 +21,10 @@ import com.tachibanalabs.accela.ui.components.LocalTabActive
 import com.tachibanalabs.accela.ui.components.LockTabSwipe
 import com.tachibanalabs.accela.ui.components.HideDock
 import com.tachibanalabs.accela.ui.components.OnTabReselect
-import com.tachibanalabs.accela.ui.components.dockPadding
 import com.tachibanalabs.accela.ui.components.rememberOriginTracker
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
-import com.tachibanalabs.accela.ui.components.accelaTopInset
 import com.tachibanalabs.accela.ui.components.isSingleScreen
 import com.tachibanalabs.accela.ui.components.ScrollCenteredColumn
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,11 +46,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -62,10 +57,8 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import com.tachibanalabs.accela.data.steamHeaderUrl
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
@@ -83,7 +76,6 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
@@ -101,8 +93,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -116,8 +110,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.SubcomposeAsyncImage
-import coil3.compose.SubcomposeAsyncImageContent
+import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.tachibanalabs.accela.R
@@ -132,16 +125,13 @@ import com.tachibanalabs.accela.ui.components.AccelaPill
 import com.tachibanalabs.accela.ui.components.AccelaProgressBar
 import com.tachibanalabs.accela.ui.components.AccelaScreenHeader
 import com.tachibanalabs.accela.ui.components.AccelaSearchField
-import com.tachibanalabs.accela.ui.components.AccelaSecretField
 import com.tachibanalabs.accela.ui.components.AccelaSegmented
 import com.tachibanalabs.accela.ui.components.AccelaSmallIconButton
 import com.tachibanalabs.accela.ui.components.EmptyState
 import com.tachibanalabs.accela.ui.components.Hairline
 import com.tachibanalabs.accela.ui.components.LainGif
 import com.tachibanalabs.accela.ui.components.LainGifs
-import com.tachibanalabs.accela.ui.components.LainTile
 import com.tachibanalabs.accela.ui.components.MiniProgressBar
-import com.tachibanalabs.accela.ui.components.CaptionLabel
 import com.tachibanalabs.accela.ui.components.SettingSwitchRow
 import com.tachibanalabs.accela.ui.components.StatusBadge
 import com.tachibanalabs.accela.ui.components.copyText
@@ -163,7 +153,6 @@ import com.tachibanalabs.accela.ui.state.AppUiState
 import com.tachibanalabs.accela.ui.state.HubcapErrorKind
 import com.tachibanalabs.accela.ui.state.HubcapFailure
 import com.tachibanalabs.accela.ui.state.HubcapResult
-import com.tachibanalabs.accela.ui.state.HubcapStatus
 import com.tachibanalabs.accela.ui.state.HubcapUiState
 import com.tachibanalabs.accela.ui.state.JobSource
 import com.tachibanalabs.accela.ui.state.SearchSort
@@ -180,14 +169,13 @@ import com.tachibanalabs.accela.ui.theme.monoSmall
 import com.tachibanalabs.accela.ui.theme.eyebrow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
 import com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 
-private const val HUBCAP_URL = "https://hubcapmanifest.com"
-
 /**
- * Hubcap / Fetch Manifest (DESIGN_SPEC §10.2): API key setup, health+stats rail, search (≥2 chars,
+ * Hubcap / Fetch Manifest (DESIGN_SPEC §10.2): the connect surface while there is no key, health+stats rail, search (≥2 chars,
  * debounced), recent suggestion chips, ACCELA filter caption + relevance/A–Z sort, result cards
  * with 460×215 Steam headers (Coil), typed error states (401/403/404/429/500/network) and the
  * dedicated Cloudflare challenge state with "Abrir verificação" + "Já tenho o zip" fallback.
@@ -199,6 +187,8 @@ fun HubcapScreen(
     controller: AppController,
     snackbarHostState: SnackbarHostState,
     onOpenSettings: () -> Unit,
+    /** Opens the Hubcap site in the browser; false when nothing could open it. */
+    onOpenHubcapSite: () -> Boolean,
     onOpenCloudflare: () -> Unit,
     onGoHome: () -> Unit,
     onSnackbar: (String) -> Unit,
@@ -239,8 +229,20 @@ fun HubcapScreen(
     var keyInput by rememberSaveable { mutableStateOf(settings.hubcapApiKey) }
     var keyVisible by remember { mutableStateOf(false) }
 
+    var connectStep by rememberSaveable { mutableStateOf(ConnectStep.INTRO) }
+    // A key test started on the connect surface and still running.
+    var connecting by rememberSaveable { mutableStateOf(false) }
+    // Which saved key [keyInput] was last synced with (0 = none); a hash, so the key isn't kept twice.
+    var syncedKey by rememberSaveable { mutableStateOf(0) }
+
     LaunchedEffect(settings.hubcapApiKey) {
-        if (settings.hubcapApiKey.isNotEmpty() && keyInput.isEmpty()) keyInput = settings.hubcapApiKey
+        val saved = settings.hubcapApiKey
+        val hash = if (saved.isEmpty()) 0 else saved.hashCode()
+        if (hash == syncedKey) return@LaunchedEffect
+        keyInput = saved
+        // Removed in Settings: it must not linger here, and the introduction applies again.
+        if (saved.isEmpty()) connectStep = ConnectStep.INTRO
+        syncedKey = hash
     }
 
     // Publish the focused Hubcap result to the Companion (screen 2). Hubcap has no persistent
@@ -289,13 +291,31 @@ fun HubcapScreen(
         runCatching { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*")) }
     }
 
-    val needsKeySetup = !settings.hasApiKey ||
-        (hubcap.testState == TestState.ERROR && (hubcap.account.errorKind == HubcapErrorKind.UNAUTHORIZED || hubcap.account.errorKind == HubcapErrorKind.MISSING_KEY))
+    val keyRejected = HubcapConnectPolicy.rejected(hubcap.testState, hubcap.account.errorKind)
+    val needsKeySetup = HubcapConnectPolicy.visible(settings.hasApiKey, connecting, hubcap.testState, hubcap.account.errorKind)
+    LaunchedEffect(keyRejected) { if (keyRejected) connectStep = ConnectStep.KEY }
 
-    val openBrowser = {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(HUBCAP_URL))) }
-        Unit
+    val latestState by rememberUpdatedState(state)
+    LaunchedEffect(connecting) {
+        if (!connecting) return@LaunchedEffect
+        // The controller knows first; then wait for this screen to have the same answer, so it
+        // doesn't leave for the search and come back.
+        controller.state.first { it.hubcap.testState != TestState.TESTING }
+        val done = snapshotFlow { latestState.hubcap }.first { it.testState != TestState.TESTING }
+        connecting = false
+        when (HubcapConnectPolicy.outcome(done.testState, done.account.errorKind)) {
+            ConnectOutcome.CONNECTED -> {
+                haptics.perform(AccelaHaptic.Confirm)
+                onSnackbar(HubcapCopy.connected(done.account.username))
+            }
+            ConnectOutcome.REJECTED -> haptics.perform(AccelaHaptic.Reject)
+            // Saved all the same: the search shows the reason again with its own way out.
+            ConnectOutcome.SAVED_UNTESTED -> onSnackbar(HubcapCopy.savedUntested(done.account.errorTitle))
+            ConnectOutcome.NONE -> Unit
+        }
     }
+
+    val openBrowser: () -> Unit = { onOpenHubcapSite() }
     val handleDownload: (HubcapResult) -> Unit = { result ->
         controller.downloadFromHubcap(result) { ok ->
             if (ok) {
@@ -338,6 +358,11 @@ fun HubcapScreen(
     BackHandler(enabled = tabActive && detailResult != null) { detailResult = null }
     BackHandler(enabled = tabActive && detailResult == null && SearchModePolicy.backConsumes(mode, fieldFocused)) {
         if (fieldFocused) clearFocus() else exitToLanding()
+    }
+
+    BackHandler(enabled = tabActive && detailResult == null && needsKeySetup && !connecting && connectStep == ConnectStep.KEY) {
+        clearFocus()
+        connectStep = ConnectStep.INTRO
     }
 
     // Live result (not the snapshot taken on tap): "In library" re-derives from the Library scan
@@ -387,51 +412,54 @@ fun HubcapScreen(
         AnimatedContent(
             targetState = needsKeySetup,
             transitionSpec = {
-                (fadeIn(tween(260, delayMillis = 80)) + scaleIn(initialScale = 0.96f, animationSpec = AccelaMotion.morph())) togetherWith
-                    (fadeOut(tween(140)) + scaleOut(targetScale = 1.03f))
+                if (reducedMotion) {
+                    fadeIn(tween(90)) togetherWith fadeOut(tween(60))
+                } else {
+                    (fadeIn(tween(260, delayMillis = 80)) + scaleIn(initialScale = 0.96f, animationSpec = AccelaMotion.morph())) togetherWith
+                        (fadeOut(tween(140)) + scaleOut(targetScale = 1.03f))
+                }
             },
             label = "hubcap-key-morph",
             modifier = Modifier.fillMaxSize(),
         ) { keySetup ->
             if (keySetup) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .accelaTopInset()
-                        .imePadding()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp)
-                        .dockPadding(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Spacer(Modifier.height(16.dp))
-                    Box(Modifier.widthIn(max = 640.dp)) {
-                        HubcapKeySetup(
-                            keyInput = keyInput,
-                            onKeyChange = { keyInput = it },
-                            visible = keyVisible,
-                            onToggleVisible = { keyVisible = !keyVisible },
-                            testState = hubcap.testState,
-                            testMessage = hubcap.testMessage,
-                            onSaveAndTest = {
-                                focusManager.clearFocus()
-                                if (keyInput.isNotBlank()) {
-                                    controller.saveAndTestKey(keyInput)
-                                    scope.launch {
-                                        kotlinx.coroutines.delay(900)
-                                        if (state.settings.hasApiKey && state.hubcap.account.status == HubcapStatus.ONLINE) {
-                                            snackbarHostState.showSnackbar(tr("Connected as ${state.hubcap.account.username ?: tr("user", "usuário")}", "Conectado como ${state.hubcap.account.username ?: "usuário"}"))
-                                        }
-                                    }
-                                } else {
-                                    controller.testHubcap()
-                                }
-                            },
-                            onOpenSettings = onOpenSettings,
-                        )
-                    }
-                    Spacer(Modifier.height(16.dp))
-                }
+                HubcapConnect(
+                    step = connectStep,
+                    onStep = {
+                        clearFocus()
+                        connectStep = it
+                    },
+                    keyInput = keyInput,
+                    onKeyChange = { keyInput = it },
+                    keyVisible = keyVisible,
+                    onToggleKeyVisible = { keyVisible = !keyVisible },
+                    testing = connecting || hubcap.testState == TestState.TESTING,
+                    error = when {
+                        keyRejected -> HubcapCopy.rejected()
+                        hubcap.testState == TestState.ERROR -> hubcap.testMessage?.takeIf { it.isNotBlank() }
+                        else -> null
+                    },
+                    gifAnimated = settings.gifEnabled,
+                    onOpenSite = {
+                        // Back from the browser, the screen is already asking for the key.
+                        if (onOpenHubcapSite()) {
+                            clearFocus()
+                            connectStep = ConnectStep.KEY
+                        }
+                    },
+                    onPaste = {
+                        val copied = context.copiedHubcapKey()
+                        if (copied != null) keyInput = copied else onSnackbar(HubcapCopy.nothingToPaste())
+                    },
+                    onSaveAndTest = {
+                        if (keyInput.isNotBlank() && !connecting) {
+                            clearFocus()
+                            controller.saveAndTestKey(keyInput)
+                            connecting = true
+                        }
+                    },
+                    onPickZip = pickZipFallback,
+                )
             } else {
                 SearchMorphSurface(
                     mode = mode,
@@ -521,102 +549,6 @@ fun HubcapScreen(
                 )
             },
         )
-    }
-}
-
-// =============================================================================================
-// API key setup
-// =============================================================================================
-
-@Composable
-private fun HubcapKeySetup(
-    keyInput: String,
-    onKeyChange: (String) -> Unit,
-    visible: Boolean,
-    onToggleVisible: () -> Unit,
-    testState: TestState,
-    testMessage: String?,
-    onSaveAndTest: () -> Unit,
-    onOpenSettings: () -> Unit,
-) {
-    val palette = MaterialTheme.colorScheme
-    val extra = LocalAccelaColors.current
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = GameCardShape,
-        color = palette.surfaceContainerLow,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LainTile(gifRes = LainGifs.LAIN5, modifier = Modifier.size(64.dp), shape = RoundedCornerShape(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    CaptionLabel(label = "API", color = palette.primary)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = tr("Connect your API key", "Conecte sua API key"),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 20.sp),
-                        color = palette.onSurface,
-                    )
-                    Text(
-                        text = tr("Hubcap search uses the Morrenus API key. It stays on this device only and never appears in logs.", "A busca no Hubcap usa a API key do Morrenus. Ela fica só neste aparelho e nunca aparece em logs."),
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, lineHeight = 17.sp),
-                        color = palette.onSurfaceVariant,
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            AccelaSecretField(
-                value = keyInput,
-                onValueChange = onKeyChange,
-                visible = visible,
-                onToggleVisible = onToggleVisible,
-                placeholder = tr("Paste your Morrenus API key", "Cole sua API key do Morrenus"),
-            )
-            if (testState == TestState.ERROR && !testMessage.isNullOrBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(palette.errorContainer.copy(alpha = 0.4f)).padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(Icons.Outlined.Warning, contentDescription = null, tint = palette.error, modifier = Modifier.size(16.dp))
-                    Text(
-                        text = testMessage,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                        color = palette.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AccelaButton(
-                    text = if (testState == TestState.TESTING) tr("Testing…", "Testando…") else tr("Test and save", "Testar e salvar"),
-                    onClick = onSaveAndTest,
-                    icon = if (testState == TestState.TESTING) null else Icons.Outlined.Key,
-                    enabled = testState != TestState.TESTING && keyInput.isNotBlank(),
-                    modifier = Modifier.weight(1f),
-                    height = 46.dp,
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                )
-                AccelaButton(
-                    text = tr("Open Settings", "Abrir Ajustes"),
-                    onClick = onOpenSettings,
-                    style = AccelaButtonStyle.TONAL,
-                    modifier = Modifier.weight(0.9f),
-                    height = 46.dp,
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                )
-            }
-            if (testState == TestState.TESTING) {
-                Spacer(Modifier.height(8.dp))
-                AccelaLoadingLine()
-            }
-        }
     }
 }
 
@@ -818,7 +750,7 @@ internal fun HubcapBody(
                                     tone = if (isCf || failure.kind == HubcapErrorKind.RATE_LIMITED) StatusTone.WARNING else StatusTone.ERROR,
                                 )
                                 if (isCf) {
-                                    StatusBadge("API key ok", tone = StatusTone.SUCCESS, icon = Icons.Outlined.Check)
+                                    StatusBadge(tr("key ok", "chave ok"), tone = StatusTone.SUCCESS, icon = Icons.Outlined.Check)
                                 }
                             }
                             Text(
@@ -894,7 +826,7 @@ internal fun HubcapBody(
                             }
                             if (failure.kind == HubcapErrorKind.CLOUDFLARE) {
                                 Text(
-                                    text = tr("The Cloudflare challenge is unrelated to your API key. Solve the verification in the WebView and ACCELA tries again with the same session.", "O desafio Cloudflare não tem relação com a sua API key. Resolva a verificação no WebView e o ACCELA tenta de novo com a mesma sessão."),
+                                    text = tr("The Cloudflare challenge is unrelated to your Hubcap key. Solve the verification in the WebView and ACCELA tries again with the same session.", "O desafio Cloudflare não tem relação com a sua chave do Hubcap. Resolva a verificação no WebView e o ACCELA tenta de novo com a mesma sessão."),
                                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
                                     color = extra.dimText,
                                     textAlign = TextAlign.Center,
@@ -996,11 +928,6 @@ internal fun HubcapGameCard(
 ) {
     val palette = MaterialTheme.colorScheme
     val extra = LocalAccelaColors.current
-    val context = LocalContext.current
-    val monogram = result.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
-    val request = remember(result.headerUrl) {
-        ImageRequest.Builder(context).data(result.headerUrl).crossfade(true).build()
-    }
     val haptics = com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics.current
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -1035,25 +962,11 @@ internal fun HubcapGameCard(
                     .aspectRatio(16f / 9f)
                     .background(palette.surfaceContainerLowest),
             ) {
-                SubcomposeAsyncImage(
-                    model = request,
-                    contentDescription = tr("Cover of ${result.name}", "Capa de ${result.name}"),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                    loading = { Box(Modifier.fillMaxSize().tonalPlaceholder(palette.primary, 0.16f)) },
-                    error = {
-                        Box(
-                            modifier = Modifier.fillMaxSize().tonalPlaceholder(palette.primary, 0.22f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = monogram,
-                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
-                                color = extra.accentText.copy(alpha = 0.9f),
-                            )
-                        }
-                    },
-                    success = { SubcomposeAsyncImageContent() },
+                ResultCover(
+                    result = result,
+                    placeholder = palette.primary,
+                    monogramColor = extra.accentText.copy(alpha = 0.9f),
+                    monogramStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
                 )
                 Row(
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
@@ -1180,15 +1093,7 @@ private fun HubcapResultCard(
 ) {
     val palette = MaterialTheme.colorScheme
     val extra = LocalAccelaColors.current
-    val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
-    val monogram = result.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
-    val request = remember(result.headerUrl) {
-        ImageRequest.Builder(context)
-            .data(result.headerUrl)
-            .crossfade(true)
-            .build()
-    }
 
     Surface(
         onClick = {
@@ -1223,29 +1128,11 @@ private fun HubcapResultCard(
                         .clip(RoundedCornerShape(16.dp))
                         .background(palette.surfaceContainerLowest),
                 ) {
-                    SubcomposeAsyncImage(
-                        model = request,
-                        contentDescription = tr("Cover of ${result.name}", "Capa de ${result.name}"),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                        loading = {
-                            Box(Modifier.fillMaxSize().tonalPlaceholder(palette.primary, 0.16f))
-                        },
-                        error = {
-                            Box(
-                                modifier = Modifier.fillMaxSize().tonalPlaceholder(palette.primary, 0.22f),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = monogram,
-                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
-                                    color = extra.accentText.copy(alpha = 0.9f),
-                                )
-                            }
-                        },
-                        success = {
-                            SubcomposeAsyncImageContent()
-                        },
+                    ResultCover(
+                        result = result,
+                        placeholder = palette.primary,
+                        monogramColor = extra.accentText.copy(alpha = 0.9f),
+                        monogramStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -1381,6 +1268,40 @@ private fun HubcapResultCard(
                     }
                 }
             }
+        }
+    }
+}
+
+private enum class CoverPhase { LOADING, SHOWN, FAILED }
+
+/**
+ * Steam header of a search result: tonal while it loads, the game's initials when there is none.
+ * Plain [AsyncImage] on purpose: a subcomposition per card is what makes a grid stutter as it scrolls.
+ */
+@Composable
+private fun ResultCover(result: HubcapResult, placeholder: Color, monogramColor: Color, monogramStyle: TextStyle) {
+    val context = LocalContext.current
+    val request = remember(result.headerUrl, context) {
+        ImageRequest.Builder(context).data(result.headerUrl).crossfade(true).build()
+    }
+    var phase by remember(request) { mutableStateOf(CoverPhase.LOADING) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (phase != CoverPhase.SHOWN) {
+            Box(Modifier.fillMaxSize().tonalPlaceholder(placeholder, if (phase == CoverPhase.FAILED) 0.22f else 0.16f))
+        }
+        AsyncImage(
+            model = request,
+            contentDescription = tr("Cover of ${result.name}", "Capa de ${result.name}"),
+            contentScale = ContentScale.Crop,
+            onSuccess = { phase = CoverPhase.SHOWN },
+            onError = { phase = CoverPhase.FAILED },
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (phase == CoverPhase.FAILED) {
+            val monogram = remember(result.name) {
+                result.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
+            }
+            Text(text = monogram, style = monogramStyle, color = monogramColor)
         }
     }
 }

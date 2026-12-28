@@ -285,7 +285,6 @@ fun AppSettings.toUiAppSettings(): UiAppSettings = UiAppSettings(
     hubcapApiKey = hubcapApiKey,
     destination = destination,
     maxDownloads = maxDownloads,
-    autoApplyGoldberg = autoApplyGoldberg,
     runSteamless = runSteamless,
     autoSkipSingleChoice = autoSkipSingleChoice,
     themeMode = themeMode,
@@ -314,7 +313,6 @@ fun UiAppSettings.toDataAppSettings(): AppSettings {
         hubcapApiKey = normalizeApiKey(hubcapApiKey),
         destination = normalizeDestination(destination),
         maxDownloads = maxDownloads,
-        autoApplyGoldberg = autoApplyGoldberg,
         runSteamless = runSteamless,
         autoSkipSingleChoice = autoSkipSingleChoice,
         dynamicColor = theme == AppSettings.THEME_MODE_DYNAMIC,
@@ -342,17 +340,17 @@ fun UiAppSettings.toDataAppSettings(): AppSettings {
 fun HubcapException.toHubcapFailure(): HubcapFailure = when (this) {
     is HubcapException.MissingApiKey -> HubcapFailure(
         kind = UiHubcapErrorKind.MISSING_KEY,
-        title = tr("Connect your API key", "Conecte sua API key"),
+        title = tr("Connect your Hubcap key", "Conecte sua chave do Hubcap"),
         body = tr(
-            "Hubcap search uses the Morrenus API key. Paste it in Settings → Hubcap Account.",
-            "A busca no Hubcap usa a API key do Morrenus. Cole em Ajustes → Conta Hubcap.",
+            "Search and downloads use your Hubcap key. Paste it in Settings → Account.",
+            "A busca e os downloads usam a sua chave do Hubcap. Cole em Ajustes → Conta.",
         ),
         technical = technical,
     )
     is HubcapException.Unauthorized -> HubcapFailure(
         kind = UiHubcapErrorKind.UNAUTHORIZED,
-        title = tr("Invalid or missing API key", "API key inválida ou ausente"),
-        body = tr("Check the key in Settings → Hubcap Account.", "Confira a chave em Ajustes → Conta Hubcap."),
+        title = tr("Invalid or missing Hubcap key", "Chave do Hubcap inválida ou ausente"),
+        body = tr("Check the key in Settings → Account.", "Confira a chave em Ajustes → Conta."),
         technical = technical,
     )
     is HubcapException.Forbidden -> HubcapFailure(
@@ -386,8 +384,8 @@ fun HubcapException.toHubcapFailure(): HubcapFailure = when (this) {
         kind = UiHubcapErrorKind.CLOUDFLARE,
         title = tr("Hubcap asked for verification", "O Hubcap pediu verificação"),
         body = tr(
-            "The site blocked the request with a Cloudflare challenge. This is not an API key error.",
-            "O site bloqueou a requisição com um desafio Cloudflare. Isso não é erro da sua API key.",
+            "The site blocked the request with a Cloudflare challenge. Your Hubcap key is not the problem.",
+            "O site bloqueou a requisição com um desafio Cloudflare. O problema não é a sua chave do Hubcap.",
         ),
         technical = technical,
     )

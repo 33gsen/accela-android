@@ -26,7 +26,10 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.tachibanalabs.accela.R
+import com.tachibanalabs.accela.ui.state.collectSlice
 import com.tachibanalabs.accela.ui.theme.AccelaTheme
+import com.tachibanalabs.accela.ui.theme.AccentPreset
+import com.tachibanalabs.accela.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -88,16 +91,18 @@ class StagePresentation(
             setViewTreeViewModelStoreOwner(stageOwner)
             setViewTreeSavedStateRegistryOwner(stageOwner)
             setContent {
-                val paletteState by state.collectAsStateWithLifecycle()
+                // The theme only follows its own fields: a download tick stays inside the scene.
+                val look by state.collectSlice { StageLook(it.themeMode, it.accent, it.pureBlack, it.hapticsEnabled) }
                 AccelaTheme(
-                    mode = paletteState.themeMode,
-                    accent = paletteState.accent,
-                    pureBlack = paletteState.pureBlack,
+                    mode = look.mode,
+                    accent = look.accent,
+                    pureBlack = look.pureBlack,
                     brandTypography = false,
-                    hapticsEnabled = paletteState.hapticsEnabled,
+                    hapticsEnabled = look.haptics,
                 ) {
+                    val scene by state.collectAsStateWithLifecycle()
                     CompanionScreen(
-                        state = paletteState,
+                        state = scene,
                         hostLabel = "Presentation",
                     )
                 }
@@ -141,6 +146,8 @@ class StagePresentation(
             .onFailure { t -> Log.w(StageDisplays.TAG, "destroy do lifecycle owner do Palco falhou", t) }
     }
 }
+
+private data class StageLook(val mode: ThemeMode, val accent: AccentPreset, val pureBlack: Boolean, val haptics: Boolean)
 
 /**
  * Minimal LifecycleOwner + SavedStateRegistryOwner + ViewModelStoreOwner for a Dialog-hosted

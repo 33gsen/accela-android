@@ -2,8 +2,6 @@
 
 package com.tachibanalabs.accela.ui.library
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -70,6 +68,7 @@ import com.tachibanalabs.accela.ui.home.SheetHandle
 import com.tachibanalabs.accela.ui.home.SheetHeader
 import com.tachibanalabs.accela.ui.home.listShape
 import com.tachibanalabs.accela.ui.hubcap.CloudflareScreen
+import com.tachibanalabs.accela.ui.hubcap.openHubcapSite
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.state.GameUpdateRow
 import com.tachibanalabs.accela.ui.state.UpdatesUiState
@@ -406,10 +405,7 @@ internal fun UpdateVerificationDialog(onClose: () -> Unit, onVerified: () -> Uni
                 onClose = onClose,
                 onVerified = onVerified,
                 onPickZip = onPickZip,
-                onOpenBrowser = {
-                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://hubcapmanifest.com"))) }
-                    Unit
-                },
+                onOpenBrowser = { context.openHubcapSite() },
             )
         }
     }

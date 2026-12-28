@@ -94,6 +94,7 @@ import com.tachibanalabs.accela.R
 import com.tachibanalabs.accela.ui.components.expressiveClickable
 import com.tachibanalabs.accela.ui.community.CommunityCard
 import com.tachibanalabs.accela.ui.community.CommunityPill
+import com.tachibanalabs.accela.ui.components.surfaceVisible
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.library.UpdateAction
 import com.tachibanalabs.accela.ui.runner.stageOpenLabel
@@ -767,7 +768,7 @@ private fun AboutCard(
 @Composable
 internal fun SkeletonLines(lines: Int, reduced: Boolean) {
     val c = MaterialTheme.colorScheme
-    val pulse = if (reduced) {
+    val pulse = if (reduced || !surfaceVisible()) {
         remember { mutableStateOf(0.10f) }
     } else {
         rememberInfiniteTransition(label = "skeleton").animateFloat(

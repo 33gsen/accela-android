@@ -64,8 +64,7 @@ data class JobUpdate(
     val toBuild: String?,
     /** Every depot the zip offers, saved so later checks can tell a new depot from a skipped one. */
     val availableDepotIds: List<String> = emptyList(),
-    /** Post-processing the installed game already has: kept even if the setting is now off. */
-    val keepGoldberg: Boolean = false,
+    /** Preparation the installed game already has: kept even if the setting is off. */
     val keepSteamless: Boolean = false,
 )
 
@@ -266,7 +265,6 @@ data class AppSettings(
     val hubcapApiKey: String = "",
     val destination: String = StoragePaths.defaultDestination(),
     val maxDownloads: Int = 16,
-    val autoApplyGoldberg: Boolean = true,
     val runSteamless: Boolean = true,
     val autoSkipSingleChoice: Boolean = true,
     val themeMode: String = ThemeMode.ACCELA.storageValue,
@@ -418,7 +416,6 @@ data class AppUiState(
     /** Waiting + running jobs. The running one (if any) is `activeJob`. */
     val jobs: List<QueueJob> = emptyList(),
     val lastFinished: QueueJob? = null,
-    val logs: List<LogLine> = emptyList(),
     val hubcap: HubcapUiState = HubcapUiState(),
     val library: LibrarySummary = LibrarySummary(),
     val updates: UpdatesUiState = UpdatesUiState(),
@@ -436,7 +433,6 @@ data class AppUiState(
     val storageTotalBytes: Long? = null,
     val versionName: String = "0.1.0",
     val stageActive: Boolean = false,
-    val clock: String = "",
 ) {
     val activeJob: QueueJob? get() = jobs.firstOrNull { it.status == JobStatus.RUNNING }
     val queuedJobs: List<QueueJob> get() = jobs.filter { it.status == JobStatus.QUEUED }
