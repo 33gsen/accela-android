@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ splash screen: black background, ACCELA logo disc (see scripts/generate_icons.py). -->
+    <style name="Theme.Accela" parent="Base.Theme.Accela">
+        <item name="android:windowSplashScreenBackground">@color/accela_black</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/accela_splash_icon</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+    </style>
+</resources>

@@ -1,0 +1,37 @@
+# Gradle and Android build output (the app's own .gitignore also covers these)
+/accela-android/.gradle/
+/accela-android/.kotlin/
+/accela-android/build/
+/accela-android/app/build/
+/accela-android/buildSrc/build/
+/accela-android/local.properties
+
+# Engine assets generated from engine/dist at build time (never commit the 91 MB copy)
+/accela-android/app/src/main/assets/engine/engine-payload.tgz
+/accela-android/app/src/main/assets/engine/engine-manifest.json
+
+# Release assets built locally by release/make_release.py
+/dist/
+
+# Signing material and secrets
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+.env
+.env.*
+
+# Packaged Android apps (releases live on GitHub Releases)
+*.apk
+*.aab
+
+# IDE / OS noise
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Python caches
+__pycache__/
+*.pyc

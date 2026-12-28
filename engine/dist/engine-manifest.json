@@ -1,0 +1,84 @@
+{
+  "name": "accela-engine",
+  "version": "1.1.0",
+  "protocol": 1,
+  "engine_client_contract": "v1",
+  "built_utc": "2026-12-27T19:19:44Z",
+  "artifact": {
+    "path": "engine-payload.tar.gz",
+    "sha256": "6b783a02c34d975c1fddb1c6debbb1eb1bf74a9eb02e4c1b9021c605d3eda746",
+    "size_bytes": 91050400,
+    "size_mib": 86.83,
+    "format": "tar.gz (toybox tar -xzf compatible; preserves symlinks and exec bits)",
+    "asset_name": "engine-payload.tgz",
+    "asset_note": "AGP mergeAssets gunzips assets ending in .gz; embed this gzip file as assets/engine/engine-payload.tgz (tar -xzf works the same)",
+    "uncompressed_bytes": 252607941,
+    "uncompressed_mib": 240.91,
+    "regular_files": 2155,
+    "symlinks": 323
+  },
+  "extract": {
+    "target": "<app filesDir>/engine",
+    "command": "/system/bin/tar -xzf <payload> -C <filesDir>/engine -o",
+    "asset_path": "assets/engine/engine-payload.tgz",
+    "estimated_time_s_thor": "3-8",
+    "free_space_needed_mb": 200,
+    "note": "payload top-level contains accela, rootfs/, proot/, etc/, run-root.sh, cleanup-mounts.sh, ENGINE.json, VERSION; embed the gzip as engine-payload.tgz (not .gz) in assets/engine/"
+  },
+  "layout": {
+    "launcher": "accela",
+    "rootfs": "rootfs/",
+    "proot": "proot/",
+    "tmp": "tmp/",
+    "root_helper_script": "run-root.sh",
+    "orphan_mount_cleanup": "cleanup-mounts.sh",
+    "guest_engine": "/opt/accela/engine",
+    "guest_deps": "/opt/accela/deps",
+    "guest_dotnet": "/opt/accela/dotnet"
+  },
+  "assets": {
+    "dotnet_runtime": "9.0.23",
+    "depotdownloader": "3.4.0+ef4c59af4964c3a49a2effb40860dd0514c8365d",
+    "pics_helper": "AccelaPics 1.1.0 (SteamKit2, anonymous; `accela info`)",
+    "steamless": "Steamless.CLI (7 unpackers)",
+    "goldberg": "windows/steam_api*.dll + linux/libsteam_api*.so + steam_settings + genints port",
+    "proot": "5.1.107.105 (bionic, patched RUNPATH=$ORIGIN, DT_NEEDED libtalloc.so)",
+    "rootfs": "Ubuntu 24.04.3 LTS arm64 minimal + python3 3.12.3"
+  },
+  "files_sha256": {
+    "accela": "8ab72d379a78b0765c7564104be3a1ab708cd0a76f6307ef9aa84e119e346db9",
+    "run-root.sh": "1c52c04148bb36c481d32f3767f481c69d855dd3edac00367f17a3dcbeca376d",
+    "cleanup-mounts.sh": "faf80820a72af0997b12c807f8769974174f516a741bc767301dc0daefdd4e4f",
+    "etc/resolv.conf": "3717a4fb4d75a28af72ed3a4239211395b49331dfffaaf7a6190611ede648f65",
+    "proot/libproot.so": "577609ff1402a3e48ebdaec0f9225c9dd6b61892e6b838b0de25611508177d17",
+    "proot/libtalloc.so": "742b438c4d09e276985a61d44164c9de207b6d8cc268f3018cb3001961bcb309",
+    "proot/libandroid-shmem.so": "84475798e07c8174dbbfaec70a827fdb02f19ffa69a589380c13e7507fd0e731",
+    "proot/loader": "1da54355333cca3fb6ee10e3b82a24df24fb230c99241ce83809bf9e240609b5"
+  },
+  "dependencies_sha256": {
+    "depotdownloader_dll": "f6200eadeb9e36f6e1529a9592302bd04c17c2be3416bd43641a66262c777e99",
+    "accela_pics_dll": "99de507b936ecd09fb3373311edeaaa7feb21dbc0043e74fd26c2e15f1f0ad53",
+    "steamless_cli_dll": "c79567b36b09bdb83431e93e4ae2c24cb17ca4b380adbf12be14b77b62865229",
+    "goldberg_win_steam_api64_dll": "b06a34b865d532a9586a1ee39817a1206e385ac4b2e141429a2732cb8db13067",
+    "goldberg_win_steam_api_dll": "6439aa6b3574de7c2f5279547f8ca244211c83bd131e85430b38ea8a7bd08edb",
+    "goldberg_linux_libsteam_api64_so": "6591e6d27793c3a49344bcb58373b50e8edfd443049ab0da94d60c413f254ccb",
+    "goldberg_linux_libsteam_api_so": "f1dae31bcce49c0bfac541508a97bd223f4613d87008281b33c8fcd425765e0b"
+  },
+  "proot_jni_fallback": {
+    "dir": "proot-jni/",
+    "files": [
+      "libproot.so",
+      "libtalloc.so",
+      "libandroid-shmem.so",
+      "libprootloader.so",
+      "libprootloader32.so"
+    ],
+    "note": "only needed if targetSdk>=29; set ACCELA_PROOT_DIR=<nativeLibraryDir> ACCELA_PROOT_LOADER=<nativeLibraryDir>/libprootloader.so (requires useLegacyPackaging=true / extractNativeLibs=true)"
+  },
+  "formats": {
+    "events": "PHASE/LOG/PROGRESS/DONE/FAILED lines (stdout + --events-file)",
+    "list": "JSON object with depots[{id,desc,size,size_human,os,lang,manifest,manifest_file,has_key,available,blacklisted,is_soundtrack,selectable,files,uncompressed_size}], manifests, dlcs, warnings",
+    "info": "JSON object with apps{appid:{appid,name,type,parent,buildid,branch,time_updated,time_build_updated,change_number,depots[{id,name,oslist,osarch,language,dlcappid,depotfromapp,sharedinstall,manifest{gid,size,download}}]}}, errors{appid:{code,message}}",
+    "health": "JSON object with checks{rootfs,python,mode,proot,root,dotnet,depotdownloader,pics,steamless,goldberg,genints,storage,dns}, label, lines, errors, warnings"
+  }
+}

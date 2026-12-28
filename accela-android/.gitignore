@@ -1,0 +1,28 @@
+# Gradle / build outputs
+.gradle/
+/build/
+/app/build/
+/buildSrc/build/
+local.properties
+
+# IDE
+.idea/
+*.iml
+.kotlin/
+
+# OS / misc
+.DS_Store
+*.log
+*.apk
+*.aab
+*.keystore
+*.jks
+*.p12
+*.pfx
+keystore.properties
+
+# Engine payload (staged from ../engine/dist by the Gradle task; do not commit the ~87 MB tarball)
+app/src/main/assets/engine/*.tar.gz
+app/src/main/assets/engine/*.tgz
+app/src/main/assets/engine/*.zip
+app/src/main/assets/engine/engine-manifest.json

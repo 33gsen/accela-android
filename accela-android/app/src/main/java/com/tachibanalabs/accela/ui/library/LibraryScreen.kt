@@ -1,0 +1,1574 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+)
+
+package com.tachibanalabs.accela.ui.library
+
+import android.app.Application
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.tachibanalabs.accela.R
+import com.tachibanalabs.accela.ui.components.AccelaButton
+import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
+import com.tachibanalabs.accela.ui.components.AccelaChip
+import com.tachibanalabs.accela.ui.components.AccelaDialog
+import com.tachibanalabs.accela.ui.components.AccelaSearchField
+import com.tachibanalabs.accela.ui.components.AccelaSegmented
+import com.tachibanalabs.accela.ui.components.AccelaSmallIconButton
+import com.tachibanalabs.accela.ui.components.AccelaSnackbarHost
+import com.tachibanalabs.accela.ui.components.ContainerTransform
+import com.tachibanalabs.accela.ui.components.EmptyState
+import com.tachibanalabs.accela.ui.components.HideDock
+import com.tachibanalabs.accela.ui.components.LainGif
+import com.tachibanalabs.accela.ui.components.LocalDockInsets
+import com.tachibanalabs.accela.ui.components.LocalTabActive
+import com.tachibanalabs.accela.ui.components.LockTabSwipe
+import com.tachibanalabs.accela.ui.components.MonospaceValuePanel
+import com.tachibanalabs.accela.ui.components.OnTabReselect
+import com.tachibanalabs.accela.ui.components.PressDefaults
+import com.tachibanalabs.accela.ui.components.StatusBadge
+import com.tachibanalabs.accela.ui.components.accelaTopInset
+import com.tachibanalabs.accela.ui.components.collapseUp
+import com.tachibanalabs.accela.ui.components.copyText
+import com.tachibanalabs.accela.ui.components.expressiveClickable
+import com.tachibanalabs.accela.ui.components.isSingleScreen
+import com.tachibanalabs.accela.ui.components.pressScale
+import com.tachibanalabs.accela.ui.components.rememberOriginTracker
+import com.tachibanalabs.accela.ui.components.tonalPlaceholder
+import com.tachibanalabs.accela.ui.community.CommunityCard
+import com.tachibanalabs.accela.ui.community.CommunitySheet
+import com.tachibanalabs.accela.ui.i18n.tr
+import com.tachibanalabs.accela.ui.runner.openLabel
+import com.tachibanalabs.accela.ui.stage.PalcoBridge
+import com.tachibanalabs.accela.ui.stage.PalcoController
+import com.tachibanalabs.accela.ui.stage.formatBytes
+import com.tachibanalabs.accela.ui.stage.formatCount
+import com.tachibanalabs.accela.ui.stage.monogramFor
+import com.tachibanalabs.accela.ui.state.AccelaRuntime
+import com.tachibanalabs.accela.ui.state.AppController
+import com.tachibanalabs.accela.ui.state.UpdatesUiState
+import com.tachibanalabs.accela.ui.state.communityOf
+import com.tachibanalabs.accela.ui.theme.AccelaHaptic
+import com.tachibanalabs.accela.ui.theme.AccelaMotion
+import com.tachibanalabs.accela.ui.theme.LocalAccelaColors
+import com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics
+import com.tachibanalabs.accela.ui.theme.StatusTone
+import com.tachibanalabs.accela.ui.theme.monoValue
+import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
+import com.tachibanalabs.accela.util.StoragePaths
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/**
+ * **Library** — the games found in the configured destination folder (2026-12-17 M3E rework).
+ *
+ * One continuous composition (phone + Thor):
+ *  - Header: headline + live summary (games · size · folder) and a tonal refresh / Companion action.
+ *  - Spotlight: the most recently installed game as a cinematic cover with a cookie play button;
+ *    it recedes (collapses up) as soon as the user starts *finding* — typing, a query, a filter.
+ *  - Search field + filter chips with live counts + connected sort group, one scrollable row.
+ *  - Cover grid of tactile cards (press scale + corner morph, haptics, quick play, ⋮ M3E menu,
+ *    long-press for actions). Scanning shows skeletons shaped like the grid.
+ *  - Tap a cover → the card grows into a full editorial game page (container transform): cover,
+ *    badges, play, action group, quick-facts tiles, path, delete. Back shrinks it home.
+ *
+ * Behaviour preserved from 1.4.0: real scan of the destination (`AndroidLibraryDataSource`),
+ * Goldberg detection/apply/remove via `GoldbergBridge`, opening in any installed runner (`RunnerCoordinator`),
+ * open folder, copy/share path, delete with confirmation, Companion focus (`PalcoBridge`) — with
+ * the Companion on, tapping only focuses the game there and details stay in the ⋮ menu.
+ */
+@Composable
+fun LibraryRoute(
+    modifier: Modifier = Modifier,
+    controller: LibraryController? = null,
+    dataSource: LibraryDataSource? = null,
+    destinationRoot: String = StoragePaths.defaultDestination(),
+    onPickZip: (() -> Unit)? = null,
+    onSearchHubcap: (() -> Unit)? = null,
+    onOpenPalco: (() -> Unit)? = null,
+    @Suppress("UNUSED_PARAMETER") onOpenStatus: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
+    snackbarHostState: SnackbarHostState? = null,
+    palcoActive: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") statusTone: StatusTone = StatusTone.ROSE,
+    contentInsets: Boolean = false,
+    /** Called after games were removed/added on disk so Hubcap's "In library" re-syncs. */
+    onLibraryChanged: (() -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val palco: PalcoController? = com.tachibanalabs.accela.ui.stage.LocalPalcoController.current
+    val ownsController = controller == null
+    // Keyed on destinationRoot: the first composition may use the dynamic default before the
+    // DataStore delivers the saved destination; without the key the Library scanned the wrong folder.
+    val ctrl = controller ?: remember(destinationRoot, dataSource) {
+        LibraryController(
+            source = dataSource ?: AndroidLibraryDataSource(context),
+            destinationRoot = destinationRoot,
+        )
+    }
+    val state by ctrl.state.collectAsStateWithLifecycle()
+    // Versions/updates live in the process-wide controller (same instance the app shell uses).
+    val inspection = LocalInspectionMode.current
+    val app = remember(context, inspection) {
+        if (inspection) null else (context.applicationContext as? Application)?.let(AccelaRuntime::shared)
+    }
+    val updates by remember(app) {
+        app?.state?.map(LibraryUpdates::from)?.distinctUntilChanged() ?: flowOf(LibraryUpdates())
+    }.collectAsStateWithLifecycle(remember(app) { app?.state?.value?.let(LibraryUpdates::from) ?: LibraryUpdates() })
+    val runnerNames by remember(app) {
+        app?.state?.map { it.runners.names }?.distinctUntilChanged() ?: flowOf(null)
+    }.collectAsStateWithLifecycle(remember(app) { app?.state?.value?.runners?.names })
+    val focusedGame by PalcoBridge.libraryFocus.collectAsStateWithLifecycle()
+    val companionOn = palcoActive || (palco?.snapshot?.value?.palcoVisible == true)
+    val internalSnackbar = remember { SnackbarHostState() }
+    val snackbar = snackbarHostState ?: internalSnackbar
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val tabActive = LocalTabActive.current
+    val origin = rememberOriginTracker()
+    val gridState = rememberLazyGridState()
+
+    var detailsGame by remember { mutableStateOf<LibraryGameUi?>(null) }
+    var deleteTarget by remember { mutableStateOf<LibraryGameUi?>(null) }
+    var removeGoldbergTarget by remember { mutableStateOf<LibraryGameUi?>(null) }
+    var menuGameId by remember { mutableStateOf<String?>(null) }
+    var fieldFocused by remember { mutableStateOf(false) }
+    var showUpdates by remember { mutableStateOf(false) }
+    var verifyingPath by remember { mutableStateOf<String?>(null) }
+
+    // Only scan when this tab actually becomes active (the neighbour page is pre-composed offscreen;
+    // scanning there on Thor was wasted IO/CPU at every tab touch).
+    LaunchedEffect(ctrl, tabActive) { if (tabActive) ctrl.load() }
+    DisposableEffect(ctrl) {
+        onDispose {
+            // Leaving the Library always clears the Companion focus so the second screen never
+            // keeps showing a game from a screen the user already left.
+            ctrl.clearFocus()
+            PalcoBridge.clearGameFocus()
+            if (ownsController) ctrl.release()
+        }
+    }
+    // The pager keeps this tab composed: leaving it behaves like leaving the screen used to
+    // (Companion focus cleared, keyboard closed) and coming back rescans if the scan is stale —
+    // so a game finished on Home shows up without a manual refresh.
+    var seenActive by remember { mutableStateOf(false) }
+    LaunchedEffect(tabActive) {
+        if (tabActive) {
+            if (seenActive && LibraryLayout.shouldRescanOnReturn(System.currentTimeMillis(), ctrl.state.value.lastScanAtMillis, ctrl.state.value.loading)) {
+                ctrl.refresh()
+            }
+            seenActive = true
+        } else {
+            focusManager.clearFocus()
+            ctrl.clearFocus()
+        }
+    }
+    // Installed builds against Steam: quiet, cached for a day, no Hubcap quota.
+    val installedKeys = updates.ui.rows.map { it.game.path to it.game.appId }
+    LaunchedEffect(app, tabActive, installedKeys, updates.canCheck) { if (tabActive) app?.updates?.checkIfStale() }
+    // A download or update that ends while the Library is open shows its new build right away.
+    var seenFinished by remember { mutableStateOf(updates.finishedJobId) }
+    LaunchedEffect(updates.finishedJobId, tabActive) {
+        val id = updates.finishedJobId
+        if (tabActive && id != seenFinished) {
+            seenFinished = id
+            if (id != null) ctrl.refresh()
+        }
+    }
+    LaunchedEffect(ctrl) {
+        ctrl.events.collectLatest { event ->
+            when (event) {
+                is LibraryEvent.Message -> scope.launch { snackbar.showSnackbar(event.text) }
+                LibraryEvent.Changed -> onLibraryChanged?.invoke()
+            }
+        }
+    }
+    // Keep the Companion focus fresh while the details page is open (e.g. after Goldberg toggle).
+    LaunchedEffect(detailsGame, state.games) {
+        val g = detailsGame
+        if (g != null) {
+            state.games.firstOrNull { it.id == g.id }?.let { fresh ->
+                if (fresh != g) {
+                    detailsGame = fresh
+                    ctrl.focus(fresh)
+                }
+            }
+        }
+    }
+
+    val openDetails: (LibraryGameUi) -> Unit = { game ->
+        focusManager.clearFocus()
+        ctrl.focus(game)
+        // Split of duties: with the Companion visible, the grid just selects; the second screen
+        // owns the focused game + primary action. Details still reachable from the ⋮ menu.
+        if (!companionOn) detailsGame = game
+    }
+    val forceDetails: (LibraryGameUi) -> Unit = { game ->
+        ctrl.focus(game)
+        detailsGame = game
+    }
+    // The shell draws the sheet this may lead to (which runner, or how to add the game to it).
+    val play: (LibraryGameUi) -> Unit = { game -> app?.runners?.open(game.name, game.path, game.appId) }
+    val chooseRunner: (LibraryGameUi) -> Unit = { game -> app?.runners?.choose(game.name, game.path, game.appId) }
+    val copyPath: (LibraryGameUi) -> Unit = { game ->
+        copyText(context, game.path, label = tr("ACCELA — path", "ACCELA — caminho"))
+        scope.launch { snackbar.showSnackbar(tr("Path copied: ${game.path}", "Caminho copiado: ${game.path}")) }
+    }
+    val openFolder: (LibraryGameUi) -> Unit = { game ->
+        if (!ctrl.openFolder(game)) {
+            scope.launch { snackbar.showSnackbar(tr("Could not open the folder for ${game.name}.", "Não foi possível abrir a pasta de ${game.name}.")) }
+        }
+    }
+    val share: (LibraryGameUi) -> Unit = { game ->
+        if (!ctrl.shareGame(game)) {
+            scope.launch { snackbar.showSnackbar(tr("Sharing is unavailable on this device.", "Compartilhamento indisponível neste aparelho.")) }
+        }
+    }
+    // An update rewrites the folder: nothing else may touch it until it ends.
+    val whenUnlocked: (LibraryGameUi, () -> Unit) -> Unit = { game, block ->
+        if (updates.locked(game.path)) {
+            scope.launch { snackbar.showSnackbar(tr("${game.name} is updating. Try again when it finishes.", "${game.name} está atualizando. Tente quando terminar.")) }
+        } else {
+            block()
+        }
+    }
+    val toggleGoldberg: (LibraryGameUi) -> Unit = { game ->
+        whenUnlocked(game) { if (game.goldberg) removeGoldbergTarget = game else ctrl.toggleGoldberg(game) }
+    }
+    val requestDelete: (LibraryGameUi) -> Unit = { game -> whenUnlocked(game) { deleteTarget = game } }
+    val onUpdateAction: (String, UpdateAction) -> Unit = { path, action ->
+        when (action) {
+            UpdateAction.UPDATE, UpdateAction.RETRY -> app?.updates?.update(path)
+            UpdateAction.CANCEL -> app?.updates?.cancelPreparation()
+            UpdateAction.VERIFY -> {
+                app?.updates?.awaitVerification(path)
+                verifyingPath = path
+            }
+            UpdateAction.OPEN_SETTINGS -> {
+                app?.updates?.dismissFailure(path)
+                showUpdates = false
+                detailsGame = null
+                onOpenSettings?.invoke()
+            }
+        }
+    }
+
+    // ---- Intent / back / shell contract ----
+    val imeVisible = WindowInsets.isImeVisible
+    var imeWasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible) {
+        // Keyboard closed by the system: the field lets go so the spotlight can come back.
+        if (imeWasVisible && !imeVisible && fieldFocused) focusManager.clearFocus()
+        imeWasVisible = imeVisible
+    }
+    LockTabSwipe(detailsGame != null || fieldFocused)
+    HideDock(detailsGame != null)
+    BackHandler(enabled = tabActive && detailsGame != null) { detailsGame = null }
+    BackHandler(enabled = tabActive && detailsGame == null && (fieldFocused || state.query.isNotEmpty() || state.filter != LibraryFilter.ALL)) {
+        if (fieldFocused) {
+            focusManager.clearFocus()
+        } else {
+            ctrl.setQuery("")
+            ctrl.setFilter(LibraryFilter.ALL)
+        }
+    }
+    OnTabReselect("library") {
+        when {
+            detailsGame != null -> detailsGame = null
+            fieldFocused -> focusManager.clearFocus()
+            else -> gridState.animateScrollToItem(0)
+        }
+    }
+
+    val finding = LibraryLayout.finding(fieldFocused, state.query, state.filter)
+    val reduced = rememberReducedMotion()
+    val findProgress by animateFloatAsState(
+        targetValue = if (finding) 1f else 0f,
+        animationSpec = if (reduced) snap() else AccelaMotion.morph(),
+        label = "library-find",
+    )
+    val dock = LocalDockInsets.current
+    val body = LibraryLayout.body(state)
+    val spotlight = remember(state.games) { LibraryLayout.spotlight(state.games) }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .then(if (contentInsets) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier.accelaTopInset())
+            .then(origin.hostModifier()),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth > maxHeight
+            val hPad = if (wide) 24.dp else 16.dp
+            LazyVerticalGrid(
+                state = gridState,
+                columns = GridCells.Adaptive(minSize = if (wide) 200.dp else 150.dp),
+                modifier = Modifier.fillMaxSize().imePadding(),
+                contentPadding = PaddingValues(start = hPad, end = hPad, top = 8.dp, bottom = dock.calculateBottomPadding() + 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
+                    LibraryHeader(
+                        state = state,
+                        onRefresh = { ctrl.refresh() },
+                        onOpenPalco = onOpenPalco,
+                        companionOn = companionOn,
+                        updates = updates.ui.takeIf { app != null && it.rows.isNotEmpty() },
+                        onOpenUpdates = {
+                            focusManager.clearFocus()
+                            showUpdates = true
+                            // First visit: the answer the user asked for is the check itself.
+                            if (updates.ui.lastCheckedAtMs == null) app?.updates?.checkAll()
+                        },
+                    )
+                }
+                val sp = spotlight
+                if (sp != null && (body == LibraryBody.GRID || body == LibraryBody.NO_MATCHES)) {
+                    item(key = "spotlight", span = { GridItemSpan(maxLineSpan) }) {
+                        val holder = remember { arrayOfNulls<LayoutCoordinates>(1) }
+                        Box(Modifier.collapseUp { findProgress }) {
+                            LibrarySpotlight(
+                                game = sp,
+                                wide = wide,
+                                busy = state.busyGameId == sp.id,
+                                showPlay = !companionOn,
+                                onOpen = {
+                                    origin.capture(holder[0])
+                                    openDetails(sp)
+                                },
+                                onPlay = { play(sp) },
+                                coverModifier = Modifier.onGloballyPositioned { holder[0] = it },
+                            )
+                        }
+                    }
+                }
+                if (body != LibraryBody.EMPTY && body != LibraryBody.PERMISSION) {
+                    item(key = "find", span = { GridItemSpan(maxLineSpan) }) {
+                        LibraryFindBar(
+                            state = state,
+                            fieldFocused = fieldFocused,
+                            onFocusChange = { fieldFocused = it },
+                            onQuery = ctrl::setQuery,
+                            onFilter = ctrl::setFilter,
+                            onSort = ctrl::setSort,
+                            onExit = {
+                                focusManager.clearFocus()
+                                ctrl.setQuery("")
+                            },
+                        )
+                    }
+                }
+                when (body) {
+                    LibraryBody.SCANNING -> {
+                        item(key = "scan-caption", span = { GridItemSpan(maxLineSpan) }) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.animateItem().padding(vertical = 4.dp),
+                            ) {
+                                LoadingIndicator(modifier = Modifier.size(28.dp), color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    text = tr("Looking for games in ${StoragePaths.displayPath(state.root)}…", "Procurando jogos em ${StoragePaths.displayPath(state.root)}…"),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        items(List(6) { it }, key = { "skeleton-$it" }) { LibraryCardSkeleton(Modifier.animateItem()) }
+                    }
+                    LibraryBody.PERMISSION -> item(key = "permission", span = { GridItemSpan(maxLineSpan) }) {
+                        LibraryPermissionState(
+                            root = state.root,
+                            onGrant = { ctrl.openAppSettings() },
+                            onRetry = { ctrl.refresh() },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                    LibraryBody.ERROR -> item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyState(
+                            gifRes = R.raw.downloading_lain10,
+                            title = tr("We couldn't read the library", "Não conseguimos ler a biblioteca"),
+                            body = state.error ?: tr("Failed to read the library.", "Falha ao ler a biblioteca."),
+                            gifHeight = 130.dp,
+                            modifier = Modifier.animateItem(),
+                            action = { AccelaButton(text = tr("Try again", "Tentar de novo"), onClick = { ctrl.refresh() }, icon = Icons.Rounded.Refresh) },
+                        )
+                    }
+                    LibraryBody.EMPTY -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                        LibraryEmptyState(onPickZip = onPickZip, onSearchHubcap = onSearchHubcap, modifier = Modifier.animateItem())
+                    }
+                    LibraryBody.NO_MATCHES -> item(key = "nomatch", span = { GridItemSpan(maxLineSpan) }) {
+                        LibraryNoResultsState(
+                            query = state.query,
+                            onClear = {
+                                ctrl.setQuery("")
+                                ctrl.setFilter(LibraryFilter.ALL)
+                            },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                    LibraryBody.GRID -> {
+                        items(state.visibleGames, key = { it.id }) { game ->
+                            val holder = remember { arrayOfNulls<LayoutCoordinates>(1) }
+                            LibraryCoverCard(
+                                game = game,
+                                version = updates.view(game.path),
+                                busy = state.busyGameId == game.id,
+                                focused = focusedGame?.gameName == game.name,
+                                showQuickOpen = !companionOn,
+                                menuOpen = menuGameId == game.id,
+                                onOpen = {
+                                    origin.capture(holder[0])
+                                    openDetails(game)
+                                },
+                                onMenuOpen = { menuGameId = game.id },
+                                onMenuDismiss = { menuGameId = null },
+                                onPlay = { play(game) },
+                                modifier = Modifier
+                                    .animateItem()
+                                    .onGloballyPositioned { holder[0] = it },
+                                menu = {
+                                    GameMenuItems(
+                                        game = game,
+                                        openLabel = openLabel(runnerNames),
+                                        onDetails = {
+                                            menuGameId = null
+                                            origin.capture(holder[0])
+                                            forceDetails(game)
+                                        },
+                                        onPlay = { menuGameId = null; play(game) },
+                                        onToggleGoldberg = { menuGameId = null; toggleGoldberg(game) },
+                                        onOpenFolder = { menuGameId = null; openFolder(game) },
+                                        onCopyPath = { menuGameId = null; copyPath(game) },
+                                        onShare = { menuGameId = null; share(game) },
+                                        onDelete = { menuGameId = null; requestDelete(game) },
+                                    )
+                                },
+                            )
+                        }
+                        item(key = "hint", span = { GridItemSpan(maxLineSpan) }) {
+                            Text(
+                                text = if (companionOn) {
+                                    tr("Tap a game to focus it on the Companion · hold for actions", "Toque em um jogo para focar no Companion · segure para ações")
+                                } else {
+                                    tr("Tap a game for details · hold for actions", "Toque em um jogo para ver detalhes · segure para ações")
+                                },
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = LocalAccelaColors.current.dimText,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (snackbarHostState == null) {
+            AccelaSnackbarHost(
+                hostState = internalSnackbar,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+            )
+        }
+
+        // ---- Details: the tapped cover grows into the full game page (container transform) ----
+        val detail = detailsGame?.let { g -> state.games.firstOrNull { it.id == g.id } ?: g }
+        ContainerTransform(
+            target = detail,
+            originBounds = origin.origin,
+            containerColor = MaterialTheme.colorScheme.background,
+            originCorner = 22.dp,
+        ) { game ->
+            LibraryGameDetail(
+                game = game,
+                version = updates.view(game.path),
+                updateEnabled = updates.ui.preparing == null && state.busyGameId != game.id,
+                onUpdateAction = { onUpdateAction(game.path, it) },
+                busy = state.busyGameId == game.id,
+                onBack = { detailsGame = null },
+                runners = runnerNames,
+                onPlay = { play(game) },
+                onChooseRunner = { chooseRunner(game) },
+                onOpenFolder = { openFolder(game) },
+                onCopyPath = { copyPath(game) },
+                onShare = { share(game) },
+                onToggleGoldberg = { toggleGoldberg(game) },
+                onDelete = { requestDelete(game) },
+                community = { app?.let { LibraryCommunity(it, game) } },
+            )
+        }
+
+        // ---- Updates: every game, installed → latest ----
+        if (showUpdates) {
+            LibraryUpdatesSheet(
+                ui = updates.ui,
+                viewOf = { row -> updates.view(row.game.path) },
+                onCheckAll = { app?.updates?.checkAll() },
+                onAction = { row, action -> onUpdateAction(row.game.path, action) },
+                onDismiss = { showUpdates = false },
+            )
+        }
+        verifyingPath?.let {
+            UpdateVerificationDialog(
+                onClose = {
+                    app?.updates?.awaitVerification(null)
+                    verifyingPath = null
+                },
+                onVerified = {
+                    app?.onCloudflareVerified()
+                    verifyingPath = null
+                },
+                onPickZip = {
+                    app?.updates?.awaitVerification(null)
+                    verifyingPath = null
+                    showUpdates = false
+                    onPickZip?.invoke()
+                },
+            )
+        }
+
+        // ---- Delete confirmation (destructive) ----
+        deleteTarget?.let { game ->
+            AccelaDialog(
+                title = tr("Delete ${game.name}?", "Excluir ${game.name}?"),
+                body = tr(
+                    "This deletes the files (${game.sizeLabel}) in ${game.path}. This cannot be undone.",
+                    "Isso apaga os arquivos (${game.sizeLabel}) em ${game.path}. Não dá para desfazer.",
+                ),
+                confirmLabel = tr("Delete", "Excluir"),
+                dismissLabel = tr("Keep", "Manter"),
+                destructive = true,
+                icon = Icons.Rounded.Delete,
+                onConfirm = {
+                    ctrl.deleteGame(game)
+                    deleteTarget = null
+                    // The page of a game that no longer exists shrinks away.
+                    if (detailsGame?.id == game.id) detailsGame = null
+                },
+                onDismiss = { deleteTarget = null },
+                extraContent = {
+                    MonospaceValuePanel(value = game.path, label = tr("Folder", "Pasta"))
+                },
+            )
+        }
+
+        // ---- Remove Goldberg confirmation ----
+        removeGoldbergTarget?.let { game ->
+            AccelaDialog(
+                title = tr("Remove compatibility from ${game.name}?", "Remover compatibilidade de ${game.name}?"),
+                body = tr(
+                    "The original files come back and the game may stop opening. You can apply it again later.",
+                    "Os arquivos originais voltam e o jogo pode deixar de abrir. Você pode aplicar de novo depois.",
+                ),
+                confirmLabel = tr("Remove compatibility", "Remover compatibilidade"),
+                dismissLabel = tr("Keep", "Manter"),
+                destructive = false,
+                icon = Icons.Rounded.AutoAwesome,
+                onConfirm = {
+                    ctrl.toggleGoldberg(game)
+                    removeGoldbergTarget = null
+                },
+                onDismiss = { removeGoldbergTarget = null },
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Header, spotlight, find bar
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun LibraryHeader(
+    state: LibraryUiState,
+    onRefresh: () -> Unit,
+    onOpenPalco: (() -> Unit)?,
+    companionOn: Boolean,
+    updates: UpdatesUiState?,
+    onOpenUpdates: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = tr("Library", "Biblioteca"),
+                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
+                    color = scheme.onSurface,
+                )
+                AnimatedContent(
+                    targetState = Triple(state.totalCount, state.totalBytes, state.root),
+                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
+                    label = "library-summary",
+                ) { (count, bytes, root) ->
+                    Text(
+                        text = listOf(
+                            formatCount(count, tr("game", "jogo"), tr("games", "jogos")),
+                            if (bytes > 0) formatBytes(bytes) else null,
+                            StoragePaths.displayPath(root).substringAfterLast('/').ifBlank { null },
+                        ).filterNotNull().joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (onOpenPalco != null) {
+                AccelaSmallIconButton(
+                    icon = Icons.Rounded.Visibility,
+                    contentDescription = tr("Open Companion", "Abrir Companion"),
+                    onClick = onOpenPalco,
+                    container = if (companionOn) scheme.primaryContainer else scheme.surfaceContainerHigh,
+                    tint = if (companionOn) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                    size = 48.dp,
+                    iconSize = 22.dp,
+                )
+            }
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                AnimatedContent(
+                    targetState = state.refreshing,
+                    transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.6f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.6f)) },
+                    label = "library-refresh",
+                ) { refreshing ->
+                    if (refreshing) {
+                        LoadingIndicator(modifier = Modifier.size(40.dp), color = scheme.primary)
+                    } else {
+                        AccelaSmallIconButton(
+                            icon = Icons.Rounded.Refresh,
+                            contentDescription = tr("Rescan library", "Reescanear biblioteca"),
+                            onClick = onRefresh,
+                            size = 48.dp,
+                            iconSize = 22.dp,
+                        )
+                    }
+                }
+            }
+        }
+        if (updates != null) UpdatesPill(ui = updates, onClick = onOpenUpdates)
+    }
+}
+
+/** The most recent game, cinematic: wide cover (no shading over the photo), title + play below. */
+@Composable
+private fun LibrarySpotlight(
+    game: LibraryGameUi,
+    wide: Boolean,
+    busy: Boolean,
+    showPlay: Boolean,
+    onOpen: () -> Unit,
+    onPlay: () -> Unit,
+    coverModifier: Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val glow = LocalAccelaColors.current.glowRose
+    val content: @Composable (Modifier) -> Unit = { m ->
+        Box(
+            modifier = m
+                .then(coverModifier)
+                .clip(RoundedCornerShape(32.dp))
+                .expressiveClickable(pressedScale = PressDefaults.Card, onClickLabel = tr("View details for ${game.name}", "Ver detalhes de ${game.name}"), onClick = onOpen),
+        ) {
+            CoverArt(game = game, modifier = Modifier.fillMaxSize())
+            if (busy) {
+                LinearWavyProgressIndicator(
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(14.dp),
+                    color = scheme.primary,
+                    trackColor = Color.Black.copy(alpha = 0.45f),
+                )
+            }
+        }
+    }
+    val meta: @Composable (Modifier) -> Unit = { m ->
+        Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = softBreakName(game.name),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, lineHeight = 26.sp),
+                    color = scheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = listOfNotNull(tr("Latest", "Mais recente"), game.installedAtLabel?.substringBefore(' '), game.sizeLabel).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            if (showPlay && game.ready) PlayCookieButton(game = game, size = 64.dp, enabled = !busy, onClick = onPlay)
+        }
+    }
+    if (wide) {
+        Row(
+            modifier = Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(glow.copy(alpha = 0.10f), Color.Transparent)), RoundedCornerShape(36.dp)),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            content(Modifier.weight(1.2f).aspectRatio(16f / 9f))
+            meta(Modifier.weight(1f))
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            content(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+            meta(Modifier.fillMaxWidth().padding(horizontal = 4.dp))
+        }
+    }
+}
+
+/** M3E cookie play button (Metrolist-style springy press, Confirm haptic). */
+@Composable
+private fun PlayCookieButton(game: LibraryGameUi, size: Dp, enabled: Boolean, onClick: () -> Unit) {
+    val haptics = LocalAccelaHaptics.current
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val rotation by animateFloatAsState(if (pressed) 18f else 0f, spring(dampingRatio = 0.5f, stiffness = 500f), label = "cookie-spin")
+    FilledIconButton(
+        onClick = {
+            haptics.perform(AccelaHaptic.Confirm)
+            onClick()
+        },
+        enabled = enabled,
+        shape = MaterialShapes.Cookie9Sided.toShape(),
+        interactionSource = source,
+        colors = IconButtonDefaults.filledIconButtonColors(),
+        modifier = Modifier
+            .size(size)
+            .pressScale(source, PressDefaults.Icon)
+            .graphicsLayer { rotationZ = rotation }
+            .semantics { contentDescription = tr("Open ${game.name}", "Abrir ${game.name}") },
+    ) {
+        Icon(
+            Icons.Rounded.PlayArrow,
+            contentDescription = null,
+            modifier = Modifier.size(size * 0.46f).graphicsLayer { rotationZ = -rotation },
+        )
+    }
+}
+
+@Composable
+private fun LibraryFindBar(
+    state: LibraryUiState,
+    fieldFocused: Boolean,
+    onFocusChange: (Boolean) -> Unit,
+    onQuery: (String) -> Unit,
+    onFilter: (LibraryFilter) -> Unit,
+    onSort: (LibrarySort) -> Unit,
+    onExit: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        AccelaSearchField(
+            value = state.query,
+            onValueChange = onQuery,
+            modifier = Modifier.fillMaxWidth().onFocusChanged { onFocusChange(it.hasFocus || it.isFocused) },
+            placeholder = tr("Search the library…", "Buscar na biblioteca…"),
+            bringIntoView = false,
+            leadingContent = {
+                AnimatedContent(
+                    targetState = fieldFocused || state.query.isNotEmpty(),
+                    transitionSpec = {
+                        (fadeIn(tween(140)) + scaleIn(initialScale = 0.6f, animationSpec = spring(dampingRatio = 0.55f, stiffness = 700f))) togetherWith
+                            (fadeOut(tween(100)) + scaleOut(targetScale = 0.6f))
+                    },
+                    label = "library-leading",
+                ) { back ->
+                    if (back) {
+                        AccelaSmallIconButton(
+                            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = tr("Back", "Voltar"),
+                            onClick = onExit,
+                            container = Color.Transparent,
+                            tint = scheme.onSurface,
+                            size = 40.dp,
+                            iconSize = 22.dp,
+                        )
+                    } else {
+                        Icon(Icons.Rounded.Search, contentDescription = null, tint = scheme.primary)
+                    }
+                }
+            },
+            trailing = if (state.query.isNotEmpty()) {
+                {
+                    AccelaSmallIconButton(
+                        icon = Icons.Rounded.Close,
+                        contentDescription = tr("Clear search", "Limpar busca"),
+                        onClick = { onQuery("") },
+                        container = Color.Transparent,
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                    )
+                }
+            } else {
+                null
+            },
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LibraryFilter.entries.forEach { filter ->
+                AccelaChip(
+                    text = filter.label,
+                    selected = state.filter == filter,
+                    onClick = { onFilter(filter) },
+                    count = when (filter) {
+                        LibraryFilter.ALL -> state.totalCount
+                        LibraryFilter.READY -> state.readyCount
+                        LibraryFilter.NO_GOLDBERG -> state.noGoldbergCount
+                    },
+                    height = 40.dp,
+                )
+            }
+            Spacer(Modifier.width(4.dp))
+            AccelaSegmented(
+                options = LibrarySort.entries,
+                selected = state.sort,
+                onSelect = onSort,
+                label = { it.label },
+                height = 40.dp,
+                modifier = Modifier.width(232.dp),
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cards
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Long game folder names like `Balatro-SteamRIP.com` have no spaces, so Compose would break them
+ * mid-word. A zero-width space after `-`, `_`, `.` and `/` gives natural break opportunities.
+ */
+internal fun softBreakName(name: String): String = buildString(name.length + 8) {
+    name.forEach { ch ->
+        append(ch)
+        if (ch == '-' || ch == '_' || ch == '.' || ch == '/') append('\u200B')
+    }
+}
+
+@Composable
+private fun LibraryCoverCard(
+    game: LibraryGameUi,
+    version: UpdateView,
+    busy: Boolean,
+    focused: Boolean,
+    showQuickOpen: Boolean,
+    menuOpen: Boolean,
+    onOpen: () -> Unit,
+    onMenuOpen: () -> Unit,
+    onMenuDismiss: () -> Unit,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier,
+    menu: @Composable ColumnScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = LocalAccelaColors.current
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val corner by animateDpAsState(if (pressed) 30.dp else 22.dp, spring(dampingRatio = 0.6f, stiffness = 500f), label = "card-corner")
+    val haptics = LocalAccelaHaptics.current
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .pressScale(source, PressDefaults.Card)
+            .clip(RoundedCornerShape(corner))
+            .combinedClickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
+                onClick = {
+                    haptics.perform(AccelaHaptic.Tap)
+                    onOpen()
+                },
+                onLongClick = {
+                    haptics.perform(AccelaHaptic.LongPress)
+                    onMenuOpen()
+                },
+                onClickLabel = tr("View details for ${game.name}", "Ver detalhes de ${game.name}"),
+                onLongClickLabel = tr("Open actions for ${game.name}", "Abrir ações de ${game.name}"),
+            ),
+        shape = RoundedCornerShape(corner),
+        color = if (focused) scheme.secondaryContainer else scheme.surfaceContainerLow,
+        border = if (focused) BorderStroke(2.dp, scheme.primary) else null,
+    ) {
+        Column {
+            Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+                CoverArt(game = game, modifier = Modifier.fillMaxSize())
+                if (showQuickOpen && game.ready && !busy) {
+                    Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
+                        PlayCookieButton(game = game, size = 44.dp, enabled = true, onClick = onPlay)
+                    }
+                }
+                if (busy) {
+                    LinearWavyProgressIndicator(
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                        color = scheme.primary,
+                        trackColor = Color.Black.copy(alpha = 0.45f),
+                    )
+                }
+                if (!game.hasMeta && !game.goldberg) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(extra.warning)
+                            .semantics { contentDescription = tr("Folder without ACCELA data", "Pasta sem dados do ACCELA") },
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = softBreakName(game.name),
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold),
+                        color = scheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val status = LibraryStatus.of(game, busy)
+                    val statusColor = when (status) {
+                        LibraryStatus.APPLYING -> scheme.primary
+                        LibraryStatus.NO_COMPATIBILITY -> extra.warning
+                        LibraryStatus.READY -> extra.success
+                        LibraryStatus.NOT_READY -> scheme.onSurfaceVariant
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(statusColor))
+                        Text(
+                            text = "${status.label} · ${game.sizeLabel}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    CardVersionLine(view = version, buildId = game.buildId)
+                }
+                Box {
+                    AccelaSmallIconButton(
+                        icon = Icons.Rounded.MoreVert,
+                        contentDescription = tr("More actions for ${game.name}", "Mais ações de ${game.name}"),
+                        onClick = onMenuOpen,
+                        container = Color.Transparent,
+                        size = 44.dp,
+                        iconSize = 22.dp,
+                    )
+                    DropdownMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = onMenuDismiss,
+                        shape = RoundedCornerShape(24.dp),
+                        containerColor = scheme.surfaceContainerHigh,
+                        content = menu,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryCardSkeleton(modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = scheme.surfaceContainerLow) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .background(scheme.surfaceContainerHigh)
+                    .tonalPlaceholder(scheme.primary, 0.12f),
+            )
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.fillMaxWidth(0.8f).height(13.dp).clip(RoundedCornerShape(7.dp)).background(scheme.surfaceContainerHigh))
+                Box(Modifier.fillMaxWidth(0.45f).height(13.dp).clip(RoundedCornerShape(7.dp)).background(scheme.surfaceContainerHigh))
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameMenuItems(
+    game: LibraryGameUi,
+    openLabel: String,
+    onDetails: () -> Unit,
+    onPlay: () -> Unit,
+    onToggleGoldberg: () -> Unit,
+    onOpenFolder: () -> Unit,
+    onCopyPath: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val haptics = LocalAccelaHaptics.current
+
+    @Composable
+    fun Item(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, danger: Boolean = false, onClick: () -> Unit) {
+        DropdownMenuItem(
+            text = {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (danger) FontWeight.SemiBold else FontWeight.Normal),
+                    color = if (danger) scheme.error else scheme.onSurface,
+                )
+            },
+            leadingIcon = {
+                Icon(icon, contentDescription = null, tint = if (danger) scheme.error else scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            },
+            onClick = {
+                haptics.perform(if (danger) AccelaHaptic.Reject else AccelaHaptic.Tap)
+                onClick()
+            },
+            modifier = Modifier.padding(horizontal = 4.dp).clip(RoundedCornerShape(16.dp)),
+        )
+    }
+    Item(openLabel, Icons.Rounded.PlayArrow, onClick = onPlay)
+    Item(tr("View details", "Ver detalhes"), Icons.Rounded.AutoAwesome, onClick = onDetails)
+    Item(
+        if (game.goldberg) tr("Remove compatibility", "Remover compatibilidade") else tr("Apply compatibility", "Aplicar compatibilidade"),
+        Icons.Rounded.AutoAwesome,
+        onClick = onToggleGoldberg,
+    )
+    Item(tr("Open folder", "Abrir pasta"), Icons.Rounded.FolderOpen, onClick = onOpenFolder)
+    Item(tr("Copy path", "Copiar caminho"), Icons.Rounded.ContentCopy, onClick = onCopyPath)
+    Item(tr("Share path", "Compartilhar caminho"), Icons.Rounded.Share, onClick = onShare)
+    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = scheme.outlineVariant.copy(alpha = 0.5f))
+    Item(tr("Delete game…", "Excluir jogo…"), Icons.Rounded.Delete, danger = true, onClick = onDelete)
+}
+
+/** Steam header (16:9) or the Lain/monogram fallback (Lain art, never a generic icon). */
+@Composable
+private fun CoverArt(game: LibraryGameUi, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    var failed by remember(game.headerUrl) { mutableStateOf(false) }
+    Box(modifier = modifier.background(scheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+        val url = game.headerUrl
+        if (!url.isNullOrBlank() && !failed) {
+            AsyncImage(
+                model = remember(url, context) { ImageRequest.Builder(context).data(url).crossfade(240).build() },
+                contentDescription = tr("Cover of ${game.name}", "Capa de ${game.name}"),
+                contentScale = ContentScale.Crop,
+                onError = { failed = true },
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Brush.linearGradient(listOf(scheme.primaryContainer.copy(alpha = 0.8f), scheme.surfaceContainerHigh, Color.Black))),
+                contentAlignment = Alignment.Center,
+            ) {
+                LainGif(
+                    gifRes = R.raw.downloading_lain8,
+                    contentScale = ContentScale.Crop,
+                    alpha = 0.38f,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Text(
+                    text = monogramFor(game.name),
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
+                    color = scheme.onPrimaryContainer,
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// States
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun LibraryPermissionState(root: String, onGrant: () -> Unit, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    val extra = LocalAccelaColors.current
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth().padding(top = 8.dp),
+        shape = RoundedCornerShape(32.dp),
+        color = extra.warningContainer.copy(alpha = 0.42f),
+    ) {
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(
+                modifier = Modifier.size(52.dp).clip(MaterialShapes.Cookie6Sided.toShape()).background(extra.warning.copy(alpha = 0.25f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Warning, contentDescription = null, tint = extra.warning, modifier = Modifier.size(26.dp))
+            }
+            Text(
+                text = tr("ACCELA needs access to your files", "O ACCELA precisa acessar seus arquivos"),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = scheme.onSurface,
+            )
+            Text(
+                text = tr(
+                    "To list and open the games in ${StoragePaths.displayPath(root)}, grant the app access to the device files in system settings.",
+                    "Para listar e abrir os jogos em ${StoragePaths.displayPath(root)}, conceda acesso aos arquivos do aparelho nas configurações do app.",
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AccelaButton(text = tr("Grant access", "Conceder acesso"), onClick = onGrant, style = AccelaButtonStyle.PRIMARY, height = 48.dp)
+                AccelaButton(text = tr("Try again", "Tentar de novo"), onClick = onRetry, style = AccelaButtonStyle.OUTLINED, height = 48.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryEmptyState(
+    onPickZip: (() -> Unit)?,
+    onSearchHubcap: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) {
+        EmptyState(
+            gifRes = R.raw.downloading_lain9,
+            title = tr("Your library is empty", "Sua biblioteca está vazia"),
+            body = tr(
+                "Games you download show up here. Open them in GameNative, GameHub or DroidDeck.",
+                "Os jogos que você baixar aparecem aqui. Abra no GameNative, no GameHub ou no DroidDeck.",
+            ),
+            gifHeight = 190.dp,
+            action = {
+                if (onPickZip != null || onSearchHubcap != null) {
+                    Column(modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (onSearchHubcap != null) {
+                            AccelaButton(
+                                text = tr("Search games", "Buscar jogos"),
+                                onClick = onSearchHubcap,
+                                icon = Icons.Rounded.Search,
+                                style = AccelaButtonStyle.PRIMARY,
+                                height = 56.dp,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (onPickZip != null) {
+                            AccelaButton(
+                                text = tr("Pick a zip", "Escolher um zip"),
+                                onClick = onPickZip,
+                                icon = Icons.Rounded.FolderOpen,
+                                style = AccelaButtonStyle.TONAL,
+                                height = 56.dp,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = tr("Pick a zip on Home or search for a game on Hubcap.", "Escolha um zip no Início ou busque um jogo no Hubcap."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun LibraryNoResultsState(query: String, onClear: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(vertical = 24.dp, horizontal = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        LainGif(gifRes = R.raw.downloading_lain5, contentScale = ContentScale.Fit, modifier = Modifier.height(110.dp))
+        Text(
+            text = tr("Nothing here", "Nada por aqui"),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = if (query.isBlank()) {
+                tr("No game matches this filter.", "Nenhum jogo passa por este filtro.")
+            } else {
+                tr("No game found for “$query”.", "Nenhum jogo encontrado para “$query”.")
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        AccelaButton(
+            text = tr("Clear search and filters", "Limpar busca e filtros"),
+            onClick = onClear,
+            style = AccelaButtonStyle.TONAL,
+            icon = Icons.Rounded.Close,
+            height = 48.dp,
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Game page (grown out of the card)
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun LibraryGameDetail(
+    game: LibraryGameUi,
+    version: UpdateView,
+    updateEnabled: Boolean,
+    onUpdateAction: (UpdateAction) -> Unit,
+    busy: Boolean,
+    onBack: () -> Unit,
+    /** Installed runners by name; null = not known yet. */
+    runners: List<String>?,
+    onPlay: () -> Unit,
+    onChooseRunner: () -> Unit,
+    onOpenFolder: () -> Unit,
+    onCopyPath: () -> Unit,
+    onShare: () -> Unit,
+    onToggleGoldberg: () -> Unit,
+    onDelete: () -> Unit,
+    /** How the game runs on this device, according to other people. Draws nothing when off. */
+    community: @Composable () -> Unit = {},
+) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = LocalAccelaColors.current
+    val context = LocalContext.current
+    // The host already clears the status bar (the page grows inside it), so no second top inset.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth > maxHeight && maxWidth >= 600.dp
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val cover: @Composable (Modifier) -> Unit = { m ->
+            CoverArt(game = game, modifier = m.clip(RoundedCornerShape(32.dp)))
+        }
+        // Same header/action language as the Hubcap focus (FocusHeadline + M3E action group).
+        val gameStatus = LibraryStatus.of(game, busy)
+        val status = when (gameStatus) {
+            LibraryStatus.APPLYING -> com.tachibanalabs.accela.ui.stage.FocusStatusView(gameStatus.detailLabel, Icons.Rounded.AutoAwesome, com.tachibanalabs.accela.ui.stage.FocusStatusView.Tone.BUSY)
+            LibraryStatus.NO_COMPATIBILITY -> com.tachibanalabs.accela.ui.stage.FocusStatusView(gameStatus.detailLabel, Icons.Rounded.AutoAwesome, com.tachibanalabs.accela.ui.stage.FocusStatusView.Tone.NEUTRAL)
+            LibraryStatus.READY -> com.tachibanalabs.accela.ui.stage.FocusStatusView(gameStatus.detailLabel, Icons.Rounded.Check, com.tachibanalabs.accela.ui.stage.FocusStatusView.Tone.ACCENT)
+            LibraryStatus.NOT_READY -> com.tachibanalabs.accela.ui.stage.FocusStatusView(gameStatus.detailLabel, Icons.Rounded.Schedule, com.tachibanalabs.accela.ui.stage.FocusStatusView.Tone.NEUTRAL)
+        }
+        val ctaView = com.tachibanalabs.accela.ui.stage.FocusCtaView(
+            label = if (busy) tr("Applying…", "Aplicando…") else openLabel(runners),
+            icon = Icons.Rounded.PlayArrow,
+            caption = "",
+            status = status,
+        )
+        val headline: @Composable () -> Unit = {
+            com.tachibanalabs.accela.ui.stage.FocusHeadline(
+                title = softBreakName(game.name),
+                status = status,
+                // The status chip says the outcome; how it got there is not the user's problem.
+                metaChips = emptyList(),
+                accent = scheme.primary,
+                titleSize = if (wide) 32 else 34,
+                titleLines = 3,
+            )
+        }
+        val actions: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                GameVersionPanel(view = version, enabled = updateEnabled, onAction = onUpdateAction)
+                com.tachibanalabs.accela.ui.stage.FocusActionGroup(
+                    cta = if (busy) com.tachibanalabs.accela.ui.stage.FocusCta.FETCHING else com.tachibanalabs.accela.ui.stage.FocusCta.PLAY,
+                    view = ctaView,
+                    fill = null,
+                    accent = scheme.primary,
+                    onAccent = scheme.onPrimary,
+                    enabled = !busy,
+                    onPrimary = onPlay,
+                    height = 60.dp,
+                    fillWidth = true,
+                    // With several runners the button itself asks; with one, this is the way to its instructions.
+                    side = com.tachibanalabs.accela.ui.stage.FocusSide.RUNNERS.takeIf { runners?.size == 1 && !busy },
+                    onSide = { onChooseRunner() },
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    AccelaButton(text = tr("Folder", "Pasta"), onClick = onOpenFolder, icon = Icons.Rounded.FolderOpen, style = AccelaButtonStyle.TONAL, modifier = Modifier.weight(1f), height = 48.dp, contentPadding = PaddingValues(horizontal = 8.dp))
+                    AccelaButton(text = tr("Share", "Compartilhar"), onClick = onShare, icon = Icons.Rounded.Share, style = AccelaButtonStyle.TONAL, modifier = Modifier.weight(1f), height = 48.dp, contentPadding = PaddingValues(horizontal = 8.dp))
+                }
+                AccelaButton(
+                    text = if (game.goldberg) tr("Remove compatibility", "Remover compatibilidade") else tr("Apply compatibility", "Aplicar compatibilidade"),
+                    onClick = onToggleGoldberg,
+                    icon = Icons.Rounded.AutoAwesome,
+                    style = AccelaButtonStyle.OUTLINED,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 48.dp,
+                )
+            }
+        }
+        val facts: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    maxItemsInEachRow = if (wide) 3 else 2,
+                ) {
+                    FactTile(tr("Size", "Tamanho"), game.sizeLabel, Modifier.weight(1f))
+                    FactTile(tr("Installed", "Instalado"), game.installedAtLabel ?: "—", Modifier.weight(1f))
+                    FactTile("AppID", game.appId ?: "—", Modifier.weight(1f), mono = true)
+                    FactTile("Build", game.buildId ?: "—", Modifier.weight(1f), mono = true)
+                }
+                MonospaceValuePanel(
+                    value = game.path,
+                    label = tr("Path", "Caminho"),
+                    onCopied = { copyText(context, game.path, tr("ACCELA — path", "ACCELA — caminho")) },
+                )
+                AccelaButton(
+                    text = tr("Copy path", "Copiar caminho"),
+                    onClick = onCopyPath,
+                    icon = Icons.Rounded.ContentCopy,
+                    style = AccelaButtonStyle.GHOST,
+                    height = 44.dp,
+                )
+                if (!game.hasMeta) {
+                    Text(
+                        text = tr(
+                            "ACCELA has no saved data for this folder, so some details may be missing.",
+                            "O ACCELA não tem dados salvos desta pasta, então alguns detalhes podem faltar.",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extra.dimText,
+                    )
+                }
+                AccelaButton(
+                    text = tr("Delete game…", "Excluir jogo…"),
+                    onClick = onDelete,
+                    icon = Icons.Rounded.Delete,
+                    style = AccelaButtonStyle.DANGER,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 48.dp,
+                )
+            }
+        }
+
+        Column(Modifier.fillMaxSize()) {
+            com.tachibanalabs.accela.ui.stage.FocusTopBar(
+                onBack = onBack,
+                source = com.tachibanalabs.accela.ui.stage.FocusSource(tr("Library", "Biblioteca"), Icons.Rounded.LibraryMusic),
+                accent = scheme.primary,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+            if (wide) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1.1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = navBottom + 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        cover(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                        headline()
+                        actions()
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = navBottom + 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        community()
+                        facts()
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = navBottom + 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    cover(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                    headline()
+                    actions()
+                    community()
+                    facts()
+                }
+            }
+        }
+    }
+}
+
+/** The community card of the game page and the sheet behind it. */
+@Composable
+private fun LibraryCommunity(app: AppController, game: LibraryGameUi) {
+    // Only this game's community data: a running download updates the app state several times a second.
+    val focus by remember(app, game.appId) {
+        app.state.map { it.communityOf(game.appId) }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(remember(app, game.appId) { app.state.value.communityOf(game.appId) })
+    var open by remember(game.id) { mutableStateOf(false) }
+    var report by remember(game.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(focus?.appId) { focus?.let { app.community.open(it.appId) } }
+    val shown = focus ?: return
+    val scheme = MaterialTheme.colorScheme
+    CommunityCard(
+        focus = shown,
+        actions = app.community,
+        accent = scheme.primary,
+        previews = 2,
+        onOpen = {
+            report = it
+            open = true
+        },
+        container = scheme.surfaceContainer,
+        border = null,
+    )
+    if (open) {
+        CommunitySheet(
+            focus = shown,
+            title = game.name,
+            actions = app.community,
+            accent = scheme.primary,
+            initialReport = report,
+            onDismiss = { open = false },
+        )
+    }
+}
+
+/** Quick-facts tile (like the focus rework): label + value; raw ids use monospace (data). */
+@Composable
+private fun FactTile(label: String, value: String, modifier: Modifier = Modifier, mono: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(20.dp), color = scheme.surfaceContainerHigh, modifier = modifier.heightIn(min = 68.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+            Text(
+                text = value,
+                style = if (mono) MaterialTheme.typography.monoValue.copy(fontSize = 13.sp) else MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = scheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}

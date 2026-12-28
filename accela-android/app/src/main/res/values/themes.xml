@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      ACCELA is dark-first. No AppCompat/Material Components XML dependency: the whole UI is
+      Compose + MaterialExpressiveTheme, so the platform Material theme is enough.
+      Edge-to-edge is enabled from MainActivity via enableEdgeToEdge(); the transparent bars
+      below only make the pre-Compose window match.
+    -->
+    <style name="Base.Theme.Accela" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/accela_black</item>
+        <item name="android:colorBackground">@color/accela_black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+
+    <style name="Theme.Accela" parent="Base.Theme.Accela" />
+
+    <!--
+      Theme for the second-screen host (Presentation / StageActivity): full-bleed, no dim,
+      no dialog chrome. Used both by the Presentation (Display 4) and the fallback activity.
+    -->
+    <style name="Base.Theme.Accela.Stage" parent="Base.Theme.Accela">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
+    <style name="Theme.Accela.Stage" parent="Base.Theme.Accela.Stage" />
+</resources>

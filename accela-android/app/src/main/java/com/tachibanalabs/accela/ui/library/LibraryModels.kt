@@ -1,0 +1,757 @@
+package com.tachibanalabs.accela.ui.library
+
+import com.tachibanalabs.accela.util.StoragePaths
+import android.content.Context
+import com.tachibanalabs.accela.bridge.EngineGoldbergBridge
+import android.content.Intent
+import android.net.Uri
+import android.os.Environment
+import com.tachibanalabs.accela.ui.i18n.AppLanguage
+import com.tachibanalabs.accela.ui.i18n.AppText
+import com.tachibanalabs.accela.ui.i18n.tr
+import com.tachibanalabs.accela.ui.stage.PalcoBridge
+import com.tachibanalabs.accela.ui.stage.PalcoGameVersion
+import com.tachibanalabs.accela.ui.stage.PalcoLibraryFocus
+import com.tachibanalabs.accela.ui.stage.formatBytes
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+// ---------------------------------------------------------------------------------------------
+// Models
+// ---------------------------------------------------------------------------------------------
+
+/** A game installed in the configured destination folder (default `<primário>/Games/ACCELA`) as the Biblioteca renders it. */
+data class LibraryGameUi(
+    val id: String,
+    val name: String,
+    val appId: String? = null,
+    val path: String,
+    val sizeBytes: Long = 0L,
+    val headerUrl: String? = null,
+    val goldberg: Boolean = false,
+    val steamless: Boolean = false,
+    val ready: Boolean = true,
+    val installedAtMillis: Long = 0L,
+    val depots: List<String> = emptyList(),
+    val manifests: List<String> = emptyList(),
+    val buildId: String? = null,
+    val hasMeta: Boolean = false,
+) {
+    val sizeLabel: String get() = if (sizeBytes > 0L) formatBytes(sizeBytes) else tr("size n/a", "tamanho n/d")
+
+    val installedAtLabel: String?
+        get() = if (installedAtMillis > 0L) {
+            val pt = AppText.language == AppLanguage.PT_BR
+            val pattern = if (pt) "dd/MM/yyyy HH:mm" else "MM/dd/yyyy HH:mm"
+            val locale = if (pt) Locale.forLanguageTag("pt-BR") else Locale.US
+            SimpleDateFormat(pattern, locale).format(Date(installedAtMillis))
+        } else {
+            null
+        }
+}
+
+enum class LibraryFilter {
+    ALL,
+    READY,
+    NO_GOLDBERG,
+    ;
+
+    val label: String
+        get() = when (this) {
+            ALL -> tr("All", "Todos")
+            READY -> tr("Ready", "Prontos")
+            NO_GOLDBERG -> tr("No compatibility", "Sem compatibilidade")
+        }
+}
+
+/**
+ * Status of a library game, shared by its card and its detail page. `ready` only means the folder has files, so a game without
+ * compatibility has to warn before it can say it is ready.
+ */
+internal enum class LibraryStatus {
+    APPLYING,
+    NO_COMPATIBILITY,
+    READY,
+    NOT_READY,
+    ;
+
+    val label: String
+        get() = when (this) {
+            APPLYING -> tr("Applying…", "Aplicando…")
+            NO_COMPATIBILITY -> tr("No compatibility", "Sem compatibilidade")
+            READY -> tr("Ready", "Pronto")
+            NOT_READY -> tr("Not ready yet", "Ainda não está pronto")
+        }
+
+    /** The detail page has room to spell out what the game is ready for; the rest matches the card. */
+    val detailLabel: String
+        get() = when (this) {
+            READY -> tr("Ready to play", "Pronto para jogar")
+            else -> label
+        }
+
+    companion object {
+        fun of(game: LibraryGameUi, busy: Boolean): LibraryStatus = when {
+            busy -> APPLYING
+            !game.goldberg -> NO_COMPATIBILITY
+            game.ready -> READY
+            else -> NOT_READY
+        }
+    }
+}
+
+enum class LibrarySort {
+    RECENT,
+    NAME,
+    SIZE,
+    ;
+
+    val label: String
+        get() = when (this) {
+            RECENT -> tr("Recent", "Recentes")
+            NAME -> "A–Z"
+            SIZE -> tr("Size", "Tamanho")
+        }
+}
+
+data class LibraryScanResult(
+    val root: String,
+    val games: List<LibraryGameUi> = emptyList(),
+    val accessible: Boolean = true,
+    val error: String? = null,
+)
+
+sealed interface LibraryOpResult {
+    data class Ok(val message: String) : LibraryOpResult
+    data class Failed(val message: String) : LibraryOpResult
+}
+
+sealed interface LibraryEvent {
+    data class Message(val text: String) : LibraryEvent
+
+    /** Games were added/removed on disk (e.g. delete) — app-level "In library" state must re-sync. */
+    data object Changed : LibraryEvent
+}
+
+/** Goldberg apply/remove hook — the real engine bridge plugs in here (default: not connected). */
+interface GoldbergBridge {
+    suspend fun apply(game: LibraryGameUi): LibraryOpResult
+    suspend fun remove(game: LibraryGameUi): LibraryOpResult
+}
+
+class UnavailableGoldbergBridge(
+    private val reason: String = tr(
+        "The engine is not part of this build.",
+        "O motor não faz parte deste build.",
+    ),
+) : GoldbergBridge {
+    override suspend fun apply(game: LibraryGameUi): LibraryOpResult = LibraryOpResult.Failed(reason)
+    override suspend fun remove(game: LibraryGameUi): LibraryOpResult = LibraryOpResult.Failed(reason)
+}
+
+/**
+ * Everything the Biblioteca needs from the platform/data layer. `AndroidLibraryDataSource`
+ * implements it over the configured destination root (default `<primário>/Games/ACCELA`) + the Android intents; `DemoLibraryDataSource` is the
+ * rich mockup fixture used by previews and design review. When api-data's `GameLibraryScanner`
+ * lands, it can replace the internals of `AndroidLibraryDataSource` without touching the screen.
+ * Opening a game is not here: `RunnerCoordinator` does it for the whole app.
+ */
+interface LibraryDataSource {
+    suspend fun scan(root: String): LibraryScanResult
+    fun openFolder(game: LibraryGameUi): Boolean
+    fun shareText(text: String): Boolean
+    fun openAppSettings(): Boolean
+    suspend fun applyGoldberg(game: LibraryGameUi): LibraryOpResult
+    suspend fun removeGoldberg(game: LibraryGameUi): LibraryOpResult
+    suspend fun deleteGame(game: LibraryGameUi): LibraryOpResult
+}
+
+// ---------------------------------------------------------------------------------------------
+// Real device data source: configured destination root + meta.json + Goldberg detection
+// ---------------------------------------------------------------------------------------------
+
+class AndroidLibraryDataSource(
+    private val context: Context,
+    private val goldbergBridge: GoldbergBridge = EngineGoldbergBridge(context),
+) : LibraryDataSource {
+
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    override suspend fun scan(root: String): LibraryScanResult = withContext(Dispatchers.IO) {
+        val rootDir = File(root)
+        if (!rootDir.exists() || !rootDir.isDirectory) {
+            return@withContext LibraryScanResult(root = root, games = emptyList(), accessible = true, error = null)
+        }
+        if (!rootDir.canRead()) {
+            return@withContext LibraryScanResult(
+                root = root,
+                games = emptyList(),
+                accessible = false,
+                error = tr("No read permission for $root", "Sem permissão de leitura em $root"),
+            )
+        }
+        val games = mutableListOf<LibraryGameUi>()
+        val children = runCatching { rootDir.listFiles() }.getOrNull().orEmpty()
+        for (dir in children) {
+            if (!dir.isDirectory || dir.name.startsWith(".")) continue
+            runCatching { readGame(dir, rootDir) }.getOrNull()?.let { games += it }
+        }
+        LibraryScanResult(
+            root = root,
+            games = games.sortedBy { it.name.lowercase(Locale.ROOT) },
+            accessible = true,
+        )
+    }
+
+    private fun readGame(dir: File, rootDir: File): LibraryGameUi? {
+        val metaFile = File(dir, ".accela/meta.json")
+        val meta: JsonObject? = if (metaFile.isFile) {
+            runCatching { json.parseToJsonElement(metaFile.readText()).jsonObject }.getOrNull()
+        } else {
+            null
+        }
+        val name = meta?.str("name", "game_name", "title")?.takeIf { it.isNotBlank() } ?: dir.name
+        val appId = meta?.str("appid", "app_id", "appId", "game_id")
+            ?: readMarkerAppId(dir, rootDir)
+            ?: readSteamAppId(dir)
+        val headerUrl = meta?.str("header_url", "headerUrl", "header")
+            ?: appId?.takeIf { it.isNotBlank() }?.let { "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/$it/header.jpg" }
+        val goldberg = detectGoldberg(dir)
+        val steamless = meta?.bool("steamless", "steamless_applied")
+            ?: runCatching { dir.walkTopDown().any { it.isFile && it.name.endsWith(".steamless") } }.getOrDefault(false)
+        val metaSize = meta?.long("size", "size_bytes", "sizeBytes") ?: 0L
+        val size = if (metaSize > 0L) metaSize else runCatching {
+            dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        }.getOrDefault(0L)
+        val dateMs = meta?.long("installed_at_millis", "installedAtMillis")
+            ?: runCatching {
+                val raw = meta?.str("installed_at", "date", "installedAt")
+                if (!raw.isNullOrBlank()) SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(raw)?.time else null
+            }.getOrNull()
+            ?: dir.lastModified()
+        val depots = meta?.arr("depots")?.mapNotNull { el ->
+            when (el) {
+                is JsonPrimitive -> el.contentOrNull
+                is JsonObject -> el.str("id", "depot_id", "depotId")
+                else -> null
+            }
+        }.orEmpty()
+        val manifests = meta?.arr("manifests")?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+        val buildId = meta?.str("buildid", "build_id", "buildId")
+        val ready = runCatching { dir.listFiles()?.any { it.name != ".accela" } == true }.getOrDefault(true)
+        return LibraryGameUi(
+            id = dir.absolutePath,
+            name = name,
+            appId = appId,
+            path = dir.absolutePath,
+            sizeBytes = size,
+            headerUrl = headerUrl,
+            goldberg = goldberg,
+            steamless = steamless,
+            ready = ready,
+            installedAtMillis = dateMs,
+            depots = depots,
+            manifests = manifests,
+            buildId = buildId,
+            hasMeta = meta != null,
+        )
+    }
+
+    /** `<jogo>.pcgame` / `<jogo>.steam` marker files next to the folder (or inside it). */
+    private fun readMarkerAppId(dir: File, rootDir: File): String? {
+        val candidates = listOf(
+            File(rootDir, "${dir.name}.pcgame"),
+            File(rootDir, "${dir.name}.steam"),
+            File(dir, "${dir.name}.pcgame"),
+            File(dir, "${dir.name}.steam"),
+        )
+        for (c in candidates) {
+            if (c.isFile) {
+                val txt = runCatching { c.readText().trim() }.getOrDefault("")
+                val digits = Regex("\\d{2,}").find(txt)?.value ?: txt.takeIf { it.all(Char::isDigit) && it.isNotBlank() }
+                if (!digits.isNullOrBlank()) return digits
+            }
+        }
+        return null
+    }
+
+    private fun readSteamAppId(dir: File): String? {
+        val f = File(dir, "steam_appid.txt")
+        if (!f.isFile) return null
+        return runCatching { f.readText().trim().takeIf { it.all(Char::isDigit) && it.isNotBlank() } }.getOrNull()
+    }
+
+    /** Same signals as the desktop ACCELA: `steam_settings/`, `steam_appid.txt`, `*.valve`, `steam_interfaces.txt`. */
+    private fun detectGoldberg(dir: File): Boolean {
+        if (File(dir, "steam_settings").isDirectory) return true
+        return runCatching {
+            dir.walkTopDown().maxDepth(4).any { f ->
+                f.isFile && (f.name.endsWith(".valve") || f.name == "steam_appid.txt" || f.name == "steam_interfaces.txt")
+            }
+        }.getOrDefault(false)
+    }
+
+    override fun openFolder(game: LibraryGameUi): Boolean {
+        // DocumentsUI on the primary volume, scoped to the game folder (no FileProvider needed).
+        val relative = runCatching {
+            // `/sdcard/...` is a symlink to `/storage/emulated/0/...`; canonicalPath makes the
+            // prefix match work regardless of which form the scanned path uses.
+            val root = Environment.getExternalStorageDirectory().canonicalPath
+            val rel = File(game.path).canonicalPath.removePrefix(root).trimStart('/')
+            rel.ifBlank { StoragePaths.GAMES_SUBDIR }
+        }.getOrDefault(StoragePaths.GAMES_SUBDIR)
+        val encoded = Uri.encode(relative)
+        val uri = Uri.parse("content://com.android.externalstorage.documents/document/primary%3A$encoded")
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "vnd.android.document/directory")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return runCatching { context.startActivity(intent); true }.getOrDefault(false)
+    }
+
+    override fun shareText(text: String): Boolean {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        return runCatching {
+            context.startActivity(Intent.createChooser(intent, tr("Share path", "Compartilhar caminho")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        }.getOrDefault(false)
+    }
+
+    override fun openAppSettings(): Boolean {
+        val intent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", context.packageName, null)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        return runCatching { context.startActivity(intent); true }.getOrDefault(false)
+    }
+
+    override suspend fun applyGoldberg(game: LibraryGameUi): LibraryOpResult = goldbergBridge.apply(game)
+
+    override suspend fun removeGoldberg(game: LibraryGameUi): LibraryOpResult = goldbergBridge.remove(game)
+
+    override suspend fun deleteGame(game: LibraryGameUi): LibraryOpResult = withContext(Dispatchers.IO) {
+        val dir = File(game.path)
+        if (!dir.exists()) {
+            return@withContext LibraryOpResult.Ok(tr("${game.name} was no longer at $game.path.", "${game.name} já não existia em $game.path."))
+        }
+        if (!dir.isDirectory) {
+            return@withContext LibraryOpResult.Failed(
+                tr("The path of ${game.name} is not a folder; nothing was deleted.", "O caminho de ${game.name} não é uma pasta; nada foi apagado."),
+            )
+        }
+        val ok = runCatching { dir.deleteRecursively() }.getOrDefault(false)
+        if (ok) {
+            LibraryOpResult.Ok(tr("${game.name} deleted.", "${game.name} excluído."))
+        } else {
+            LibraryOpResult.Failed(
+                tr(
+                    "Could not delete ${game.name}. Check storage permissions.",
+                    "Não foi possível excluir ${game.name}. Verifique as permissões de armazenamento.",
+                ),
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Demo data source — mirrors mockups 06 (portrait) and 11 (landscape: 6 games, 3×2 grid)
+// ---------------------------------------------------------------------------------------------
+
+class DemoLibraryDataSource : LibraryDataSource {
+    private val GB = 1024L * 1024L * 1024L
+    private val locked = mutableSetOf<String>()
+    private val games = mutableListOf(
+        LibraryGameUi(
+            id = "${StoragePaths.defaultDestination()}/Fear & Hunger",
+            name = "Fear & Hunger",
+            appId = "1002300",
+            path = "${StoragePaths.defaultDestination()}/Fear & Hunger",
+            sizeBytes = (0.95 * GB).toLong(),
+            headerUrl = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1002300/header.jpg",
+            goldberg = true,
+            steamless = true,
+            ready = true,
+            installedAtMillis = 1_797_452_000_000L,
+            depots = listOf("1002301"),
+            manifests = listOf("5893120741123456789"),
+            buildId = "5893120741123456789",
+            hasMeta = true,
+        ),
+        LibraryGameUi(
+            id = "${StoragePaths.defaultDestination()}/VHOLUME",
+            name = "VHOLUME",
+            appId = "4131730",
+            path = "${StoragePaths.defaultDestination()}/VHOLUME",
+            sizeBytes = (6.1 * GB).toLong(),
+            headerUrl = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4131730/header.jpg",
+            goldberg = true,
+            steamless = false,
+            ready = true,
+            installedAtMillis = 1_797_440_000_000L,
+            depots = listOf("4131731"),
+            manifests = listOf("7781001234567890123"),
+            hasMeta = true,
+        ),
+        LibraryGameUi(
+            id = "${StoragePaths.defaultDestination()}/Dread Hungers",
+            name = "Dread Hungers",
+            appId = "1992070",
+            path = "${StoragePaths.defaultDestination()}/Dread Hungers",
+            sizeBytes = (1.2 * GB).toLong(),
+            headerUrl = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1992070/header.jpg",
+            goldberg = false,
+            steamless = false,
+            ready = true,
+            installedAtMillis = 1_797_400_000_000L,
+            hasMeta = true,
+        ),
+        LibraryGameUi(
+            id = "${StoragePaths.defaultDestination()}/Signalis",
+            name = "Signalis",
+            appId = "1262350",
+            path = "${StoragePaths.defaultDestination()}/Signalis",
+            sizeBytes = (2.4 * GB).toLong(),
+            headerUrl = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1262350/header.jpg",
+            goldberg = true,
+            steamless = true,
+            ready = true,
+            installedAtMillis = 1_797_300_000_000L,
+            hasMeta = true,
+        ),
+        LibraryGameUi(
+            id = "${StoragePaths.defaultDestination()}/Crow Country",
+            name = "Crow Country",
+            appId = "1996010",
+            path = "${StoragePaths.defaultDestination()}/Crow Country",
+            sizeBytes = (1.8 * GB).toLong(),
+            headerUrl = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1996010/header.jpg",
+            goldberg = true,
+            steamless = false,
+            ready = true,
+            installedAtMillis = 1_797_200_000_000L,
+            hasMeta = true,
+        ),
+        LibraryGameUi(
+            id = "${StoragePaths.defaultDestination()}/Mouthwashing",
+            name = "Mouthwashing",
+            appId = "2475490",
+            path = "${StoragePaths.defaultDestination()}/Mouthwashing",
+            sizeBytes = (0.7 * GB).toLong(),
+            headerUrl = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2475490/header.jpg",
+            goldberg = false,
+            steamless = false,
+            ready = true,
+            installedAtMillis = 1_797_100_000_000L,
+            hasMeta = true,
+        ),
+    )
+
+    override suspend fun scan(root: String): LibraryScanResult {
+        delay(260)
+        return LibraryScanResult(root = root, games = games.toList(), accessible = true)
+    }
+
+    override fun openFolder(game: LibraryGameUi): Boolean = true
+
+    override fun shareText(text: String): Boolean = true
+
+    override fun openAppSettings(): Boolean = true
+
+    override suspend fun applyGoldberg(game: LibraryGameUi): LibraryOpResult {
+        delay(700)
+        if (game.name in locked) {
+            return LibraryOpResult.Failed(com.tachibanalabs.accela.ui.state.EngineCopy.nothingExtra())
+        }
+        val idx = games.indexOfFirst { it.id == game.id }
+        if (idx >= 0) games[idx] = games[idx].copy(goldberg = true)
+        return LibraryOpResult.Ok(tr("Compatibility applied to ${game.name}.", "Compatibilidade aplicada em ${game.name}."))
+    }
+
+    override suspend fun removeGoldberg(game: LibraryGameUi): LibraryOpResult {
+        delay(700)
+        val idx = games.indexOfFirst { it.id == game.id }
+        if (idx >= 0) games[idx] = games[idx].copy(goldberg = false)
+        return LibraryOpResult.Ok(
+            tr("Compatibility removed from ${game.name}. The original files are back.", "Compatibilidade removida de ${game.name}. Os arquivos originais voltaram."),
+        )
+    }
+
+    override suspend fun deleteGame(game: LibraryGameUi): LibraryOpResult {
+        delay(360)
+        val removed = games.removeAll { it.id == game.id }
+        return if (removed) {
+            LibraryOpResult.Ok(tr("${game.name} deleted.", "${game.name} excluído."))
+        } else {
+            LibraryOpResult.Failed(tr("${game.name} was no longer in the library.", "${game.name} não estava mais na biblioteca."))
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// UI state + controller
+// ---------------------------------------------------------------------------------------------
+
+data class LibraryUiState(
+    val loading: Boolean = true,
+    val refreshing: Boolean = false,
+    val accessible: Boolean = true,
+    val root: String = StoragePaths.defaultDestination(),
+    val games: List<LibraryGameUi> = emptyList(),
+    val query: String = "",
+    val filter: LibraryFilter = LibraryFilter.ALL,
+    val sort: LibrarySort = LibrarySort.RECENT,
+    val error: String? = null,
+    val busyGameId: String? = null,
+    val lastScanAtMillis: Long = 0L,
+) {
+    private fun normalized(s: String): String = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "")
+        .lowercase(Locale.ROOT)
+
+    val visibleGames: List<LibraryGameUi>
+        get() {
+            val q = normalized(query.trim())
+            val filtered = games.filter { game ->
+                val matchesQuery = q.isEmpty() || normalized(game.name).contains(q) || (game.appId?.contains(q) == true)
+                val matchesFilter = when (filter) {
+                    LibraryFilter.ALL -> true
+                    LibraryFilter.READY -> game.ready
+                    LibraryFilter.NO_GOLDBERG -> !game.goldberg
+                }
+                matchesQuery && matchesFilter
+            }
+            return when (sort) {
+                LibrarySort.RECENT -> filtered.sortedByDescending { it.installedAtMillis }
+                LibrarySort.NAME -> filtered.sortedBy { normalized(it.name) }
+                LibrarySort.SIZE -> filtered.sortedByDescending { it.sizeBytes }
+            }
+        }
+
+    val totalCount: Int get() = games.size
+    val readyCount: Int get() = games.count { it.ready }
+    val noGoldbergCount: Int get() = games.count { !it.goldberg }
+    val totalBytes: Long get() = games.sumOf { it.sizeBytes }
+    val isEmpty: Boolean get() = !loading && error == null && accessible && games.isEmpty()
+    val hasNoMatches: Boolean get() = !loading && error == null && games.isNotEmpty() && visibleGames.isEmpty()
+}
+
+/**
+ * State + actions for the Biblioteca. Scanning/actions run on IO; UI state is a [StateFlow];
+ * one-shot messages are emitted on [events] for the route's snackbar.
+ */
+class LibraryController(
+    private val source: LibraryDataSource,
+    destinationRoot: String = StoragePaths.defaultDestination(),
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val _state = MutableStateFlow(LibraryUiState(root = destinationRoot))
+    val state: StateFlow<LibraryUiState> = _state.asStateFlow()
+
+    private val _events = MutableSharedFlow<LibraryEvent>(extraBufferCapacity = 8)
+    val events: SharedFlow<LibraryEvent> = _events.asSharedFlow()
+
+    private var loadJob: kotlinx.coroutines.Job? = null
+    private var loaded = false
+
+    fun load(force: Boolean = false) {
+        if (loaded && !force) return
+        loaded = true
+        refresh()
+    }
+
+    fun refresh() {
+        loadJob?.cancel()
+        _state.update { it.copy(loading = it.games.isEmpty(), refreshing = it.games.isNotEmpty(), error = null) }
+        loadJob = scope.launch {
+            val root = _state.value.root
+            runCatching { withContext(Dispatchers.IO) { source.scan(root) } }
+                .onSuccess { result ->
+                    _state.update {
+                        it.copy(
+                            loading = false,
+                            refreshing = false,
+                            accessible = result.accessible,
+                            root = result.root,
+                            games = result.games,
+                            error = result.error,
+                            lastScanAtMillis = System.currentTimeMillis(),
+                        )
+                    }
+                    // The Companion keeps showing the game in focus: give it the fresh facts too
+                    // (an update changes the size and build of the folder).
+                    result.games.forEach(::refreshFocus)
+                }
+                .onFailure { t ->
+                    _state.update {
+                        it.copy(
+                            loading = false,
+                            refreshing = false,
+                            error = tr("Could not read $root (${t.javaClass.simpleName}).", "Não foi possível ler $root (${t.javaClass.simpleName})."),
+                        )
+                    }
+                }
+        }
+    }
+
+    fun setQuery(value: String) = _state.update { it.copy(query = value) }
+
+    fun setFilter(value: LibraryFilter) = _state.update { it.copy(filter = value) }
+
+    fun setSort(value: LibrarySort) = _state.update { it.copy(sort = value) }
+
+    /** Focuses a game on the Companion (second screen shows cover/name/badges). */
+    fun focus(game: LibraryGameUi?) {
+        PalcoBridge.focusGame(
+            game?.let {
+                PalcoLibraryFocus(
+                    gameName = it.name,
+                    appId = it.appId,
+                    sizeBytes = it.sizeBytes,
+                    headerUrl = it.headerUrl,
+                    goldberg = it.goldberg,
+                    steamless = it.steamless,
+                    ready = it.ready,
+                    path = it.path,
+                    busy = it.id == _state.value.busyGameId,
+                    // Steam's side and the update state are added live by `withVersion`.
+                    version = PalcoGameVersion(installedBuild = it.buildId, path = it.path),
+                )
+            },
+        )
+    }
+
+    /** Publishes [game] again if it is the one in focus; never steals or restores a focus. */
+    private fun refreshFocus(game: LibraryGameUi) {
+        if (PalcoBridge.libraryFocus.value?.path == game.path) focus(game)
+    }
+
+    fun clearFocus() = PalcoBridge.clearGameFocus()
+
+    fun openFolder(game: LibraryGameUi): Boolean = source.openFolder(game)
+
+    fun shareGame(game: LibraryGameUi): Boolean = source.shareText("${game.name} — ${game.path}")
+
+    fun openAppSettings(): Boolean = source.openAppSettings()
+
+    /** Applies or removes Goldberg depending on the game's current state; updates the card in place. */
+    fun toggleGoldberg(game: LibraryGameUi) {
+        if (_state.value.busyGameId != null) return
+        _state.update { it.copy(busyGameId = game.id) }
+        refreshFocus(game)
+        scope.launch {
+            val result = if (game.goldberg) source.removeGoldberg(game) else source.applyGoldberg(game)
+            when (result) {
+                is LibraryOpResult.Ok -> {
+                    _state.update { current ->
+                        current.copy(
+                            busyGameId = null,
+                            games = current.games.map { g ->
+                                if (g.id == game.id) g.copy(goldberg = !game.goldberg) else g
+                            },
+                        )
+                    }
+                    // Keep the Palco focus in sync if this game is focused.
+                    refreshFocus(game.copy(goldberg = !game.goldberg))
+                    _events.emit(LibraryEvent.Message(result.message))
+                }
+                is LibraryOpResult.Failed -> {
+                    _state.update { it.copy(busyGameId = null) }
+                    refreshFocus(game)
+                    _events.emit(LibraryEvent.Message(result.message))
+                }
+            }
+        }
+    }
+
+    fun deleteGame(game: LibraryGameUi) {
+        if (_state.value.busyGameId != null) return
+        _state.update { it.copy(busyGameId = game.id) }
+        refreshFocus(game)
+        scope.launch {
+            val result = source.deleteGame(game)
+            when (result) {
+                is LibraryOpResult.Ok -> {
+                    if (PalcoBridge.libraryFocus.value?.gameName == game.name) clearFocus()
+                    _state.update { current ->
+                        current.copy(busyGameId = null, games = current.games.filterNot { it.id == game.id })
+                    }
+                    _events.emit(LibraryEvent.Message(result.message))
+                    _events.emit(LibraryEvent.Changed)
+                }
+                is LibraryOpResult.Failed -> {
+                    _state.update { it.copy(busyGameId = null) }
+                    refreshFocus(game)
+                    _events.emit(LibraryEvent.Message(result.message))
+                }
+            }
+        }
+    }
+
+    fun release() {
+        loadJob?.cancel()
+        clearFocus()
+        runCatching { scope.cancel() }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// meta.json helpers (tolerant, like the rest of ACCELA)
+// ---------------------------------------------------------------------------------------------
+
+private fun JsonObject.str(vararg keys: String): String? {
+    for (k in keys) {
+        val v = this[k] as? JsonPrimitive ?: continue
+        v.contentOrNull?.takeIf { it.isNotBlank() }?.let { return it }
+    }
+    return null
+}
+
+private fun JsonObject.long(vararg keys: String): Long? {
+    for (k in keys) {
+        val v = this[k] as? JsonPrimitive ?: continue
+        v.contentOrNull?.toLongOrNull()?.let { return it }
+    }
+    return null
+}
+
+private fun JsonObject.bool(vararg keys: String): Boolean? {
+    for (k in keys) {
+        val v = this[k] as? JsonPrimitive ?: continue
+        v.booleanOrNull?.let { return it }
+    }
+    return null
+}
+
+private fun JsonObject.arr(vararg keys: String): List<kotlinx.serialization.json.JsonElement>? {
+    for (k in keys) {
+        val v = this[k] as? JsonArray ?: continue
+        return v
+    }
+    return null
+}

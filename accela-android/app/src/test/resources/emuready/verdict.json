@@ -1,0 +1,31 @@
+{
+ "result": {
+  "data": {
+   "json": {
+    "verdicts": [
+     {
+      "gameId": "fdcea87b-192e-4a03-a502-9b97c684a8fa",
+      "scope": "device",
+      "rank": 2,
+      "reportCount": 1,
+      "latestReportAt": "2025-09-19T22:10:00.658Z",
+      "bestEmulator": {
+       "id": "c7717d6a-fc63-4dd4-b021-3048f88d254a",
+       "name": "GameNative",
+       "rank": 2,
+       "reportCount": 1
+      }
+     }
+    ]
+   },
+   "meta": {
+    "values": {
+     "verdicts.0.latestReportAt": [
+      "Date"
+     ]
+    },
+    "v": 1
+   }
+  }
+ }
+}

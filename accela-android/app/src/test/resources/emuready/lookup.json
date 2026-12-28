@@ -1,0 +1,1616 @@
+{
+ "result": {
+  "data": {
+   "json": {
+    "success": true,
+    "results": [
+     {
+      "steamAppId": "367520",
+      "game": {
+       "id": "fdcea87b-192e-4a03-a502-9b97c684a8fa",
+       "title": "Hollow Knight",
+       "normalizedTitle": "hollow knight",
+       "systemId": "1ed45a96-5845-4ae4-aa70-86cdb1ee1333",
+       "imageUrl": "https://cdn.thegamesdb.net/images/original/boxart/front/43548-1.jpg",
+       "boxartUrl": "https://cdn.thegamesdb.net/images/original/boxart/front/43548-1.jpg",
+       "bannerUrl": "https://cdn.thegamesdb.net/images/original/banner/43548-1.jpg",
+       "tgdbGameId": 43548,
+       "metadata": null,
+       "isErotic": false,
+       "ageRating": null,
+       "status": "APPROVED",
+       "createdAt": "2025-08-03T21:05:08.629Z",
+       "system": {
+        "id": "1ed45a96-5845-4ae4-aa70-86cdb1ee1333",
+        "name": "Microsoft Windows",
+        "key": "microsoft_windows"
+       },
+       "_count": {
+        "listings": 56
+       },
+       "listings": [
+        {
+         "id": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+         "notes": "Chose SD 8 Elite Graphics Driver",
+         "upvoteCount": 1,
+         "downvoteCount": 0,
+         "voteCount": 1,
+         "successRate": 0.95,
+         "deviceId": "66d3a75d-c157-40c3-b1fe-65a87e20500c",
+         "gameId": "fdcea87b-192e-4a03-a502-9b97c684a8fa",
+         "emulatorId": "c7717d6a-fc63-4dd4-b021-3048f88d254a",
+         "performanceId": 50,
+         "device": {
+          "id": "66d3a75d-c157-40c3-b1fe-65a87e20500c",
+          "modelName": "Galaxy S25+ (SD)",
+          "soc": {
+           "id": "a6c19681-2cc9-403c-89af-d06833d926cd",
+           "name": "Snapdragon 8 Elite",
+           "manufacturer": "Qualcomm",
+           "architecture": "ARM64",
+           "processNode": "3nm",
+           "cpuCores": 8,
+           "gpuModel": "Adreno 830"
+          }
+         },
+         "emulator": {
+          "id": "c7717d6a-fc63-4dd4-b021-3048f88d254a",
+          "name": "GameNative",
+          "logo": "gamenative.png"
+         },
+         "performance": {
+          "id": 50,
+          "label": "Great",
+          "rank": 2,
+          "description": "Plays with very few non–game-breaking issues."
+         },
+         "customFieldValues": [
+          {
+           "id": "65bde1a2-e3d9-4083-9c04-f58edd6382a4",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "017cef97-130c-42a1-a5f1-4efe5527a4d6",
+           "value": "0.3.3",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Emulator Version",
+            "name": "emulator_version"
+           }
+          },
+          {
+           "id": "e9e6af7b-581d-4af9-8811-dc2ca37f8ebf",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "f7da5ba9-c942-40f8-99eb-ead574274405",
+           "value": "Vortek (Universal)",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Graphics Driver",
+            "name": "graphics_driver"
+           }
+          },
+          {
+           "id": "8182375d-ae16-4b89-873c-373454fe40a6",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "51d1cfae-86fa-45ea-93e4-a23b65f33d5a",
+           "value": "DXVK",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "DX Wrapper",
+            "name": "dx_wrapper"
+           }
+          },
+          {
+           "id": "59fbbdba-f601-411d-bf3e-21e9d55ff8b7",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "95b0ef6f-a752-4e32-8c9d-a1ed359f85ad",
+           "value": "1.10.3",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "DXVK Version",
+            "name": "dxvk_version"
+           }
+          },
+          {
+           "id": "eba83b56-0943-4810-a1d1-6babfc071086",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "b2bef1c4-6e0a-4490-8def-42872d30a541",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXTAREA",
+            "label": "DX Wrapper Config (Version, Frame Rate, Max Memory)",
+            "name": "dx_wrapper_config"
+           }
+          },
+          {
+           "id": "8c0ad1ce-194e-4c8c-b611-57a7def235aa",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "579b9db0-cc9a-4eb7-9f6c-23282b2bff52",
+           "value": "ALSA",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Audio Driver",
+            "name": "audio_driver"
+           }
+          },
+          {
+           "id": "79bf437b-5241-4bfd-8721-c9e1d18dcf08",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "3ab20e63-b5d0-4f8a-805e-96b99b2886cd",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXTAREA",
+            "label": "Environment Variables",
+            "name": "env_variables"
+           }
+          },
+          {
+           "id": "23877571-9e0c-49ef-82c8-458470045a58",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "cd60b6b0-5aab-4d8c-ae02-04496bceb22e",
+           "value": "0.3.6",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Box64 Version",
+            "name": "box64_version"
+           }
+          },
+          {
+           "id": "898f7abe-c069-49a0-ac14-8dc947cb731d",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "697daab5-f478-4388-8850-4592eea46147",
+           "value": "Intermediate",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Box64 Preset",
+            "name": "box64_preset"
+           }
+          },
+          {
+           "id": "afdc0c1a-93cb-4ef6-a0b2-7353fc883dd6",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "cf140b78-5e0d-47df-b486-2c5787671106",
+           "value": "Aggressive (Stop services on startup)",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Startup Selection",
+            "name": "startup_selection"
+           }
+          },
+          {
+           "id": "8396c284-7801-4990-9f24-0bb03dcd524f",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "6a2f3a1f-2c8d-4097-8099-b05bb1099198",
+           "value": "1920x1080",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Resolution (Screen Size)",
+            "name": "resolution"
+           }
+          },
+          {
+           "id": "8e3451c5-8e9c-4798-a5c3-3a68d54e56d0",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "de856e63-7602-48c2-aac7-65f6dbc754bc",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "URL",
+            "label": "YouTube",
+            "name": "youtube"
+           }
+          },
+          {
+           "id": "74ec92e1-a189-4085-b5f3-8d8bbbbf7154",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "45a51944-234c-4933-8af4-23c65dd427c0",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "URL",
+            "label": "Screenshots, Blog Post, etc",
+            "name": "media_url"
+           }
+          },
+          {
+           "id": "59714798-bd43-4627-80ca-1f99f6cf4766",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "d995fecf-c2a6-47ad-9d94-8c7af130ce80",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Exec Arguments",
+            "name": "exec_arguments"
+           }
+          },
+          {
+           "id": "41ecdfa1-0952-47ec-bfeb-e47e40ec65a4",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "dcccfeb1-41a6-4e26-9dd1-b2d00586a992",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Game Version",
+            "name": "game_version"
+           }
+          },
+          {
+           "id": "86f0f88a-a57c-46ba-b8d5-56e4b703e756",
+           "listingId": "844496d6-ba42-4cef-a528-382aaabe7aeb",
+           "customFieldDefinitionId": "2583c2f5-180e-4c60-a088-12aed47efd5d",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Average FPS",
+            "name": "average_fps"
+           }
+          }
+         ]
+        },
+        {
+         "id": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+         "notes": "Runs at stable 60 and 120fps.",
+         "upvoteCount": 0,
+         "downvoteCount": 0,
+         "voteCount": 0,
+         "successRate": 0.5,
+         "deviceId": "e4394fe4-cad7-44e1-8ab9-4fb9ec904f8e",
+         "gameId": "fdcea87b-192e-4a03-a502-9b97c684a8fa",
+         "emulatorId": "c7717d6a-fc63-4dd4-b021-3048f88d254a",
+         "performanceId": 49,
+         "device": {
+          "id": "e4394fe4-cad7-44e1-8ab9-4fb9ec904f8e",
+          "modelName": "Thor Max",
+          "soc": {
+           "id": "37f1a02f-870b-4988-a8b9-b9bc45aab509",
+           "name": "Snapdragon 8 Gen 2",
+           "manufacturer": "Qualcomm",
+           "architecture": "ARM64",
+           "processNode": "4nm",
+           "cpuCores": 8,
+           "gpuModel": "Adreno 740"
+          }
+         },
+         "emulator": {
+          "id": "c7717d6a-fc63-4dd4-b021-3048f88d254a",
+          "name": "GameNative",
+          "logo": "gamenative.png"
+         },
+         "performance": {
+          "id": 49,
+          "label": "Perfect",
+          "rank": 1,
+          "description": "Plays perfectly."
+         },
+         "customFieldValues": [
+          {
+           "id": "dff6cd89-fcbb-4181-bf3c-4de5a6626b6d",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "017cef97-130c-42a1-a5f1-4efe5527a4d6",
+           "value": "v1.0.0",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Emulator Version",
+            "name": "emulator_version"
+           }
+          },
+          {
+           "id": "f18837d8-f64c-4de0-8265-109742c50279",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "84e4610d-f839-4b51-9024-a97a787ade1f",
+           "value": "bionic",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Container Variant",
+            "name": "container_variant"
+           }
+          },
+          {
+           "id": "2666d33a-f9cd-4f50-b2dd-e3eb2aff8601",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "05532427-4ab1-403e-90ab-9835ff98bac2",
+           "value": "proton-9.0-arm64ec",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Wine Version",
+            "name": "wine_version"
+           }
+          },
+          {
+           "id": "0b70ffa0-4e6b-4019-9876-21bac98c6d75",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "d995fecf-c2a6-47ad-9d94-8c7af130ce80",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Exec Arguments",
+            "name": "exec_arguments"
+           }
+          },
+          {
+           "id": "7d1736d7-9043-4764-986b-86eeac5c8c03",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "6a2f3a1f-2c8d-4097-8099-b05bb1099198",
+           "value": "1280x720 (16:9)",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Resolution (Screen Size)",
+            "name": "resolution"
+           }
+          },
+          {
+           "id": "8a52df71-7f98-4ac7-8337-8635a3e564bf",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "579b9db0-cc9a-4eb7-9f6c-23282b2bff52",
+           "value": "pulse",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Audio Driver",
+            "name": "audio_driver"
+           }
+          },
+          {
+           "id": "78363fa0-ba83-4bcc-b6aa-12cc4ded8546",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "0ea2990d-0e38-4333-9474-0f7303b90126",
+           "value": "normal",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Steam Type",
+            "name": "steam_type"
+           }
+          },
+          {
+           "id": "d1ad5527-f13b-4bd3-b893-b2e088f87a29",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "cf140b78-5e0d-47df-b486-2c5787671106",
+           "value": "Aggressive (Stop services on startup)",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Startup Selection",
+            "name": "startup_selection"
+           }
+          },
+          {
+           "id": "dc1f3185-389f-430e-aad7-01f5753846cd",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "f4d09b36-2d09-47fd-9192-7b68b3577374",
+           "value": "fex",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "32-bit Emulator",
+            "name": "32_bit_emulator"
+           }
+          },
+          {
+           "id": "c028e5e1-8497-4555-be7a-b5e26888a7db",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "1f5bded2-0611-41e8-adb7-0a35d19eb339",
+           "value": "fex",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "64-bit Emulator",
+            "name": "64_bit_emulator"
+           }
+          },
+          {
+           "id": "005b5aff-3bcf-4601-a60d-5eab9f579425",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "cd60b6b0-5aab-4d8c-ae02-04496bceb22e",
+           "value": "0.3.6",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Box64 Version",
+            "name": "box64_version"
+           }
+          },
+          {
+           "id": "17303d2b-f13f-4677-9b1b-be562a5db94d",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "697daab5-f478-4388-8850-4592eea46147",
+           "value": "compatibility",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Box64 Preset",
+            "name": "box64_preset"
+           }
+          },
+          {
+           "id": "84bf441c-97f8-4431-9879-159aff2dcbf7",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "d0ec2503-094b-4399-8314-626ba94aa924",
+           "value": "2603",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "FEXCore Version",
+            "name": "fex_core_version"
+           }
+          },
+          {
+           "id": "0e525012-c62b-41eb-9d65-28365aa75515",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "2b5938b8-fe52-4064-b476-36df8105c5d7",
+           "value": "intermediate",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "FEXCore Preset",
+            "name": "fex_core_preset"
+           }
+          },
+          {
+           "id": "d6660a5d-ca55-4395-a3c6-3d073070bdf9",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "3ab20e63-b5d0-4f8a-805e-96b99b2886cd",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXTAREA",
+            "label": "Environment Variables",
+            "name": "env_variables"
+           }
+          },
+          {
+           "id": "3366f302-a883-4d7f-ac78-3c5660ea5503",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "f7da5ba9-c942-40f8-99eb-ead574274405",
+           "value": "Turnip (Adreno)",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Graphics Driver",
+            "name": "graphics_driver"
+           }
+          },
+          {
+           "id": "d04e7899-2f9b-4a08-8ca0-87e07447ec7c",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "4dd350f0-fff8-4c40-8613-9d55c476dcc6",
+           "value": "[Mr. Purple Turnip] turnip_mrpurple_T26-toasted.adpkg|||turnip_mrpurple_T26-toasted.adpkg.zip",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Dynamic Driver Version",
+            "name": "dynamic_driver_version"
+           }
+          },
+          {
+           "id": "1fc52b70-3a6e-4f0f-be06-8e2f96b5fe4e",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "51d1cfae-86fa-45ea-93e4-a23b65f33d5a",
+           "value": "DXVK",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "DX Wrapper",
+            "name": "dx_wrapper"
+           }
+          },
+          {
+           "id": "48e6f8d7-2a09-40ad-a4f5-6a9fedfa6fa7",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "95b0ef6f-a752-4e32-8c9d-a1ed359f85ad",
+           "value": "2.4.1",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "DXVK Version",
+            "name": "dxvk_version"
+           }
+          },
+          {
+           "id": "cf48b20e-b408-466f-adbd-940cb4f7d6fa",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "b2bef1c4-6e0a-4490-8def-42872d30a541",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXTAREA",
+            "label": "DX Wrapper Config (Version, Frame Rate, Max Memory)",
+            "name": "dx_wrapper_config"
+           }
+          },
+          {
+           "id": "66b79451-60cd-4767-bc60-18f349adbf00",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "fd875293-97ec-4745-89fb-3e9615d854b8",
+           "value": "0",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Max Device Memory",
+            "name": "max_device_memory"
+           }
+          },
+          {
+           "id": "0c05170b-fe6d-4d1c-abee-67a7ff4fd2f4",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "38816010-91b0-4e6f-843d-43dffdc70ad1",
+           "value": true,
+           "customFieldDefinition": {
+            "type": "BOOLEAN",
+            "label": "Use Adrenotools Turnip",
+            "name": "use_adrenotools_turnip"
+           }
+          },
+          {
+           "id": "55c9ec27-90aa-4c69-93d2-e86dc7f71721",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "88a8a3f2-3fb2-4b74-9359-6d7c20ed7c5a",
+           "value": false,
+           "customFieldDefinition": {
+            "type": "BOOLEAN",
+            "label": "Use Steam Input",
+            "name": "use_steam_input"
+           }
+          },
+          {
+           "id": "3a34ff50-b882-4a59-84b7-7144a18f170d",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "0f5a18da-2e75-4235-ba2c-b8c5d22afdf4",
+           "value": true,
+           "customFieldDefinition": {
+            "type": "BOOLEAN",
+            "label": "Enable XInput API",
+            "name": "enable_x_input_api"
+           }
+          },
+          {
+           "id": "6fdc5a84-b65d-403c-aa3c-f92e56bd4f20",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "eee59660-3e27-457e-86c1-adbd373d702d",
+           "value": true,
+           "customFieldDefinition": {
+            "type": "BOOLEAN",
+            "label": "Enable DirectInput API",
+            "name": "enable_direct_input_api"
+           }
+          },
+          {
+           "id": "47e86922-42b4-4ca2-a43a-743cd0c243c9",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "809628a4-3dca-4f48-8425-d876ef71d161",
+           "value": "standard",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "DirectInput Mapper Type",
+            "name": "direct_input_mapper_type"
+           }
+          },
+          {
+           "id": "47bd1831-97a1-4902-979c-03594776786f",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "dcccfeb1-41a6-4e26-9dd1-b2d00586a992",
+           "value": "PC",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Game Version",
+            "name": "game_version"
+           }
+          },
+          {
+           "id": "59bb27ef-fd4f-4be1-94d3-86aa97d912c3",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "2583c2f5-180e-4c60-a088-12aed47efd5d",
+           "value": "60-120",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Average FPS",
+            "name": "average_fps"
+           }
+          },
+          {
+           "id": "a22ea434-d280-46ab-b5d7-09c617571c5c",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "45a51944-234c-4933-8af4-23c65dd427c0",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "URL",
+            "label": "Screenshots, Blog Post, etc",
+            "name": "media_url"
+           }
+          },
+          {
+           "id": "d8676ed8-e9e0-4c51-b55b-0fdd668d6905",
+           "listingId": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+           "customFieldDefinitionId": "de856e63-7602-48c2-aac7-65f6dbc754bc",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "URL",
+            "label": "YouTube",
+            "name": "youtube"
+           }
+          }
+         ]
+        },
+        {
+         "id": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+         "notes": "",
+         "upvoteCount": 2,
+         "downvoteCount": 1,
+         "voteCount": 3,
+         "successRate": 0.533604529331759,
+         "deviceId": "e4394fe4-cad7-44e1-8ab9-4fb9ec904f8e",
+         "gameId": "fdcea87b-192e-4a03-a502-9b97c684a8fa",
+         "emulatorId": "09203574-33b7-4f56-85b1-851b51e0ab2a",
+         "performanceId": 49,
+         "device": {
+          "id": "e4394fe4-cad7-44e1-8ab9-4fb9ec904f8e",
+          "modelName": "Thor Max",
+          "soc": {
+           "id": "37f1a02f-870b-4988-a8b9-b9bc45aab509",
+           "name": "Snapdragon 8 Gen 2",
+           "manufacturer": "Qualcomm",
+           "architecture": "ARM64",
+           "processNode": "4nm",
+           "cpuCores": 8,
+           "gpuModel": "Adreno 740"
+          }
+         },
+         "emulator": {
+          "id": "09203574-33b7-4f56-85b1-851b51e0ab2a",
+          "name": "GameHub",
+          "logo": "gamehub.png"
+         },
+         "performance": {
+          "id": 49,
+          "label": "Perfect",
+          "rank": 1,
+          "description": "Plays perfectly."
+         },
+         "customFieldValues": [
+          {
+           "id": "7369a4b4-d26e-4766-8569-00cd9b19b3d9",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "a10ddad4-fc64-42f6-b101-0346b17b4aa6",
+           "value": "5.3.5",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Emulator Version",
+            "name": "emulator_version"
+           }
+          },
+          {
+           "id": "c7298005-bd0f-4813-96e7-c12e07897b2c",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "7573af15-8c0e-42b9-b4da-157e7515e275",
+           "value": false,
+           "customFieldDefinition": {
+            "type": "BOOLEAN",
+            "label": "Using GameHub Lite",
+            "name": "using_gamehub_lite"
+           }
+          },
+          {
+           "id": "149119e2-963e-4b99-b36c-6751c3a1846a",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "6ce42084-026a-42f6-9f2a-07b850a9b819",
+           "value": "Disabled",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Native Rendering+",
+            "name": "native_rendering_plus"
+           }
+          },
+          {
+           "id": "ffbc125c-ba49-42b7-92ea-7a57f78b685a",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "f7cc2c77-ca87-45a9-9869-fb26ea605456",
+           "value": "1280 x 720",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Game Resolution",
+            "name": "game_resolution"
+           }
+          },
+          {
+           "id": "6fc2dc2e-0f01-4625-aa14-4e2aa7b7d050",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "ac4be0fe-00c9-41e6-b1ee-e1e6bc5bc293",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXTAREA",
+            "label": "Environment Variables",
+            "name": "env_variables"
+           }
+          },
+          {
+           "id": "84112711-ed79-42c4-abc8-c8253b554972",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "e64c3186-835e-4ba0-9de1-e829ca689907",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Command Line",
+            "name": "command_line"
+           }
+          },
+          {
+           "id": "b0327f09-aa53-45d3-a07d-f8600713eda5",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "3ae6c740-109a-4be1-aaad-a7a80a1ce393",
+           "value": false,
+           "customFieldDefinition": {
+            "type": "BOOLEAN",
+            "label": "Disable Graphics Enhancement Plugin",
+            "name": "disable_graphics_enhancement_plugin"
+           }
+          },
+          {
+           "id": "1cf7dc9a-39cf-489b-8b28-41e8798bfb2a",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "91fe6158-4161-48d9-bb51-2f284297de2c",
+           "value": "proton10.0-arm64x-2",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Compatibility Layer",
+            "name": "compatibility_layer"
+           }
+          },
+          {
+           "id": "16545a11-5106-44fb-99bc-0d60259c0096",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "72290746-3218-4d10-b54e-6d7a1d9205eb",
+           "value": "Extreme",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Translation Parameters",
+            "name": "translation_parameters"
+           }
+          },
+          {
+           "id": "57a3bf9b-2df6-40f4-8223-2602b725a3a8",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "c40134f5-dbd0-42cc-9d6e-5051d6e76035",
+           "value": "Prefer Native",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "DInput Library",
+            "name": "d_input_library"
+           }
+          },
+          {
+           "id": "0173ca76-636f-4487-9271-e216cd5bd93e",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "5c4f430d-8630-4156-880a-8a3735c320aa",
+           "value": false,
+           "customFieldDefinition": {
+            "type": "BOOLEAN",
+            "label": "Skip Audio/Video Decode",
+            "name": "skip_audio_video_decode"
+           }
+          },
+          {
+           "id": "a285aa9d-439c-4902-b380-5fe827b56e9f",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "89e8c814-8568-4e6a-86db-217d9323e2cd",
+           "value": "turnip_v26.0.0_R8",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "GPU Driver",
+            "name": "gpu_driver"
+           }
+          },
+          {
+           "id": "3456ea26-b178-49b4-b38c-a9badd254075",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "50174359-e3d3-4b03-8ff3-6ee29d29ee0d",
+           "value": "RGBA8",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Surface Format",
+            "name": "surface_format"
+           }
+          },
+          {
+           "id": "552c0237-3ee5-4ce2-9192-79635e67639a",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "c2664118-5797-4c68-9c0f-480624dbb69f",
+           "value": "Pulse",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Audio Driver",
+            "name": "audio_driver"
+           }
+          },
+          {
+           "id": "c8cad9b4-a679-4694-9719-5f6083330c09",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "21913e7b-7ae2-40f3-b8f5-757ac81a5fb7",
+           "value": "vkd3d-proton-3.0b",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "VKD3D Version",
+            "name": "vkd3d_version"
+           }
+          },
+          {
+           "id": "4849997e-f22f-4939-a985-713ec89731b1",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "c02c64a6-4cea-419f-8c3f-d91a68e98172",
+           "value": "dxvk-2.7.1",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "DXVK Version",
+            "name": "dxvk_version"
+           }
+          },
+          {
+           "id": "0cee160d-febf-4609-83f3-4123342c68dd",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "ce8097bd-3614-4ccf-8d5c-f856d8f7b140",
+           "value": "Fex_20260103",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "CPU Translator",
+            "name": "cpu_translator"
+           }
+          },
+          {
+           "id": "ec362e4e-7d27-4844-a464-57fd2b23dc3f",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "55c6946c-3878-4ca1-b832-5fa3727003cc",
+           "value": "No Limit",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "CPU Core Limit",
+            "name": "cpu_core_limit"
+           }
+          },
+          {
+           "id": "be19f7a3-f609-4122-8518-cf53e00346d2",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "30b81a12-8d8f-4657-9df7-68de068427ea",
+           "value": "No Limit",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "VRam Limit",
+            "name": "vram_limit"
+           }
+          },
+          {
+           "id": "2713978b-c94a-4c91-b989-f700c8b8cac1",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "29a8ea90-3f91-4960-9d4e-a1d42d12b435",
+           "value": "DXVK",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "DX Wrapper",
+            "name": "dx_wrapper"
+           }
+          },
+          {
+           "id": "487bde00-9431-46e5-a5b2-9b126be27baa",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "833a2c24-3df8-4709-b5c9-4d0807ed79cd",
+           "value": "steam_9866233",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Steam Client Version",
+            "name": "steam_client_version"
+           }
+          },
+          {
+           "id": "9cd44934-a5f2-4fc3-89aa-1f0a7d9859a0",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "f4787170-f220-4945-bcbc-c42e76c9abff",
+           "value": false,
+           "customFieldDefinition": {
+            "type": "BOOLEAN",
+            "label": "Offline Mode",
+            "name": "offline_mode"
+           }
+          },
+          {
+           "id": "3adc602d-9f76-4d65-bee7-7f02c73222ef",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "9afddae9-870e-44f6-b701-ea24304a4f64",
+           "value": true,
+           "customFieldDefinition": {
+            "type": "BOOLEAN",
+            "label": "Auto Sync Cloud Saves",
+            "name": "auto_sync_cloud_saves"
+           }
+          },
+          {
+           "id": "3533375c-e09d-4e0a-bf00-786b3f40bc75",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "512d3f4a-6720-4617-a421-924fe31886ba",
+           "value": false,
+           "customFieldDefinition": {
+            "type": "BOOLEAN",
+            "label": "Steam Input",
+            "name": "steam_input"
+           }
+          },
+          {
+           "id": "a28b0d82-051b-4429-a08f-0afa958ae17c",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "626d9d9b-661f-48b0-b2d9-78e76cf1bae3",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXTAREA",
+            "label": "Components",
+            "name": "components"
+           }
+          },
+          {
+           "id": "4f9b5b5f-b7ff-428b-832f-a08022792163",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "3afb4cc4-0ecd-4252-95e3-fd0a395d3e83",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Game Version",
+            "name": "game_version"
+           }
+          },
+          {
+           "id": "37e193c1-d013-49c6-93a9-a715a8b4308b",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "2a785d28-c7dc-4720-956b-a14ea5fe4d4e",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Game Size",
+            "name": "game_size"
+           }
+          },
+          {
+           "id": "e2a18695-840a-4d31-b508-0f46f25770d6",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "7138cff3-0846-4b41-9a23-170c450c4b57",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Average FPS",
+            "name": "average_fps"
+           }
+          },
+          {
+           "id": "a3150210-e995-4d62-9f5f-813911d8b931",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "a94e5314-ee80-4437-8b00-0d16553f5747",
+           "value": "Steam",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Game Source",
+            "name": "game_source"
+           }
+          },
+          {
+           "id": "7d9dd75e-9735-4ae4-81b6-ca5f36da62f9",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "d322286f-fad0-44fc-ad85-899f983c8688",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "URL",
+            "label": "YouTube",
+            "name": "youtube"
+           }
+          },
+          {
+           "id": "64a32abc-6c5e-41c0-9f45-7d41ff8895a2",
+           "listingId": "030b953d-3048-4b60-84d2-5ed416f7a3b9",
+           "customFieldDefinitionId": "87e7d4d0-f26f-4b29-993a-248293a403b1",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "URL",
+            "label": "Screenshots, Blog Post, etc",
+            "name": "media_url"
+           }
+          }
+         ]
+        },
+        {
+         "id": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+         "notes": null,
+         "upvoteCount": 1,
+         "downvoteCount": 0,
+         "voteCount": 1,
+         "successRate": 0.95,
+         "deviceId": "17af1679-b07b-4f9a-86af-46a1994691a0",
+         "gameId": "fdcea87b-192e-4a03-a502-9b97c684a8fa",
+         "emulatorId": "09203574-33b7-4f56-85b1-851b51e0ab2a",
+         "performanceId": 49,
+         "device": {
+          "id": "17af1679-b07b-4f9a-86af-46a1994691a0",
+          "modelName": "Galaxy S25 Ultra (SD)",
+          "soc": {
+           "id": "a6c19681-2cc9-403c-89af-d06833d926cd",
+           "name": "Snapdragon 8 Elite",
+           "manufacturer": "Qualcomm",
+           "architecture": "ARM64",
+           "processNode": "3nm",
+           "cpuCores": 8,
+           "gpuModel": "Adreno 830"
+          }
+         },
+         "emulator": {
+          "id": "09203574-33b7-4f56-85b1-851b51e0ab2a",
+          "name": "GameHub",
+          "logo": "gamehub.png"
+         },
+         "performance": {
+          "id": 49,
+          "label": "Perfect",
+          "rank": 1,
+          "description": "Plays perfectly."
+         },
+         "customFieldValues": [
+          {
+           "id": "e1fb2678-f20d-490d-9c51-0a1c5cf591c9",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "a10ddad4-fc64-42f6-b101-0346b17b4aa6",
+           "value": "V5.0.4",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Emulator Version",
+            "name": "emulator_version"
+           }
+          },
+          {
+           "id": "469067e1-dfc3-42f1-80d3-365d477a14a9",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "7573af15-8c0e-42b9-b4da-157e7515e275",
+           "value": true,
+           "customFieldDefinition": {
+            "type": "BOOLEAN",
+            "label": "Using GameHub Lite",
+            "name": "using_gamehub_lite"
+           }
+          },
+          {
+           "id": "287a2229-c4a8-4949-82ef-e8f61625fce7",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "f7cc2c77-ca87-45a9-9869-fb26ea605456",
+           "value": "1280 x 720",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Game Resolution",
+            "name": "game_resolution"
+           }
+          },
+          {
+           "id": "6f1ac9b7-7278-456f-b7b1-4684aabbe460",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "ac4be0fe-00c9-41e6-b1ee-e1e6bc5bc293",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXTAREA",
+            "label": "Environment Variables",
+            "name": "env_variables"
+           }
+          },
+          {
+           "id": "c02f7281-1e29-45b2-bc35-7a2b17fa5e0d",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "e64c3186-835e-4ba0-9de1-e829ca689907",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Command Line",
+            "name": "command_line"
+           }
+          },
+          {
+           "id": "278911b8-81ec-4bca-9e88-4796337ac9d2",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "3ae6c740-109a-4be1-aaad-a7a80a1ce393",
+           "value": false,
+           "customFieldDefinition": {
+            "type": "BOOLEAN",
+            "label": "Disable Graphics Enhancement Plugin",
+            "name": "disable_graphics_enhancement_plugin"
+           }
+          },
+          {
+           "id": "01f54abb-2ccb-4084-aef3-712fc478ca76",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "91fe6158-4161-48d9-bb51-2f284297de2c",
+           "value": "proton10.0-x64x-1",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Compatibility Layer",
+            "name": "compatibility_layer"
+           }
+          },
+          {
+           "id": "6241f000-d1e3-48ea-8546-9896db35de4e",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "72290746-3218-4d10-b54e-6d7a1d9205eb",
+           "value": "Performance",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Translation Parameters",
+            "name": "translation_parameters"
+           }
+          },
+          {
+           "id": "269824c2-ab37-4ea8-a4b0-055a5dcb95e0",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "c40134f5-dbd0-42cc-9d6e-5051d6e76035",
+           "value": "Prefer Native",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "DInput Library",
+            "name": "d_input_library"
+           }
+          },
+          {
+           "id": "dff936ff-4f2c-4c30-a724-1b838832b565",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "5c4f430d-8630-4156-880a-8a3735c320aa",
+           "value": false,
+           "customFieldDefinition": {
+            "type": "BOOLEAN",
+            "label": "Skip Audio/Video Decode",
+            "name": "skip_audio_video_decode"
+           }
+          },
+          {
+           "id": "55f38d9e-95a8-4923-941f-7b434a67f7cc",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "89e8c814-8568-4e6a-86db-217d9323e2cd",
+           "value": "Adreno 842.8",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "GPU Driver",
+            "name": "gpu_driver"
+           }
+          },
+          {
+           "id": "040ed9ce-aaab-4822-9c14-1e24eacd8463",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "50174359-e3d3-4b03-8ff3-6ee29d29ee0d",
+           "value": "RGBA8",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Surface Format",
+            "name": "surface_format"
+           }
+          },
+          {
+           "id": "4531e251-03f8-45c4-a4cb-e1f72053efde",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "c2664118-5797-4c68-9c0f-480624dbb69f",
+           "value": "Pulse",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Audio Driver",
+            "name": "audio_driver"
+           }
+          },
+          {
+           "id": "6361ea20-6202-457e-bfe5-0a321bf7a260",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "21913e7b-7ae2-40f3-b8f5-757ac81a5fb7",
+           "value": "vkd3d-proton-2.14",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "VKD3D Version",
+            "name": "vkd3d_version"
+           }
+          },
+          {
+           "id": "23d4f509-601d-400c-a863-cf590d5c63a0",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "c02c64a6-4cea-419f-8c3f-d91a68e98172",
+           "value": "dxvk-2.6-arm64ec-async",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "DXVK Version",
+            "name": "dxvk_version"
+           }
+          },
+          {
+           "id": "72139f17-b507-4f29-93ff-6f5cd88ad81f",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "ce8097bd-3614-4ccf-8d5c-f856d8f7b140",
+           "value": "FEX-2025.09.10",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "CPU Translator",
+            "name": "cpu_translator"
+           }
+          },
+          {
+           "id": "64cf669a-189c-4333-9d6f-a83526beed7e",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "55c6946c-3878-4ca1-b832-5fa3727003cc",
+           "value": "No Limit",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "CPU Core Limit",
+            "name": "cpu_core_limit"
+           }
+          },
+          {
+           "id": "0f440803-45e0-45f2-a5b3-a1a5e6c503de",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "30b81a12-8d8f-4657-9df7-68de068427ea",
+           "value": "No Limit",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "VRam Limit",
+            "name": "vram_limit"
+           }
+          },
+          {
+           "id": "731b74e2-20e3-4d80-a897-e52786d4e9eb",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "29a8ea90-3f91-4960-9d4e-a1d42d12b435",
+           "value": "DXVK",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "DX Wrapper",
+            "name": "dx_wrapper"
+           }
+          },
+          {
+           "id": "5c306245-8cf3-4b36-a37e-9ceef76071ed",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "626d9d9b-661f-48b0-b2d9-78e76cf1bae3",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXTAREA",
+            "label": "Components",
+            "name": "components"
+           }
+          },
+          {
+           "id": "8944501b-8915-4c54-b1d5-b882cdfdcc1c",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "d322286f-fad0-44fc-ad85-899f983c8688",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "URL",
+            "label": "YouTube",
+            "name": "youtube"
+           }
+          },
+          {
+           "id": "f84b807d-d3a5-47d5-8bad-aa404ce49191",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "87e7d4d0-f26f-4b29-993a-248293a403b1",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "URL",
+            "label": "Screenshots, Blog Post, etc",
+            "name": "media_url"
+           }
+          },
+          {
+           "id": "b7a121bd-a18e-4dd8-85b6-54a2a8a6deb5",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "3afb4cc4-0ecd-4252-95e3-fd0a395d3e83",
+           "value": "1.5.72.11824",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Game Version",
+            "name": "game_version"
+           }
+          },
+          {
+           "id": "270cfcee-41ea-49ce-9406-fdf94996a56c",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "2a785d28-c7dc-4720-956b-a14ea5fe4d4e",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Game Size",
+            "name": "game_size"
+           }
+          },
+          {
+           "id": "94dacc87-9476-4636-8a94-146654a7ea1d",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "7138cff3-0846-4b41-9a23-170c450c4b57",
+           "value": "120fps",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Average FPS",
+            "name": "average_fps"
+           }
+          },
+          {
+           "id": "d505c323-db5f-45f2-a2b9-083c3c4c1019",
+           "listingId": "5a62fdfe-e869-4f89-a164-0b774d34d99e",
+           "customFieldDefinitionId": "a94e5314-ee80-4437-8b00-0d16553f5747",
+           "value": "Other",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Game Source",
+            "name": "game_source"
+           }
+          }
+         ]
+        },
+        {
+         "id": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+         "notes": "30-40 stable minimum is 28 and maximum of 52 FPS I recommend for an optimal experience playing with a controller",
+         "upvoteCount": 0,
+         "downvoteCount": 0,
+         "voteCount": 0,
+         "successRate": 0.5,
+         "deviceId": "2203f024-2e86-4854-81d5-3e3ceca8c6f1",
+         "gameId": "fdcea87b-192e-4a03-a502-9b97c684a8fa",
+         "emulatorId": "09203574-33b7-4f56-85b1-851b51e0ab2a",
+         "performanceId": 50,
+         "device": {
+          "id": "2203f024-2e86-4854-81d5-3e3ceca8c6f1",
+          "modelName": "Poco X5",
+          "soc": {
+           "id": "4f5133fc-3154-4fcb-8bc0-0b2e65bfdb99",
+           "name": "Snapdragon 695",
+           "manufacturer": "Qualcomm",
+           "architecture": "ARM64",
+           "processNode": "6nm",
+           "cpuCores": 8,
+           "gpuModel": "Adreno 619"
+          }
+         },
+         "emulator": {
+          "id": "09203574-33b7-4f56-85b1-851b51e0ab2a",
+          "name": "GameHub",
+          "logo": "gamehub.png"
+         },
+         "performance": {
+          "id": 50,
+          "label": "Great",
+          "rank": 2,
+          "description": "Plays with very few non–game-breaking issues."
+         },
+         "customFieldValues": [
+          {
+           "id": "c6976435-2d88-4eb6-b509-54cc8ebc0bf6",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "a10ddad4-fc64-42f6-b101-0346b17b4aa6",
+           "value": "V5.10.0",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Emulator Version",
+            "name": "emulator_version"
+           }
+          },
+          {
+           "id": "4879619e-b5c7-4ccd-aaf6-bdae5149174c",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "91fe6158-4161-48d9-bb51-2f284297de2c",
+           "value": "proton9.0-arm64x-3",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Compatibility Layer",
+            "name": "compatibility_layer"
+           }
+          },
+          {
+           "id": "8f902960-19dd-4f10-86aa-69975969b384",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "72290746-3218-4d10-b54e-6d7a1d9205eb",
+           "value": "Other/Custom",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Translation Parameters",
+            "name": "translation_parameters"
+           }
+          },
+          {
+           "id": "417642cb-70d5-49df-a5ab-36e97e8a2c32",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "c40134f5-dbd0-42cc-9d6e-5051d6e76035",
+           "value": "Prefer Native",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "DInput Library",
+            "name": "d_input_library"
+           }
+          },
+          {
+           "id": "dd252bfc-f9aa-4969-ad45-136fc50d28fb",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "5c4f430d-8630-4156-880a-8a3735c320aa",
+           "value": false,
+           "customFieldDefinition": {
+            "type": "BOOLEAN",
+            "label": "Skip Audio/Video Decode",
+            "name": "skip_audio_video_decode"
+           }
+          },
+          {
+           "id": "f02e5373-e992-4c3c-baf7-d43bf14ad475",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "89e8c814-8568-4e6a-86db-217d9323e2cd",
+           "value": "Turnip_v25.0.0_R1",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "GPU Driver",
+            "name": "gpu_driver"
+           }
+          },
+          {
+           "id": "69f8b46a-4d11-42ed-9df0-b44fa9c6d629",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "29a8ea90-3f91-4960-9d4e-a1d42d12b435",
+           "value": "DXVK",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "DX Wrapper",
+            "name": "dx_wrapper"
+           }
+          },
+          {
+           "id": "71000706-fc9b-491b-b0e2-97db26b68ecf",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "50174359-e3d3-4b03-8ff3-6ee29d29ee0d",
+           "value": "RGBA8",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Surface Format",
+            "name": "surface_format"
+           }
+          },
+          {
+           "id": "d876fce5-282a-4c5f-94b0-03a85590aedc",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "c2664118-5797-4c68-9c0f-480624dbb69f",
+           "value": "Pulse",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "Audio Driver",
+            "name": "audio_driver"
+           }
+          },
+          {
+           "id": "240f1a0a-af31-49c2-b290-5de8317cb236",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "c02c64a6-4cea-419f-8c3f-d91a68e98172",
+           "value": "dxvk-2.3.1-async",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "DXVK Version",
+            "name": "dxvk_version"
+           }
+          },
+          {
+           "id": "2235a64b-b143-41b2-bd30-1fce028bfa8e",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "21913e7b-7ae2-40f3-b8f5-757ac81a5fb7",
+           "value": "vkd3d-2.12",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "VKD3D Version",
+            "name": "vkd3d_version"
+           }
+          },
+          {
+           "id": "c3a1b507-6aa0-4494-bd59-73a50c0cfb7b",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "ce8097bd-3614-4ccf-8d5c-f856d8f7b140",
+           "value": "Fex-20250910",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "CPU Translator",
+            "name": "cpu_translator"
+           }
+          },
+          {
+           "id": "be062413-6775-4fa2-996b-f7bcb2720591",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "55c6946c-3878-4ca1-b832-5fa3727003cc",
+           "value": "No Limit",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "CPU Core Limit",
+            "name": "cpu_core_limit"
+           }
+          },
+          {
+           "id": "44717919-c71e-4b9f-8aca-c6355a38d317",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "30b81a12-8d8f-4657-9df7-68de068427ea",
+           "value": "No Limit",
+           "customFieldDefinition": {
+            "type": "SELECT",
+            "label": "VRam Limit",
+            "name": "vram_limit"
+           }
+          },
+          {
+           "id": "260d0e6a-444f-4632-a621-34c771dc34ab",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "626d9d9b-661f-48b0-b2d9-78e76cf1bae3",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXTAREA",
+            "label": "Components",
+            "name": "components"
+           }
+          },
+          {
+           "id": "c7e9c3ad-5002-4323-8fec-63ed313e465a",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "f7cc2c77-ca87-45a9-9869-fb26ea605456",
+           "value": "960 x 544",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Game Resolution",
+            "name": "game_resolution"
+           }
+          },
+          {
+           "id": "e3980200-7fe8-4d85-a615-7de91a369167",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "ac4be0fe-00c9-41e6-b1ee-e1e6bc5bc293",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXTAREA",
+            "label": "Environment Variables",
+            "name": "env_variables"
+           }
+          },
+          {
+           "id": "76ada3c5-c866-495b-a89b-1d865e085c91",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "e64c3186-835e-4ba0-9de1-e829ca689907",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Command Line",
+            "name": "command_line"
+           }
+          },
+          {
+           "id": "7b5db75a-3238-4937-b454-f708d20cb5ec",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "3afb4cc4-0ecd-4252-95e3-fd0a395d3e83",
+           "value": "Last verse",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Game Version",
+            "name": "game_version"
+           }
+          },
+          {
+           "id": "c6f12d6a-1a03-4440-bace-3cdfdadbbfcb",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "7138cff3-0846-4b41-9a23-170c450c4b57",
+           "value": "The device I am using is the Motorola moto g34 5g the poco x5 has similar components ",
+           "customFieldDefinition": {
+            "type": "TEXT",
+            "label": "Average FPS",
+            "name": "average_fps"
+           }
+          },
+          {
+           "id": "1b85660e-d892-4d53-a59d-9bc1f727eda2",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "d322286f-fad0-44fc-ad85-899f983c8688",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "URL",
+            "label": "YouTube",
+            "name": "youtube"
+           }
+          },
+          {
+           "id": "73262d7b-97b2-4e60-9e9a-64e2fe9d61d0",
+           "listingId": "1c75d276-702f-4124-9b3d-95b90fd94ce8",
+           "customFieldDefinitionId": "87e7d4d0-f26f-4b29-993a-248293a403b1",
+           "value": "",
+           "customFieldDefinition": {
+            "type": "URL",
+            "label": "Screenshots, Blog Post, etc",
+            "name": "media_url"
+           }
+          }
+         ]
+        }
+       ]
+      },
+      "matchStrategy": "exact"
+     }
+    ],
+    "totalRequested": 1,
+    "totalFound": 1,
+    "totalNotFound": 0
+   },
+   "meta": {
+    "values": {
+     "results.0.game.createdAt": [
+      "Date"
+     ]
+    },
+    "v": 1
+   }
+  }
+ }
+}

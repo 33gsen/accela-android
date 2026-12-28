@@ -1,0 +1,18 @@
+{
+ "result": {
+  "data": {
+   "json": {
+    "isCertain": true,
+    "devices": [
+     {
+      "id": "66d3a75d-c157-40c3-b1fe-65a87e20500c",
+      "modelName": "Galaxy S25+ (SD)",
+      "brandName": "Samsung",
+      "socName": "Snapdragon 8 Elite",
+      "listingsCount": 58
+     }
+    ]
+   }
+  }
+ }
+}

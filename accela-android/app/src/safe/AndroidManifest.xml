@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Safe validation variant (build type `safe`, `./gradlew assembleSafe`).
+  BuildConfig.SAFE_MODE is true for this variant, and this meta-data mirrors the flag for any
+  component that reads it from the manifest. Contract for app code: when SAFE_MODE is true, do NOT
+  auto-open the Palco (Presentation) and do NOT auto-run RootProbe; the app must land on
+  MainActivity and keep the second screen opt-in/default OFF. The Palco is Presentation-only
+  (there is no StageActivity anymore). See artifacts/build/INCIDENT-build2-thor.md and
+  README-BUILD.md §9.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <meta-data
+            android:name="accela.safe_mode"
+            android:value="true" />
+    </application>
+</manifest>

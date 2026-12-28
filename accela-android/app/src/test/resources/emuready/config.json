@@ -1,0 +1,9 @@
+{
+ "result": {
+  "data": {
+   "json": {
+    "content": "{\n  \"dxwrapper\": \"dxvk\",\n  \"audioDriver\": \"alsa\",\n  \"box64Version\": \"0.3.6\",\n  \"box64Preset\": \"COMPATIBILITY\",\n  \"startupSelection\": 1,\n  \"screenSize\": \"1280x720\",\n  \"dxwrapperConfig\": \"2.6.1-gplasync,framerate=0,maxDeviceMemory=0,async=1,asyncCache=0,vkd3dVersion=2.14.1,vkd3dLevel=12_1,ddrawrapper=none,csmt=3,gpuName=NVIDIA GeForce GTX 480,videoMemorySize=2048,strict_shader_math=1,OffscreenRenderingMode=fbo,renderer=gl\"\n}"
+   }
+  }
+ }
+}

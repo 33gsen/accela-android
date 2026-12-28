@@ -1,0 +1,230 @@
+package com.tachibanalabs.accela.ui.state
+
+import com.tachibanalabs.accela.data.Depot
+import com.tachibanalabs.accela.data.DepotList
+import com.tachibanalabs.accela.data.InstalledDepot
+import com.tachibanalabs.accela.data.InstalledGame
+import com.tachibanalabs.accela.data.SteamAppInfo
+import com.tachibanalabs.accela.data.SteamAppInfoRepository
+import com.tachibanalabs.accela.data.SteamDepot
+import com.tachibanalabs.accela.data.SteamInfoBatch
+import com.tachibanalabs.accela.data.SteamInfoException
+import com.tachibanalabs.accela.data.SteamManifest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/** The whole update flow with a fake Hubcap and a fake engine: what is queued, and what is not. */
+class GameUpdatesCoordinatorTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val queued = mutableListOf<GameUpdatesCoordinator.UpdateRequest>()
+    private val state = MutableStateFlow(AppUiState())
+
+    private var latestGid = "b"
+    private var steamFailure: SteamInfoException? = null
+    private var freeBytes: Long? = null
+    private var saved: File? = null
+    private var hubcapCalls = 0
+    private var hubcap: suspend () -> File = { File("fetched.zip") }
+    private var listing: (File) -> DepotList? = { zip("200", "b") }
+
+    private lateinit var gameDir: File
+    private lateinit var updates: GameUpdatesCoordinator
+
+    private fun zip(build: String, gid: String) = DepotList(appId = "10", buildId = build, depots = listOf(Depot("11", manifestId = gid, sizeBytes = 5L)))
+
+    private inner class Backend : AccelaBackend {
+        override val settings: StateFlow<AppSettings> = MutableStateFlow(AppSettings())
+        override suspend fun updateSettings(transform: (AppSettings) -> AppSettings) = settings.value
+        override suspend fun probeEngine() = EngineInfo()
+        override suspend fun hubcapHealth() = HubcapAccount()
+        override suspend fun hubcapTest(apiKey: String) = HubcapAccount()
+        override suspend fun hubcapSearch(apiKey: String, query: String, sort: SearchSort, includeHidden: Boolean) = error("unused")
+        override suspend fun hubcapDownload(apiKey: String, appId: String, onProgress: (Float?) -> Unit): File {
+            hubcapCalls++
+            onProgress(0.5f)
+            return hubcap()
+        }
+        override fun manifestFile(appId: String): File? = saved
+        override suspend fun scanLibrary(root: String) = LibrarySummary(root = root)
+        override suspend fun recentZip(): RecentZip? = null
+    }
+
+    private inner class Engine : EngineBridge {
+        override val capabilities = EngineCapabilities(realEngine = true)
+        override fun run(job: QueueJob, settings: AppSettings, nextJobName: String?): Flow<EngineEvent> = emptyFlow()
+        override suspend fun probe() = EngineInfo()
+        override suspend fun listZip(zip: File): DepotList? = listing(zip)
+    }
+
+    @Before
+    fun setUp() {
+        gameDir = tmp.newFolder("Game")
+        val game = InstalledGame(gameDir.path, "Game", "10", buildId = "100", depots = listOf(InstalledDepot("11", "a", 5L)), goldberg = true)
+        state.value = AppUiState(
+            settings = AppSettings(hubcapApiKey = "test-key"),
+            library = LibrarySummary(root = tmp.root.path, installed = listOf(game)),
+            engine = EngineInfo(available = true),
+        )
+        updates = GameUpdatesCoordinator(
+            scope = scope,
+            state = state,
+            steam = SteamAppInfoRepository(
+                cacheFile = File(tmp.root, "cache.json"),
+                source = { ids ->
+                    steamFailure?.let { throw it }
+                    SteamInfoBatch(ids.associateWith { SteamAppInfo(it, buildId = "200", depots = listOf(SteamDepot("11", os = listOf("windows"), manifest = SteamManifest(latestGid, 5L, 2L)))) })
+                },
+            ),
+            backend = Backend(),
+            engine = Engine(),
+            log = { _, _ -> },
+            enqueue = { queued += it },
+            freeBytes = { freeBytes },
+        )
+    }
+
+    @After
+    fun tearDown() = scope.cancel()
+
+    private fun await(condition: (AppUiState) -> Boolean): AppUiState = runBlocking { withTimeout(5_000) { state.first(condition) } }
+
+    private fun checkAndUpdate() {
+        await { it.updates.rows.isNotEmpty() }
+        updates.checkAll()
+        await { it.updates.availableCount == 1 && !it.updates.checking }
+        updates.update(gameDir.path)
+    }
+
+    private fun failure(): UpdateFailure = await { it.updates.failures.isNotEmpty() && it.updates.preparing == null }.updates.failures.getValue(gameDir.path)
+
+    private fun awaitQueued() = runBlocking {
+        withTimeout(5_000) { while (queued.isEmpty() || state.value.updates.preparing != null) kotlinx.coroutines.delay(5) }
+    }
+
+    @Test
+    fun verifiedManifestIsQueuedOnce() {
+        checkAndUpdate()
+        awaitQueued()
+        val request = queued.single()
+        assertEquals(listOf("11"), request.ready.depotIds)
+        assertEquals("100" to "200", request.fromBuild to request.ready.toBuild)
+        assertEquals(1, hubcapCalls)
+        assertTrue(state.value.updates.failures.isEmpty())
+    }
+
+    @Test
+    fun aCurrentSavedZipCostsNoQuota() {
+        saved = File("saved.zip")
+        checkAndUpdate()
+        awaitQueued()
+        assertEquals("saved.zip", queued.single().zip.name)
+        assertEquals(0, hubcapCalls)
+    }
+
+    @Test
+    fun anOldSavedZipIsFetchedAgain() {
+        saved = File("saved.zip")
+        listing = { if (it.name == "saved.zip") zip("100", "a") else zip("200", "b") }
+        checkAndUpdate()
+        awaitQueued()
+        assertEquals("fetched.zip", queued.single().zip.name)
+        assertEquals(1, hubcapCalls)
+    }
+
+    @Test
+    fun hubcapBehindSteamQueuesNothing() {
+        listing = { zip("150", "old") }
+        checkAndUpdate()
+        assertTrue(failure().body.contains("150"))
+        assertTrue(queued.isEmpty())
+    }
+
+    @Test
+    fun lowSpaceStopsBeforeUsingQuota() {
+        freeBytes = 1L
+        checkAndUpdate()
+        failure()
+        assertEquals(0, hubcapCalls)
+        assertTrue(queued.isEmpty())
+    }
+
+    @Test
+    fun missingKeyAndMissingFolderAreExplained() {
+        state.value = state.value.copy(settings = AppSettings(hubcapApiKey = ""))
+        checkAndUpdate()
+        assertEquals(HubcapErrorKind.MISSING_KEY, failure().kind)
+        gameDir.delete()
+        updates.dismissFailure(gameDir.path)
+        updates.update(gameDir.path)
+        assertEquals(HubcapErrorKind.NONE, failure().kind)
+        assertEquals(0, hubcapCalls)
+    }
+
+    @Test
+    fun cloudflareContinuesOnlyWhenTheUserOpenedTheCheck() {
+        hubcap = { throw HubcapCallException(HubcapFailure(HubcapErrorKind.CLOUDFLARE, "Cloudflare", "verify")) }
+        checkAndUpdate()
+        assertEquals(HubcapErrorKind.CLOUDFLARE, failure().kind)
+        assertFalse(updates.resumeAfterVerification())
+        hubcap = { File("fetched.zip") }
+        updates.awaitVerification(gameDir.path)
+        assertTrue(updates.resumeAfterVerification())
+        awaitQueued()
+        assertEquals(2, hubcapCalls)
+        assertTrue(state.value.updates.failures.isEmpty())
+    }
+
+    @Test
+    fun cancelLeavesNoTrace() {
+        hubcap = { awaitCancellation() }
+        checkAndUpdate()
+        await { it.updates.preparing?.fraction == 0.5f }
+        updates.cancelPreparation()
+        val after = await { it.updates.preparing == null }
+        assertTrue(after.updates.failures.isEmpty())
+        assertTrue(queued.isEmpty())
+        assertNotNull(after.updates.version(gameDir.path)?.available)
+    }
+
+    @Test
+    fun offlineCheckIsReportedAndOffersNothing() {
+        steamFailure = SteamInfoException("E_STEAM", "offline")
+        await { it.updates.rows.isNotEmpty() }
+        updates.checkAll()
+        val after = await { it.updates.checkFailed && !it.updates.checking }
+        assertNull(after.updates.version(gameDir.path)?.available)
+        assertNull(after.updates.lastCheckedAtMs)
+    }
+
+    @Test
+    fun searchResultsReceiveRealSizes() {
+        state.value = state.value.copy(hubcap = HubcapUiState(results = listOf(HubcapResult("77", "Other", "", ""))))
+        updates.onSearchResults(state.value.hubcap.results)
+        assertEquals("≈ 5 B", await { it.hubcap.results.single().sizeLabel.isNotBlank() }.hubcap.results.single().sizeLabel)
+    }
+}

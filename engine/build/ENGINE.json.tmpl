@@ -1,0 +1,35 @@
+{
+  "name": "accela-engine",
+  "version": "1.1.0",
+  "protocol": 1,
+  "layout": {
+    "launcher": "accela",
+    "rootfs": "rootfs/",
+    "proot": "proot/",
+    "tmp": "tmp/",
+    "root_helper_script": "run-root.sh",
+    "orphan_mount_cleanup": "cleanup-mounts.sh",
+    "guest_engine": "/opt/accela/engine",
+    "guest_deps": "/opt/accela/deps",
+    "guest_dotnet": "/opt/accela/dotnet"
+  },
+  "assets": {
+    "dotnet_runtime": "9.0.23",
+    "depotdownloader": "3.4.0+ef4c59af4964c3a49a2effb40860dd0514c8365d",
+    "pics_helper": "AccelaPics 1.1.0 (SteamKit2, anonymous; `accela info`)",
+    "steamless": "Steamless.CLI (7 unpackers)",
+    "goldberg": "windows/steam_api*.dll + linux/libsteam_api*.so + steam_settings + genints port",
+    "proot": "5.1.107.105 (bionic, patched RUNPATH=$ORIGIN, DT_NEEDED libtalloc.so)",
+    "rootfs": "Ubuntu 24.04.3 LTS arm64 minimal + python3 3.12.3"
+  },
+  "files_sha256": {
+    "accela": "__ACCELA__",
+    "run-root.sh": "__RUNROOT__",
+    "cleanup-mounts.sh": "__CLEANUP__",
+    "etc/resolv.conf": "__RESOLV__",
+    "proot/libproot.so": "__PROOT__",
+    "proot/libtalloc.so": "__TALLOC__",
+    "proot/libandroid-shmem.so": "__SHMEM__",
+    "proot/loader": "__LOADER__"
+  }
+}

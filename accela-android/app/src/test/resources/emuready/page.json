@@ -1,0 +1,145 @@
+{
+ "result": {
+  "data": {
+   "json": {
+    "items": [
+     {
+      "id": "6cf7d5d4-9cb3-43ca-b6f9-fc233b5fa526",
+      "deviceId": "c9e31b03-de28-4316-bf39-8315bf988cce",
+      "emulatorId": "c7717d6a-fc63-4dd4-b021-3048f88d254a",
+      "notes": "Full-HD/~100fps",
+      "createdAt": "2026-08-31T21:11:32.717Z",
+      "upVotes": 1,
+      "downVotes": 0,
+      "successRate": 0.95,
+      "device": {
+       "modelName": "Galaxy S26 Ultra",
+       "brand": {
+        "name": "Samsung"
+       }
+      },
+      "emulator": {
+       "name": "GameNative"
+      },
+      "performance": {
+       "label": "Perfect",
+       "rank": 1
+      }
+     },
+     {
+      "id": "169b3646-097f-44a9-b5d1-7181b177b1b4",
+      "deviceId": "e4394fe4-cad7-44e1-8ab9-4fb9ec904f8e",
+      "emulatorId": "c7717d6a-fc63-4dd4-b021-3048f88d254a",
+      "notes": "Runs at stable 60 and 120fps.",
+      "createdAt": "2026-06-09T05:17:15.951Z",
+      "upVotes": 0,
+      "downVotes": 0,
+      "successRate": 0.5,
+      "device": {
+       "modelName": "Thor Max",
+       "brand": {
+        "name": "AYN"
+       }
+      },
+      "emulator": {
+       "name": "GameNative"
+      },
+      "performance": {
+       "label": "Perfect",
+       "rank": 1
+      }
+     },
+     {
+      "id": "b422f29a-84cd-4665-8a2d-7aa933717454",
+      "deviceId": "a60869f9-5ed4-476e-b694-a22f33996cdc",
+      "emulatorId": "09203574-33b7-4f56-85b1-851b51e0ab2a",
+      "notes": "",
+      "createdAt": "2026-05-07T19:59:56.106Z",
+      "upVotes": 1,
+      "downVotes": 0,
+      "successRate": 0.95,
+      "device": {
+       "modelName": "14",
+       "brand": {
+        "name": "Xiaomi"
+       }
+      },
+      "emulator": {
+       "name": "GameHub"
+      },
+      "performance": {
+       "label": "Perfect",
+       "rank": 1
+      }
+     }
+    ],
+    "nextCursor": "2026-03-22T16:12:06.675Z_1269445e-b0ab-40bd-8a7a-030c159af3bf"
+   },
+   "meta": {
+    "values": {
+     "items.0.createdAt": [
+      "Date"
+     ],
+     "items.1.createdAt": [
+      "Date"
+     ],
+     "items.2.createdAt": [
+      "Date"
+     ],
+     "items.3.createdAt": [
+      "Date"
+     ],
+     "items.4.createdAt": [
+      "Date"
+     ],
+     "items.5.createdAt": [
+      "Date"
+     ],
+     "items.6.createdAt": [
+      "Date"
+     ],
+     "items.7.createdAt": [
+      "Date"
+     ],
+     "items.8.createdAt": [
+      "Date"
+     ],
+     "items.9.createdAt": [
+      "Date"
+     ],
+     "items.10.createdAt": [
+      "Date"
+     ],
+     "items.11.createdAt": [
+      "Date"
+     ],
+     "items.12.createdAt": [
+      "Date"
+     ],
+     "items.13.createdAt": [
+      "Date"
+     ],
+     "items.14.createdAt": [
+      "Date"
+     ],
+     "items.15.createdAt": [
+      "Date"
+     ],
+     "items.16.createdAt": [
+      "Date"
+     ],
+     "items.17.createdAt": [
+      "Date"
+     ],
+     "items.18.createdAt": [
+      "Date"
+     ],
+     "items.19.createdAt": [
+      "Date"
+     ]
+    },
+    "v": 1
+   }
+  }
+ }
+}

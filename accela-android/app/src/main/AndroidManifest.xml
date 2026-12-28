@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      ACCELA Android — manifest for the AYN Thor (Android 13 / SDK 33, arm64-v8a, dual screen).
+      targetSdk is 28 by default (see app/build.gradle.kts + README-BUILD.md): that keeps legacy
+      external storage and lets the embedded proot engine exec binaries from app data.
+    -->
+
+    <!-- Hubcap API + WebView fallback (Cloudflare challenge) -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Foreground downloads (DepotDownloader / zip fetch) + notification channel -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- In-app updates: hands the verified APK to Android's installer, which always asks the user. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Storage. targetSdk 28 + requestLegacyExternalStorage + READ/WRITE_EXTERNAL_STORAGE gives
+         direct read/write to /sdcard/Games/Pc (the proot engine runs with the app's UID). -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <!-- Fallback for a future targetSdk >= 30 build: All files access granted in Settings. -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+
+    <!-- The Thor's second display (mDisplayId=4, "Screen-2", FLAG_PRESENTATION) needs no permission;
+         resizeableActivity is declared so Presentation / secondary-display Activity can attach. -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <!-- Runners ACCELA looks for (RunnerDetector.packages + RunnerCatalog.others). Needed for package
+         visibility once the app targets SDK 30+. GameHub and DroidDeck variants are published under the
+         names of real apps, so being listed here proves nothing: RunnerDetector checks each one. -->
+    <queries>
+        <package android:name="app.gamenative" />
+        <package android:name="com.droiddeck.launcher" />
+        <package android:name="com.xiaoji.egggame" />
+        <package android:name="gamehub.lite" />
+        <package android:name="banner.hub" />
+        <package android:name="com.tencent.ig" />
+        <package android:name="com.antutu.ABenchMark" />
+        <package android:name="com.antutu.benchmark.full" />
+        <package android:name="com.tencent.tmgp.cf" />
+        <package android:name="com.ludashi.aibench" />
+        <package android:name="com.miHoYo.GenshinImpact" />
+        <package android:name="com.ludashi.benchmark" />
+        <package android:name="com.winlator" />
+        <package android:name="com.winlator.cmod" />
+        <package android:name="com.micewine.emu" />
+        <package android:name="com.eltechs.ed" />
+        <package android:name="com.OxGames.Pluvia" />
+    </queries>
+
+    <application
+        android:name=".AccelaApplication"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:largeHeap="true"
+        android:requestLegacyExternalStorage="true"
+        android:resizeableActivity="true"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Accela"
+        tools:targetApi="33">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|uiMode|density"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Accela">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          Second screen ("Palco ACCELA") is Presentation-only: it is a Dialog window of type
+          TYPE_PRESENTATION owned by MainActivity on display 4 ("Screen-2"), driven by
+          ui/stage/PalcoController + StageHost. There is NO secondary Activity and no
+          ActivityOptions.setLaunchDisplayId fallback: the former StageActivity was removed
+          after the 2026-12-16 incident review (see artifacts/build/INCIDENT-build2-thor.md).
+        -->
+
+        <!-- Download em primeiro plano (notificação persistente + wakelock) para o motor proot
+             continuar baixando com o app em segundo plano/tela apagada. O serviço não baixa nada:
+             só mantém o processo vivo e mostra progresso/cancelar/concluído. -->
+        <service
+            android:name=".service.AccelaDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:stopWithTask="false" />
+
+        <!-- Answers of Android's installer (in-app updates), through our own PendingIntent only. -->
+        <receiver
+            android:name=".service.AppUpdateInstallReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

@@ -1,0 +1,157 @@
+#!/system/bin/sh
+# ACCELA embedded engine host launcher (Android). Entry point for the app.
+#
+#   <engine>/accela list <zip>
+#   <engine>/accela download --zip <zip> --appid <id> --depot <d1,d2|all> --dest <dir> ...
+#   <engine>/accela goldberg --apply|--remove --dir <game_dir> --appid <id>
+#   <engine>/accela steamless --dir <game_dir>
+#   <engine>/accela --health
+#   <engine>/accela --version
+#   <engine>/accela cleanup [--root]
+#
+# Modes (env ACCELA_MODE):
+#   proot  (default, recommended) : runs the rootfs with the bundled bionic proot
+#                                    as the app UID; no root, no mounts.
+#   root   (opt-in)               : uses a root helper (ACCELA_ROOT_HELPER, default
+#                                    /data/local/tmp/thor) to bind-mount /sdcard and
+#                                    chroot into the rootfs; mounts are cleaned up.
+#   auto                          : try root helper if available, else proot.
+#
+# Path translation (host -> guest): <filesDir>/... -> /app/..., /storage/emulated/0/...
+# -> /sdcard/... . Paths already using /app or /sdcard pass through unchanged.
+# The guest sees: /sdcard (shared storage), /app (app filesDir), /tmp (engine tmp).
+set -u
+
+ENGINE_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+APP_FILES_DIR="${ACCELA_APP_FILES_DIR:-$(dirname -- "$ENGINE_DIR")}"
+ROOTFS="$ENGINE_DIR/rootfs"
+PROOT_DIR="${ACCELA_PROOT_DIR:-$ENGINE_DIR/proot}"
+PROOT_LOADER_PATH="${ACCELA_PROOT_LOADER:-$PROOT_DIR/loader}"
+PROOT_BIN="${ACCELA_PROOT_BIN_OVERRIDE:-$PROOT_DIR/libproot.so}"
+TMP_DIR="$ENGINE_DIR/tmp"
+MODE="${ACCELA_MODE:-proot}"
+case "$MODE" in
+  root-chroot|root) MODE="root" ;;
+  auto) MODE="auto" ;;
+  *) MODE="proot" ;;
+esac
+
+# Root helper resolution (only used in root/auto modes).
+if [ -n "${ACCELA_ROOT_HELPER:-}" ]; then
+  ROOT_HELPER="$ACCELA_ROOT_HELPER"
+elif [ -x "$ENGINE_DIR/root-helper.sh" ]; then
+  ROOT_HELPER="$ENGINE_DIR/root-helper.sh"
+elif [ -x "/data/local/tmp/thor" ]; then
+  ROOT_HELPER="/data/local/tmp/thor"
+else
+  ROOT_HELPER=""
+fi
+
+mkdir -p "$TMP_DIR" "$TMP_DIR/manifests" 2>/dev/null || true
+mkdir -p "$ROOTFS/tmp" "$ROOTFS/proc" "$ROOTFS/dev" "$ROOTFS/sys" "$ROOTFS/sdcard" "$ROOTFS/app" 2>/dev/null || true
+chmod 755 "$PROOT_DIR/libproot.so" "$PROOT_DIR/loader" "$PROOT_DIR/loader32" 2>/dev/null || true
+
+translate_one() {
+  _a="$1"
+  case "$_a" in
+    "$APP_FILES_DIR") printf '%s' "/app" ;;
+    "$APP_FILES_DIR"/*) printf '%s' "/app/${_a#"$APP_FILES_DIR"/}" ;;
+    /storage/emulated/0) printf '%s' "/sdcard" ;;
+    /storage/emulated/0/*) printf '%s' "/sdcard/${_a#/storage/emulated/0/}" ;;
+    /storage/self/primary/*) printf '%s' "/sdcard/${_a#/storage/self/primary/}" ;;
+    --*=*) printf '%s' "${_a%%=*}=$(translate_one "${_a#*=}")" ;;
+    *) printf '%s' "$_a" ;;
+  esac
+}
+
+# --- cleanup command: removes orphan rootfs mounts + stale temp files ----------
+if [ "${1:-}" = "cleanup" ]; then
+  CLEANED_MOUNTS=""
+  if [ -n "$ROOT_HELPER" ] && [ -x "$ROOT_HELPER" ] && [ -f "$ENGINE_DIR/cleanup-mounts.sh" ]; then
+    CLEANED_MOUNTS=$("$ROOT_HELPER" sh "$ENGINE_DIR/cleanup-mounts.sh" "$ENGINE_DIR" 2>/dev/null)
+  fi
+  rm -rf "$TMP_DIR"/accela-dl-* "$TMP_DIR"/args.*.txt "$ROOTFS/tmp"/accela-dl-* "$ROOTFS/tmp"/args.*.txt 2>/dev/null || true
+  printf '{"ok":true,"engine_dir":"%s","mounts":"%s","tmp_cleaned":true}\n' \
+    "$ENGINE_DIR" "$(printf '%s' "$CLEANED_MOUNTS" | tr '\n' ' ' | sed 's/"/\\"/g')"
+  exit 0
+fi
+
+# --- build translated args file (newline separated) ---------------------------
+ARGS_NAME="args.$$.txt"
+ARGS_FILE="$TMP_DIR/$ARGS_NAME"
+: > "$ARGS_FILE" 2>/dev/null || { echo "ACCELA: cannot write $ARGS_FILE" >&2; exit 10; }
+for a in "$@"; do
+  translate_one "$a" >> "$ARGS_FILE"
+  printf '\n' >> "$ARGS_FILE"
+done
+
+root_usable() {
+  [ -n "$ROOT_HELPER" ] && [ -x "$ROOT_HELPER" ] || return 1
+  _id=$("$ROOT_HELPER" id 2>/dev/null | head -1)
+  case "$_id" in
+    *uid=0*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+run_proot() {
+  PROOT_VERSION=$("$PROOT_BIN" --version 2>/dev/null | grep -oE '5\.[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1)
+  PROOT_VERSION="${PROOT_VERSION:-unknown}"
+  export PROOT_LOADER="$PROOT_LOADER_PATH"
+  export PROOT_TMP_DIR="$TMP_DIR"
+  export LD_LIBRARY_PATH="$PROOT_DIR"
+  export ACCELA_MODE=proot
+  export ACCELA_ENGINE_DIR="$ENGINE_DIR"
+  export ACCELA_APP_FILES_DIR="$APP_FILES_DIR"
+  export ACCELA_PROOT_BIN="$PROOT_BIN"
+  export ACCELA_PROOT_VERSION="$PROOT_VERSION"
+
+  set -- -r "$ROOTFS" -0 --kill-on-exit \
+    -b /proc -b /dev -b /sys \
+    -b /storage/emulated/0:/sdcard \
+    -b "$APP_FILES_DIR:/app" \
+    -b "$TMP_DIR:/tmp" \
+    -w /
+  if [ -f "$ENGINE_DIR/etc/resolv.conf" ]; then
+    set -- "$@" -b "$ENGINE_DIR/etc/resolv.conf:/etc/resolv.conf"
+  fi
+  set -- "$@" /opt/accela/bin/accela-engine --args-file "/tmp/$ARGS_NAME"
+  exec "$PROOT_BIN" "$@"
+}
+
+run_root() {
+  "$ROOT_HELPER" sh "$ENGINE_DIR/run-root.sh" "$ENGINE_DIR" "$APP_FILES_DIR" "$ARGS_NAME" "$ROOT_HELPER"
+  return $?
+}
+
+case "$MODE" in
+  root)
+    if root_usable; then
+      run_root
+      RC=$?
+      if [ "$RC" != "90" ]; then
+        rm -f "$ARGS_FILE" 2>/dev/null || true
+        exit "$RC"
+      fi
+      echo "ACCELA: root+chroot setup failed, falling back to proot" >&2
+    else
+      echo "ACCELA: root helper unavailable ($ROOT_HELPER), falling back to proot" >&2
+    fi
+    run_proot
+    ;;
+  auto)
+    if root_usable; then
+      run_root
+      RC=$?
+      if [ "$RC" != "90" ]; then
+        rm -f "$ARGS_FILE" 2>/dev/null || true
+        exit "$RC"
+      fi
+      echo "ACCELA: root+chroot setup failed, falling back to proot" >&2
+    fi
+    run_proot
+    ;;
+  *)
+    run_proot
+    ;;
+esac

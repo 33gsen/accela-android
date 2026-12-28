@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug-only manifest overlay (app/src/debug). Merged on top of app/src/main/AndroidManifest.xml
+  for the `debug` build type only. Keep release-clean settings in the main manifest.
+  Owner: android-build (build/integration). UI/data agents: coordinate before editing this file.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Allow cleartext HTTP in debug builds only (local test servers / diagnostics). -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ACCELA brand: black base + rose accent (#C06C84) + logo teal/navy -->
+    <color name="accela_black">#FF000000</color>
+    <color name="accela_rose">#FFC06C84</color>
+    <color name="accela_teal">#FF2196A3</color>
+    <color name="accela_navy">#FF17296C</color>
+    <!-- Adaptive launcher icon background: light so the original navy/teal logo reads intact -->
+    <color name="ic_launcher_background">#FFF2F6F7</color>
+</resources>
