@@ -468,7 +468,7 @@ private fun ConfirmSwap(confirming: Boolean, update: Boolean, onKeep: () -> Unit
             if (reduced) {
                 fadeIn(tween(90)) togetherWith fadeOut(tween(60))
             } else {
-                ((fadeIn(tween(200, delayMillis = 60)) + scaleIn(AccelaMotion.morph(), initialScale = 0.94f)) togetherWith
+                ((fadeIn(tween(200, delayMillis = 60)) + scaleIn(AccelaMotion.morphScale, initialScale = 0.94f)) togetherWith
                     (fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.97f))).using(SizeTransform(clip = false))
             }
         },
@@ -500,7 +500,7 @@ private fun RowScope.ConfirmPart(
     onClick: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier.weight(1f).expressiveClickable(pressedScale = PressDefaults.Card, haptic = haptic, onClick = onClick),
+        modifier = Modifier.weight(1f).expressiveClickable(pressedScale = PressDefaults.Card, haptic = haptic, shape = connectedShape(index, 1), onClick = onClick),
         shape = connectedShape(index, 1),
         color = container,
         contentColor = content,
@@ -577,7 +577,7 @@ private fun IconPart(icon: ImageVector, label: String, index: Int, last: Int, ha
         modifier = Modifier
             .width(56.dp)
             .height(partHeight())
-            .expressiveClickable(role = Role.Button, haptic = haptic, onClick = onClick),
+            .expressiveClickable(role = Role.Button, haptic = haptic, shape = connectedShape(index, last), onClick = onClick),
         shape = connectedShape(index, last),
         color = c.surfaceContainerHighest.copy(alpha = 0.86f),
         contentColor = c.onSurface,

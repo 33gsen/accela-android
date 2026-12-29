@@ -77,6 +77,7 @@ Join the [ACCELA Discord](https://discord.gg/8rCCzYytn) for questions, bug repor
 
 Compatibility reports and runner configurations come from [EmuReady](https://www.emuready.com). ACCELA shows them on the game page, read-only. Reports are user-submitted, so they may be missing or out of date.
 
+- Only runners for PC games are shown; console emulators are left out.
 - Reports for your exact device appear first, then reports for its chip. You can filter them by runner.
 - A report shows the author's notes, the verdict, FPS when the reporter entered one, resolution, driver, votes and date. The “See all reports” button opens the full list.
 - For GameNative reports, you can view and copy the configuration. With a registered game and GameNative 1.3.0 or newer, “Open with this config” sends it to GameNative for one run. It may ignore some settings.
@@ -127,7 +128,7 @@ Release history and notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Privacy
 
-ACCELA has no telemetry, analytics or ads. The Hubcap key stays on the device and is sent only in the Hubcap request it authorizes. Community is on by default in Settings → System; while it is on, ACCELA sends only the game ID and your device's brand and model to EmuReady. Turning it off stops those requests and erases saved reports. There is no ACCELA account.
+ACCELA has no telemetry, analytics or ads. The Hubcap key stays on the device and is sent only in the Hubcap request it authorizes. Community data is on by default in Settings → About; while it is on, ACCELA sends only the game ID and your device's brand and model to EmuReady. Turning it off stops those requests and erases saved reports. There is no ACCELA account.
 
 ---
 

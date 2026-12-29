@@ -7,13 +7,17 @@ import com.tachibanalabs.accela.data.community.CommunityVerdict
 import com.tachibanalabs.accela.data.community.DeviceCandidate
 import com.tachibanalabs.accela.data.community.EmuReadyCodec
 import com.tachibanalabs.accela.data.community.S25_DEVICE
+import com.tachibanalabs.accela.data.community.RunnerChoice
 import com.tachibanalabs.accela.data.community.VerdictScope
 import com.tachibanalabs.accela.data.community.fixture
 import com.tachibanalabs.accela.data.community.report
 import com.tachibanalabs.accela.ui.i18n.AppLanguage
 import com.tachibanalabs.accela.ui.i18n.AppText
+import com.tachibanalabs.accela.ui.state.AppUiState
 import com.tachibanalabs.accela.ui.state.CommunityFocus
 import com.tachibanalabs.accela.ui.state.CommunityGameState
+import com.tachibanalabs.accela.ui.state.CommunityUiState
+import com.tachibanalabs.accela.ui.state.communityOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -153,11 +157,44 @@ class CommunityViewTest {
         assertNull(staleNote(focus(CommunityGameState(game, 1L))))
     }
 
+    /** What the screens get for a raw EmuReady answer. */
+    private fun shown(game: CommunityGame) =
+        AppUiState(community = CommunityUiState(games = mapOf("1" to CommunityGameState(game, 1L)))).communityOf("1")!!
+
     @Test
     fun `list caption tells a partial list from a whole one`() {
         val game = CommunityGame("1", "g", total = 1, reports = listOf(report("a")))
-        assertEquals("1 report", listCaption(game))
-        assertEquals("Showing 1 of 312 reports", listCaption(game.copy(total = 312)))
+        assertEquals("1 report", listCaption(shown(game)))
+        assertEquals("See the report", openListLabel(shown(game)))
+        // The other 311 may be about a console: they are not promised.
+        assertEquals("1 report loaded", listCaption(shown(game.copy(total = 312))))
+        assertEquals("See the reports", openListLabel(shown(game.copy(total = 312))))
+    }
+
+    @Test
+    fun `console reports are left out of everything a screen reads, cached ones too`() {
+        val mixed = CommunityGame(
+            "1", "g", total = 3,
+            reports = listOf(report("a", "Yuzu"), report("b", "Winlator"), report("c", "Ryujinx")),
+            verdict = CommunityVerdict(VerdictScope.ALL, 1, 3, bestRunner = "Yuzu"),
+        )
+        val focus = shown(mixed)
+        assertEquals(CommunityPhase.DATA, phaseOf(focus))
+        assertEquals(listOf("Winlator"), listingOf(focus).options.map { it.runner })
+        assertEquals(listOf("b"), listingOf(focus).reports.map { it.id })
+        assertEquals("Winlator", focus.state.game?.verdict?.bestRunner)
+        assertEquals("1 report", listCaption(focus))
+        val chosen = focus.copy(runner = RunnerChoice.Only("Yuzu"))
+        assertNull("a runner that isn't there filters nothing", listingOf(chosen).runner)
+    }
+
+    @Test
+    fun `a game only reported on consoles says so`() {
+        val game = CommunityGame("1", "g", total = 1, reports = listOf(report("a", "Eden")))
+        assertEquals(CommunityPhase.EMPTY, phaseOf(shown(game)))
+        assertEquals("Nobody has reported the PC version yet.", emptyText(shown(game)))
+        assertEquals("No PC reports among the ones loaded so far.", emptyText(shown(game.copy(total = 90, nextCursor = "n"))))
+        assertEquals("No community reports yet.", emptyText(shown(CommunityGame("1"))))
     }
 
     @Test

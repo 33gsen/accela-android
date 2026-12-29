@@ -89,6 +89,7 @@ import com.tachibanalabs.accela.ui.components.LainGifs
 import com.tachibanalabs.accela.ui.components.accelaTopInset
 import com.tachibanalabs.accela.ui.components.heroGlow
 import com.tachibanalabs.accela.ui.components.isSingleScreen
+import com.tachibanalabs.accela.ui.components.openLink
 import com.tachibanalabs.accela.ui.i18n.AppLanguage
 import com.tachibanalabs.accela.ui.i18n.AppText
 import com.tachibanalabs.accela.ui.i18n.tr
@@ -157,7 +158,7 @@ private fun UpdateMomentPage(moment: AppUpdateMoment, controller: AppController,
     val ui by controller.state.collectSlice { it.appUpdate }
     val portuguese = AppText.language == AppLanguage.PT_BR
     val open: (String) -> Unit = { url ->
-        if (!context.openUrl(url)) notify(tr("No app can open this link", "Nenhum app consegue abrir este link"))
+        if (!context.openLink(url)) notify(tr("No app can open this link", "Nenhum app consegue abrir este link"))
     }
     when (moment) {
         AppUpdateMoment.WHATS_NEW -> {

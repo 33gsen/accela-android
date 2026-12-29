@@ -18,6 +18,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +64,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -71,15 +73,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,9 +99,10 @@ import com.tachibanalabs.accela.ui.components.LocalDockInsets
 import com.tachibanalabs.accela.ui.components.LocalSurfaceVisible
 import com.tachibanalabs.accela.ui.components.OnTabReselect
 import com.tachibanalabs.accela.ui.components.OriginTracker
+import com.tachibanalabs.accela.ui.components.rememberOriginCard
 import com.tachibanalabs.accela.ui.components.PressDefaults
 import com.tachibanalabs.accela.ui.components.accelaTopInset
-import com.tachibanalabs.accela.ui.components.collapseUp
+import com.tachibanalabs.accela.ui.components.dockContentPadding
 import com.tachibanalabs.accela.ui.components.expressiveClickable
 import com.tachibanalabs.accela.ui.components.isSingleScreen
 import com.tachibanalabs.accela.ui.components.pressScale
@@ -136,8 +140,6 @@ object SearchModePolicy {
     fun backConsumes(mode: SearchMode, fieldFocused: Boolean): Boolean = fieldFocused || mode == SearchMode.RESULTS
 }
 
-private const val EPS = 0.0001f
-
 @Composable
 internal fun SearchMorphSurface(
     mode: SearchMode,
@@ -146,6 +148,8 @@ internal fun SearchMorphSurface(
     palcoActive: Boolean,
     selectedAppId: String?,
     origin: OriginTracker,
+    fieldState: SearchFieldState,
+    fieldFocused: Boolean,
     onFieldFocusChange: (Boolean) -> Unit,
     clearFocus: () -> Unit,
     onSelect: (HubcapResult) -> Unit,
@@ -163,27 +167,25 @@ internal fun SearchMorphSurface(
     val reduced = rememberReducedMotion()
     val palette = MaterialTheme.colorScheme
     val glow = LocalAccelaColors.current.glowRose
-    val dock = LocalDockInsets.current
-    val progress by animateFloatAsState(
-        targetValue = if (mode == SearchMode.LANDING) 0f else 1f,
-        animationSpec = if (reduced) snap() else AccelaMotion.morph(),
-        label = "search-morph",
+    // All three are only read while measuring or drawing: a frame of the morph recomposes nothing.
+    @Composable
+    fun amount(on: Boolean, label: String): State<Float> = animateFloatAsState(
+        targetValue = if (on) 1f else 0f,
+        animationSpec = if (reduced) snap() else if (on) AccelaMotion.settle else AccelaMotion.settleBack,
+        label = label,
     )
-    // Spring specs overshoot 1f slightly; layout values (weights/padding/heights) must never go
-    // negative or Compose throws ("Padding must be non-negative" / invalid weight). Raw `progress`
-    // is fine for alpha/glow, layout uses the clamped value.
-    val p = { progress.coerceIn(0f, 1f) }
-    val lp = p()
-    // The hero stays composed while results are up (it grows back), but it has nothing to play for.
-    val surface = LocalSurfaceVisible.current
-    val heroVisible = remember(surface) { derivedStateOf { surface.value && progress < 0.999f } }
+    val open = amount(mode != SearchMode.LANDING, "search-open")
+    val results = amount(mode == SearchMode.RESULTS, "search-results")
+    val editing = amount(mode == SearchMode.RESULTS && fieldFocused, "search-editing")
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            // The results column is already as wide as it will be while it slides in from the right.
+            .clipToBounds()
             // The hero "recedes into" this ambient light: the glow at the top brightens as the GIF goes.
             .drawBehind {
-                val a = 0.05f + 0.16f * progress
+                val a = 0.05f + 0.11f * open.value + 0.05f * results.value + 0.08f * editing.value
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(glow.copy(alpha = a), Color.Transparent),
@@ -194,181 +196,123 @@ internal fun SearchMorphSurface(
             },
     ) {
         val landscape = maxWidth > maxHeight
-        val boxHeight = maxHeight
-        val hPad = if (landscape) 24.dp else 20.dp
-        val bottomInset = dock.calculateBottomPadding().coerceAtLeast(0.dp)
-
-        val field: @Composable () -> Unit = {
-            SearchFieldMorph(
-                mode = mode,
-                state = state,
-                controller = controller,
-                clearFocus = clearFocus,
-                onFocusChange = onFieldFocusChange,
-                onExitActive = onExitActive,
-            )
+        // Lain stays composed while she is out of sight (she comes back), but has nothing to play for.
+        val surface = LocalSurfaceVisible.current
+        val heroVisible = remember(surface, landscape) {
+            derivedStateOf { surface.value && (if (landscape) results.value else open.value) < 0.6f }
         }
-        val landingExtras: @Composable () -> Unit = {
-            Column(Modifier.fillMaxWidth().collapseUp(p)) {
-                Spacer(Modifier.height(10.dp))
-                RecentChipsRow(state, controller, clearFocus)
-                Spacer(Modifier.height(4.dp))
-                androidx.compose.material3.TextButton(onClick = onPickZip, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                    Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
+        SearchStage(
+            wide = landscape,
+            toResults = mode == SearchMode.RESULTS,
+            open = { open.value },
+            results = { results.value },
+            editing = { editing.value },
+            dock = LocalDockInsets.current,
+            modifier = Modifier
+                .fillMaxSize()
+                .accelaTopInset()
+                .padding(horizontal = if (landscape) 24.dp else 20.dp),
+            hero = {
+                CompositionLocalProvider(LocalSurfaceVisible provides heroVisible) {
+                    LainGif(
+                        gifRes = LainGifs.LAIN5,
+                        animated = state.settings.gifEnabled,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+            },
+            title = {
+                Column(Modifier.fillMaxWidth()) {
                     Text(
-                        text = tr("or choose a .zip from this device", "ou escolha um .zip deste aparelho"),
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
+                        text = tr("Find a game", "Encontre um jogo"),
+                        style = MaterialTheme.typography.headlineMedium.copy(fontSize = if (landscape) 29.sp else 27.sp, lineHeight = 34.sp, letterSpacing = (-0.4).sp),
+                        color = palette.onSurface,
                     )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = tr(
+                            "Type a name and the manifest zip goes straight to ACCELA.",
+                            "Digite um nome e o zip do manifest vai direto para o ACCELA.",
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
                 }
-            }
-        }
-        val title: @Composable () -> Unit = {
-            Column(Modifier.fillMaxWidth().collapseUp(p)) {
-                Text(
-                    text = tr("Find a game", "Encontre um jogo"),
-                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = if (landscape) 29.sp else 27.sp, lineHeight = 34.sp, letterSpacing = (-0.4).sp),
-                    color = palette.onSurface,
+            },
+            field = {
+                SearchFieldMorph(
+                    mode = mode,
+                    state = state,
+                    controller = controller,
+                    fieldState = fieldState,
+                    lit = { editing.value },
+                    clearFocus = clearFocus,
+                    onFocusChange = onFieldFocusChange,
+                    onExitActive = onExitActive,
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = tr(
-                        "Type a name and the manifest zip goes straight to ACCELA.",
-                        "Digite um nome e o zip do manifest vai direto para o ACCELA.",
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(16.dp))
-            }
-        }
-        val activeArea: @Composable () -> Unit = {
-            AnimatedContent(
-                targetState = mode,
-                transitionSpec = {
-                    if (reduced) {
-                        fadeIn(tween(90)) togetherWith fadeOut(tween(60))
-                    } else {
-                        (fadeIn(tween(220, delayMillis = 60)) + slideInVertically(AccelaMotion.morph()) { it / 10 }) togetherWith
-                            (fadeOut(tween(120)) + slideOutVertically(tween(160)) { -it / 16 })
-                    }
-                },
-                contentKey = { if (it == SearchMode.LANDING) SearchMode.ACTIVE else it },
-                label = "search-area",
-                modifier = Modifier.fillMaxSize(),
-            ) { m ->
-                when (m) {
-                    SearchMode.RESULTS -> ResultsPane(
-                        state = state,
-                        controller = controller,
-                        palcoActive = palcoActive,
-                        selectedAppId = selectedAppId,
-                        origin = origin,
-                        bottomInset = bottomInset,
-                        wide = landscape || !isSingleScreen(),
-                        onSelect = onSelect,
-                        onOpenDetail = onOpenDetail,
-                        onDownload = onDownload,
-                        onOpenCloudflare = onOpenCloudflare,
-                        onPickZip = onPickZip,
-                        onOpenBrowser = onOpenBrowser,
-                        onOpenSettings = onOpenSettings,
-                        onCopy = onCopy,
-                        onShowFilterInfo = onShowFilterInfo,
-                        clearFocus = clearFocus,
-                    )
-                    else -> SuggestionsPane(
-                        state = state,
-                        controller = controller,
-                        clearFocus = clearFocus,
-                        onPickZip = onPickZip,
-                        bottomInset = 16.dp,
-                    )
-                }
-            }
-        }
-
-        if (landscape) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .accelaTopInset()
-                    .imePadding()
-                    .padding(horizontal = hPad),
-                horizontalArrangement = Arrangement.spacedBy((24f * (1f - lp)).dp),
-            ) {
-                // Lain hero: holds the left half at rest, slides away and gives the width to search.
-                Box(
-                    modifier = Modifier
-                        .weight(EPS + 0.95f * (1f - lp))
-                        .fillMaxHeight()
-                        .graphicsLayer {
-                            alpha = (1f - lp * 1.4f).coerceIn(0f, 1f)
-                            val s = 1f - 0.2f * lp
-                            scaleX = s
-                            scaleY = s
-                            translationX = -size.width * 0.25f * lp
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CompositionLocalProvider(LocalSurfaceVisible provides heroVisible) {
-                        LainGif(
-                            gifRes = LainGifs.LAIN5,
-                            modifier = Modifier.fillMaxWidth().height(if (boxHeight < 420.dp) 250.dp else 310.dp),
-                            contentScale = ContentScale.Fit,
+            },
+            extras = {
+                Column(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.height(10.dp))
+                    RecentChipsRow(state, controller, clearFocus)
+                    Spacer(Modifier.height(4.dp))
+                    androidx.compose.material3.TextButton(onClick = onPickZip, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = tr("or choose a .zip from this device", "ou escolha um .zip deste aparelho"),
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
                         )
                     }
                 }
-                Column(
-                    modifier = Modifier
-                        .weight(1.05f)
-                        .fillMaxHeight()
-                        .padding(bottom = bottomInset * (1f - lp)),
-                ) {
-                    Spacer(Modifier.weight(EPS + (1f - lp)))
-                    Spacer(Modifier.height((12f * lp).dp))
-                    title()
-                    Box(Modifier.fillMaxWidth().widthIn(max = 720.dp)) { field() }
-                    landingExtras()
-                    Box(Modifier.weight(EPS + lp).fillMaxWidth()) { activeArea() }
-                    Spacer(Modifier.weight(EPS + (1f - lp)))
-                }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .accelaTopInset()
-                    .imePadding()
-                    .padding(horizontal = hPad)
-                    .padding(bottom = bottomInset * (1f - lp)),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Spacer(Modifier.weight(EPS + (1f - lp)))
-                Spacer(Modifier.height((12f * lp).dp))
-                // Lain hero: scales with the phone; collapses upward into the ambient glow.
-                Box(Modifier.fillMaxWidth().collapseUp(p), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Spacer(Modifier.height(8.dp))
-                        CompositionLocalProvider(LocalSurfaceVisible provides heroVisible) {
-                            LainGif(
-                                gifRes = LainGifs.LAIN5,
-                                modifier = Modifier.fillMaxWidth().height((boxHeight * 0.32f).coerceIn(160.dp, 280.dp)),
-                                contentScale = ContentScale.Fit,
-                            )
+            },
+            area = {
+                AnimatedContent(
+                    targetState = mode,
+                    transitionSpec = {
+                        if (reduced) {
+                            fadeIn(tween(90)) togetherWith fadeOut(tween(60))
+                        } else {
+                            (fadeIn(tween(220, delayMillis = 60)) + slideInVertically(AccelaMotion.morph()) { it / 10 }) togetherWith
+                                (fadeOut(tween(120)) + slideOutVertically(tween(160)) { -it / 16 })
                         }
-                        Spacer(Modifier.height(8.dp))
+                    },
+                    contentKey = { if (it == SearchMode.LANDING) SearchMode.ACTIVE else it },
+                    label = "search-area",
+                    modifier = Modifier.fillMaxSize(),
+                ) { m ->
+                    when (m) {
+                        SearchMode.RESULTS -> ResultsPane(
+                            state = state,
+                            controller = controller,
+                            palcoActive = palcoActive,
+                            selectedAppId = selectedAppId,
+                            origin = origin,
+                            wide = landscape || !isSingleScreen(),
+                            oneLineToolbar = landscape,
+                            onSelect = onSelect,
+                            onOpenDetail = onOpenDetail,
+                            onDownload = onDownload,
+                            onOpenCloudflare = onOpenCloudflare,
+                            onPickZip = onPickZip,
+                            onOpenBrowser = onOpenBrowser,
+                            onOpenSettings = onOpenSettings,
+                            onCopy = onCopy,
+                            onShowFilterInfo = onShowFilterInfo,
+                            clearFocus = clearFocus,
+                        )
+                        else -> SuggestionsPane(
+                            state = state,
+                            controller = controller,
+                            clearFocus = clearFocus,
+                            onPickZip = onPickZip,
+                        )
                     }
                 }
-                Column(Modifier.fillMaxWidth().widthIn(max = 560.dp)) {
-                    title()
-                    field()
-                    landingExtras()
-                }
-                Box(Modifier.weight(EPS + lp).fillMaxWidth()) { activeArea() }
-                Spacer(Modifier.weight(EPS + (1f - lp)))
-            }
-        }
+            },
+        )
     }
 }
 
@@ -381,6 +325,8 @@ private fun SearchFieldMorph(
     mode: SearchMode,
     state: AppUiState,
     controller: AppController,
+    fieldState: SearchFieldState,
+    lit: () -> Float,
     clearFocus: () -> Unit,
     onFocusChange: (Boolean) -> Unit,
     onExitActive: () -> Unit,
@@ -388,6 +334,7 @@ private fun SearchFieldMorph(
     val hubcap = state.hubcap
     val haptics = LocalAccelaHaptics.current
     val extra = LocalAccelaColors.current
+    val glow = MaterialTheme.colorScheme.primary
     val submitSearch = {
         clearFocus()
         if (hubcap.query.trim().length >= 2) {
@@ -402,13 +349,32 @@ private fun SearchFieldMorph(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             AccelaSearchField(
-                value = hubcap.query,
-                onValueChange = { controller.onSearchQueryChange(it) },
+                value = fieldState.value,
+                onValueChange = { next ->
+                    val typed = next.text != fieldState.value.text
+                    fieldState.value = next
+                    // Moving the cursor is not a new search.
+                    if (typed) controller.onSearchQueryChange(next.text)
+                },
                 placeholder = tr("Search a game…", "Buscar um jogo…"),
                 onSearch = submitSearch,
-                bringIntoView = false,
                 modifier = Modifier
                     .weight(1f)
+                    // Typing over old results: a soft light around the field says where the text goes.
+                    .drawBehind {
+                        val e = lit()
+                        if (e > 0f) {
+                            val spread = 6.dp.toPx() * e
+                            drawRoundRect(
+                                color = glow,
+                                alpha = 0.22f * e,
+                                topLeft = Offset(-spread, -spread),
+                                size = Size(size.width + 2 * spread, size.height + 2 * spread),
+                                cornerRadius = CornerRadius(size.height / 2 + spread),
+                            )
+                        }
+                    }
+                    .focusRequester(fieldState.focus)
                     .onFocusChanged { onFocusChange(it.hasFocus || it.isFocused) },
                 leadingContent = {
                     AnimatedContent(
@@ -462,11 +428,11 @@ private fun SearchFieldMorph(
 }
 
 @Composable
-private fun RecentChipsRow(state: AppUiState, controller: AppController, clearFocus: () -> Unit) {
+private fun RecentChipsRow(state: AppUiState, controller: AppController, clearFocus: () -> Unit, modifier: Modifier = Modifier) {
     val hubcap = state.hubcap
     val chips = if (hubcap.recentQueries.isNotEmpty()) hubcap.recentQueries else listOf("fear", "hollow knight", "resident evil")
     Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -492,7 +458,6 @@ private fun SuggestionsPane(
     controller: AppController,
     clearFocus: () -> Unit,
     onPickZip: () -> Unit,
-    bottomInset: androidx.compose.ui.unit.Dp,
 ) {
     val hubcap = state.hubcap
     val palette = MaterialTheme.colorScheme
@@ -500,7 +465,7 @@ private fun SuggestionsPane(
     val typed = hubcap.query.trim()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 12.dp, bottom = bottomInset),
+        contentPadding = dockContentPadding(PaddingValues(top = 12.dp, bottom = 16.dp)),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         if (typed.length >= 2) {
@@ -610,8 +575,8 @@ private fun ResultsPane(
     palcoActive: Boolean,
     selectedAppId: String?,
     origin: OriginTracker,
-    bottomInset: androidx.compose.ui.unit.Dp,
     wide: Boolean,
+    oneLineToolbar: Boolean,
     onSelect: (HubcapResult) -> Unit,
     onOpenDetail: (HubcapResult) -> Unit,
     onDownload: (HubcapResult) -> Unit,
@@ -628,6 +593,10 @@ private fun ResultsPane(
     val phone = isSingleScreen()
     val gridState = rememberLazyGridState()
     OnTabReselect("hubcap") { gridState.animateScrollToItem(0) }
+    // Reaching for the results puts the keyboard away.
+    LaunchedEffect(gridState) {
+        gridState.interactionSource.interactions.collect { if (it is DragInteraction.Start) clearFocus() }
+    }
     LaunchedEffect(hubcap.lastSearchedQuery, hubcap.sort) { if (gridState.firstVisibleItemIndex > 0) gridState.scrollToItem(0) }
     val resultsReady = hubcap.searchState == SearchState.SUCCESS && hubcap.results.isNotEmpty()
     val focusedId = if (palcoActive) {
@@ -639,16 +608,16 @@ private fun ResultsPane(
         state = gridState,
         columns = if (wide) GridCells.Adaptive(minSize = 200.dp) else GridCells.Adaptive(minSize = 150.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 12.dp, bottom = bottomInset + 16.dp),
+        contentPadding = dockContentPadding(PaddingValues(top = 12.dp, bottom = 16.dp)),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "toolbar", span = { GridItemSpan(maxLineSpan) }) {
-            ResultsToolbar(state, controller, onShowFilterInfo, clearFocus)
+            ResultsToolbar(state, controller, onShowFilterInfo, clearFocus, oneLineToolbar)
         }
         if (resultsReady) {
             gridItems(hubcap.results, key = { it.appId }, contentType = { "game" }) { result ->
-                val holder = remember { arrayOfNulls<LayoutCoordinates>(1) }
+                val card = rememberOriginCard(origin)
                 HubcapGameCard(
                     result = result,
                     selected = palcoActive && focusedId == result.appId,
@@ -658,13 +627,13 @@ private fun ResultsPane(
                         if (palcoActive) {
                             onSelect(result)
                         } else {
-                            origin.capture(holder[0])
+                            origin.capture(card)
                             onOpenDetail(result)
                         }
                     },
                     modifier = Modifier
                         .animateItem()
-                        .onGloballyPositioned { holder[0] = it },
+                        .then(card.modifier),
                 )
             }
             item(key = "footer", span = { GridItemSpan(maxLineSpan) }) { HubcapResultsFooter(hubcap) }
@@ -717,6 +686,7 @@ private fun ResultsToolbar(
     controller: AppController,
     onShowFilterInfo: () -> Unit,
     clearFocus: () -> Unit,
+    oneLine: Boolean,
 ) {
     val hubcap = state.hubcap
     val extra = LocalAccelaColors.current
@@ -741,6 +711,8 @@ private fun ResultsToolbar(
                 leadingIcon = Icons.Outlined.Info,
                 height = 44.dp,
             )
+            // Landscape is short, more so with the keyboard up: everything on one line.
+            if (oneLine) RecentChipsRow(state, controller, clearFocus, Modifier.weight(1f))
         }
         if (hubcap.includeHidden) {
             Text(
@@ -749,6 +721,6 @@ private fun ResultsToolbar(
                 color = extra.warning,
             )
         }
-        RecentChipsRow(state, controller, clearFocus)
+        if (!oneLine) RecentChipsRow(state, controller, clearFocus)
     }
 }

@@ -21,8 +21,8 @@ class LibraryStatusTest {
         AppText.setLanguageForTest(before)
     }
 
-    private fun status(compatible: Boolean, ready: Boolean, busy: Boolean = false) =
-        LibraryStatus.of(LibraryGameUi(id = "g", name = "Game", path = "/g", goldberg = compatible, ready = ready), busy)
+    private fun status(compatible: Boolean, ready: Boolean, work: LibraryWork? = null, fixable: Boolean = true) =
+        LibraryStatus.of(LibraryGameUi(id = "g", name = "Game", path = "/g", goldberg = compatible, ready = ready, fixable = fixable), work)
 
     @Test
     fun missingCompatibilityWarnsEvenWhenTheFolderIsReady() {
@@ -37,23 +37,31 @@ class LibraryStatusTest {
     }
 
     @Test
-    fun busyWinsOverEverything() {
+    fun gamesWithNothingToFixAreNotMissingAnything() {
+        assertEquals(LibraryStatus.READY, status(compatible = false, ready = true, fixable = false))
+        assertEquals(LibraryStatus.NOT_READY, status(compatible = false, ready = false, fixable = false))
+    }
+
+    @Test
+    fun workWinsOverEverythingAndSaysWhatItIs() {
         for (compatible in listOf(true, false)) for (ready in listOf(true, false)) {
-            assertEquals(LibraryStatus.APPLYING, status(compatible, ready, busy = true))
+            assertEquals(LibraryStatus.APPLYING, status(compatible, ready, LibraryWork.APPLYING_FIX))
+            assertEquals(LibraryStatus.REMOVING, status(compatible, ready, LibraryWork.REMOVING_FIX))
+            assertEquals(LibraryStatus.DELETING, status(compatible, ready, LibraryWork.DELETING))
         }
     }
 
     @Test
     fun labelsInBothLanguages() {
         assertEquals(
-            listOf("Applying…", "No compatibility", "Ready", "Not ready yet"),
+            listOf("Applying…", "Removing…", "Deleting…", "No compatibility", "Ready", "Not ready yet"),
             LibraryStatus.entries.map { it.label },
         )
         assertEquals(LibraryFilter.NO_GOLDBERG.label, LibraryStatus.NO_COMPATIBILITY.label)
 
         AppText.setLanguageForTest(AppLanguage.PT_BR)
         assertEquals(
-            listOf("Aplicando…", "Sem compatibilidade", "Pronto", "Ainda não está pronto"),
+            listOf("Aplicando…", "Removendo…", "Excluindo…", "Sem compatibilidade", "Pronto", "Ainda não está pronto"),
             LibraryStatus.entries.map { it.label },
         )
         assertEquals(LibraryFilter.NO_GOLDBERG.label, LibraryStatus.NO_COMPATIBILITY.label)
@@ -62,20 +70,20 @@ class LibraryStatusTest {
     @Test
     fun detailLabelsInBothLanguages() {
         assertEquals(
-            listOf("Applying…", "No compatibility", "Ready to play", "Not ready yet"),
+            listOf("Applying…", "Removing…", "Deleting…", "No compatibility", "Ready to play", "Not ready yet"),
             LibraryStatus.entries.map { it.detailLabel },
         )
 
         AppText.setLanguageForTest(AppLanguage.PT_BR)
         assertEquals(
-            listOf("Aplicando…", "Sem compatibilidade", "Pronto para jogar", "Ainda não está pronto"),
+            listOf("Aplicando…", "Removendo…", "Excluindo…", "Sem compatibilidade", "Pronto para jogar", "Ainda não está pronto"),
             LibraryStatus.entries.map { it.detailLabel },
         )
     }
 
     @Test
     fun detailPageFollowsTheSamePrecedence() {
-        assertEquals("Applying…", status(compatible = false, ready = true, busy = true).detailLabel)
+        assertEquals("Applying…", status(compatible = false, ready = true, work = LibraryWork.APPLYING_FIX).detailLabel)
         assertEquals("No compatibility", status(compatible = false, ready = true).detailLabel)
         assertEquals("Ready to play", status(compatible = true, ready = true).detailLabel)
         assertEquals("Not ready yet", status(compatible = true, ready = false).detailLabel)

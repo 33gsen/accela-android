@@ -886,7 +886,7 @@ private fun TrailerCard(
         if (!reduced) spin.animateTo(0f, tween(durationMillis = 1100, easing = EmphasizedDecelerate))
     }
     Surface(
-        modifier = modifier.fillMaxWidth().aspectRatio(2.1f).expressiveClickable(onClick = onClick),
+        modifier = modifier.fillMaxWidth().aspectRatio(2.1f).expressiveClickable(shape = RoundedCornerShape(28.dp), onClick = onClick),
         shape = RoundedCornerShape(28.dp),
         color = accent.copy(alpha = 0.12f).compositeOver(c.surfaceContainerLow),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.38f)),

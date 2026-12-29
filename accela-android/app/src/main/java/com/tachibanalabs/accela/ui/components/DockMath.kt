@@ -63,6 +63,15 @@ object DockMath {
     /** Emphasis (0..1) of tab [index] for a given indicator [position] — drives icon/label colour & scale. */
     fun emphasis(index: Int, position: Float): Float = (1f - abs(position - index)).coerceIn(0f, 1f)
 
+    /**
+     * How much of its selected look tab [index] shows with the pill at [position]: the change happens
+     * around the halfway point, while the pill's edge crosses the icon.
+     */
+    fun lit(index: Int, position: Float): Float {
+        val t = ((emphasis(index, position) - 0.25f) / 0.5f).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+
     /** Page transform for the tab pager: |distance| from the visible page in [0, 1]. */
     fun pageDistance(page: Int, currentPage: Int, offsetFraction: Float): Float =
         abs((currentPage - page) + offsetFraction).coerceIn(0f, 1f)

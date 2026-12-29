@@ -50,7 +50,10 @@ data class CommunityVerdict(
     val bestRunner: String? = null,
 )
 
-/** What the community says about one Steam game. [gameId] null = EmuReady does not list it. */
+/**
+ * What the community says about one Steam game. [gameId] null = EmuReady does not list it.
+ * As EmuReady answers it, every platform included: screens read it through [PcReports].
+ */
 @Serializable
 data class CommunityGame(
     val steamAppId: String,

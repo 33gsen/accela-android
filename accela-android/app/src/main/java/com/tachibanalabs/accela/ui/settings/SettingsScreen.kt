@@ -24,7 +24,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -50,12 +49,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Devices
@@ -66,14 +65,11 @@ import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.Vibration
@@ -100,12 +96,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -114,7 +113,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.tachibanalabs.accela.R
 import com.tachibanalabs.accela.ui.components.AccelaButton
 import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
 import com.tachibanalabs.accela.ui.components.AccelaChip
@@ -123,11 +122,12 @@ import com.tachibanalabs.accela.ui.components.AccelaInputField
 import com.tachibanalabs.accela.ui.components.AccelaNumberStepper
 import com.tachibanalabs.accela.ui.components.AccelaSecretField
 import com.tachibanalabs.accela.ui.components.AccelaSegmented
+import com.tachibanalabs.accela.ui.components.DISCORD_INVITE_URL
 import com.tachibanalabs.accela.ui.components.DockSurfaceMode
 import com.tachibanalabs.accela.ui.components.LainGif
 import com.tachibanalabs.accela.ui.components.LainGifs
-import com.tachibanalabs.accela.ui.components.LocalDockInsets
-import com.tachibanalabs.accela.ui.components.LocalTabActive
+import com.tachibanalabs.accela.ui.components.dockContentPadding
+import com.tachibanalabs.accela.ui.components.dockPadding
 import com.tachibanalabs.accela.ui.components.MonospaceValuePanel
 import com.tachibanalabs.accela.ui.components.OnTabReselect
 import com.tachibanalabs.accela.ui.components.PressDefaults
@@ -135,6 +135,7 @@ import com.tachibanalabs.accela.ui.components.SettingRow
 import com.tachibanalabs.accela.ui.components.SettingSwitchRow
 import com.tachibanalabs.accela.ui.components.SettingValueRow
 import com.tachibanalabs.accela.ui.components.accelaTopInset
+import com.tachibanalabs.accela.ui.components.expressiveClickable
 import com.tachibanalabs.accela.ui.components.expressiveSelectable
 import com.tachibanalabs.accela.ui.components.heroGlow
 import com.tachibanalabs.accela.ui.i18n.AppLanguage
@@ -148,7 +149,6 @@ import com.tachibanalabs.accela.ui.state.AppController
 import com.tachibanalabs.accela.ui.state.AppUiState
 import com.tachibanalabs.accela.ui.state.HubcapErrorKind
 import com.tachibanalabs.accela.ui.state.HubcapStatus
-import com.tachibanalabs.accela.ui.theme.StatusTone
 import com.tachibanalabs.accela.ui.state.TestState
 import com.tachibanalabs.accela.ui.state.formatBytes
 import com.tachibanalabs.accela.ui.state.formatInt
@@ -165,16 +165,15 @@ import kotlinx.coroutines.launch
 /**
  * Settings — full M3E composition (2026-12-17 rework).
  *
- *  - Editorial hero: Lain art in a cookie, the page headline and live status tiles (Hubcap account /
- *    daily usage, free space, engine) instead of a page overline.
+ *  - Header: the page headline and the installed version beside Lain in a cookie. A newer version is
+ *    the only thing that adds to it.
  *  - Portrait: one scrolling column with a sticky section navigator (chips follow the scroll; tap
  *    scrolls there). Landscape / Thor: list-detail — section list on the left, the chosen section
  *    morphs in on the right.
  *  - Every section is a large tonal card whose header carries the title + a summary of its current
  *    state; no section overlines, no hairlines. Dependent rows expand/collapse with springs.
- *  - Every feature from before is preserved (account, downloads, post-processing, colour,
- *    appearance, language, Companion on Thor, system, about, reset, folder picker) plus the new
- *    "Feel" controls (haptics, reduce dynamic blur).
+ *  - System only asks for what Android hasn't allowed yet and leaves the page once it has nothing
+ *    to ask. Diagnostics, the log console and the engine status have no row here.
  */
 @Composable
 fun SettingsScreen(
@@ -182,9 +181,12 @@ fun SettingsScreen(
     controller: AppController,
     snackbarHostState: SnackbarHostState,
     onOpenCredits: () -> Unit,
-    onOpenStatus: () -> Unit,
-    onOpenConsole: () -> Unit,
+    /** Diagnostics and the log console have no row here since 1.6.1; the shell still routes to them. */
+    @Suppress("UNUSED_PARAMETER") onOpenStatus: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onOpenConsole: () -> Unit,
     onOpenHubcapSite: () -> Unit,
+    /** Opens a web page outside the app and takes care of there being no browser. */
+    onOpenLink: (String) -> Unit,
     onOpenPalcoFullscreen: () -> Unit,
     onTestPalco: () -> Unit,
     onRequestStorage: () -> Unit,
@@ -234,7 +236,13 @@ fun SettingsScreen(
         }
     }
 
-    val sections = remember(stageAvailable) { SettingsLayout.sections(stageAvailable) }
+    val systemRows = SettingsLayout.systemRows(
+        permissionsKnown = state.displays.isNotEmpty(),
+        files = state.permission.storage || state.permission.allFiles,
+        notifications = state.permission.notifications,
+        batteryUnrestricted = batteryOk,
+    )
+    val sections = remember(stageAvailable, systemRows) { SettingsLayout.sections(stageAvailable, systemRows) }
     val env = SettingsEnv(
         state = state,
         controller = controller,
@@ -242,7 +250,7 @@ fun SettingsScreen(
         onKeyInput = { keyInput = it },
         keyVisible = keyVisible,
         onToggleKeyVisible = { keyVisible = !keyVisible },
-        batteryOk = batteryOk,
+        systemRows = systemRows,
         onBatteryRecheck = { batteryOk = isIgnoringBatteryOptimizations(context) },
         notify = ::notify,
         onEditDestination = {
@@ -251,9 +259,8 @@ fun SettingsScreen(
         },
         onReset = { showResetDialog = true },
         onOpenCredits = onOpenCredits,
-        onOpenStatus = onOpenStatus,
-        onOpenConsole = onOpenConsole,
         onOpenHubcapSite = onOpenHubcapSite,
+        onOpenLink = onOpenLink,
         onOpenPalcoFullscreen = onOpenPalcoFullscreen,
         onTestPalco = onTestPalco,
         onRequestStorage = onRequestStorage,
@@ -411,15 +418,14 @@ private class SettingsEnv(
     val onKeyInput: (String) -> Unit,
     val keyVisible: Boolean,
     val onToggleKeyVisible: () -> Unit,
-    val batteryOk: Boolean,
+    val systemRows: List<SystemRow>,
     val onBatteryRecheck: () -> Unit,
     val notify: (String) -> Unit,
     val onEditDestination: () -> Unit,
     val onReset: () -> Unit,
     val onOpenCredits: () -> Unit,
-    val onOpenStatus: () -> Unit,
-    val onOpenConsole: () -> Unit,
     val onOpenHubcapSite: () -> Unit,
+    val onOpenLink: (String) -> Unit,
     val onOpenPalcoFullscreen: () -> Unit,
     val onTestPalco: () -> Unit,
     val onRequestStorage: () -> Unit,
@@ -447,7 +453,6 @@ private fun SettingsSingleColumn(
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val dock = LocalDockInsets.current
     val firstSectionIndex = 2 // hero, sticky navigator
     val navigatorPx = with(LocalDensity.current) { NAVIGATOR_HEIGHT.roundToPx() }
     val reduced = rememberReducedMotion()
@@ -483,7 +488,7 @@ private fun SettingsSingleColumn(
             .fillMaxSize()
             .accelaTopInset()
             .imePadding(),
-        contentPadding = PaddingValues(bottom = dock.calculateBottomPadding() + 16.dp),
+        contentPadding = dockContentPadding(PaddingValues(bottom = 16.dp)),
     ) {
         item(key = "hero") {
             Box(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp)) {
@@ -500,7 +505,7 @@ private fun SettingsSingleColumn(
         }
         sections.forEach { id ->
             item(key = id.name) {
-                Box(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) {
+                Box(Modifier.animateItem().padding(horizontal = 16.dp).padding(top = 12.dp)) {
                     SectionCard(id, env)
                 }
             }
@@ -516,17 +521,16 @@ private fun SettingsTwoPane(
     requested: SettingsSectionId?,
     onOpened: () -> Unit,
 ) {
-    var selected by rememberSaveable { mutableStateOf(SettingsSectionId.ACCOUNT) }
-    if (selected !in sections) selected = sections.first()
+    var chosen by rememberSaveable { mutableStateOf(SettingsSectionId.ACCOUNT) }
+    val selected = SettingsLayout.shown(chosen, sections)
     LaunchedEffect(requested) {
         if (requested != null) {
-            selected = requested
+            chosen = requested
             onOpened()
         }
     }
     val reduced = rememberReducedMotion()
-    val dock = LocalDockInsets.current
-    OnTabReselect("settings") { selected = sections.first() }
+    OnTabReselect("settings") { chosen = sections.first() }
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -541,11 +545,12 @@ private fun SettingsTwoPane(
                 .widthIn(max = 420.dp)
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
-                .padding(top = 12.dp, bottom = dock.calculateBottomPadding() + 16.dp),
+                .dockPadding()
+                .padding(top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SettingsHero(env, compact = true)
-            SectionNavigatorList(sections = sections, active = selected, env = env, onSelect = { selected = it })
+            SectionNavigatorList(sections = sections, active = selected, env = env, onSelect = { chosen = it })
         }
         AnimatedContent(
             targetState = selected,
@@ -565,7 +570,8 @@ private fun SettingsTwoPane(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(top = 12.dp, bottom = dock.calculateBottomPadding() + 16.dp),
+                    .dockPadding()
+                .padding(top = 12.dp, bottom = 16.dp),
             ) {
                 SectionCard(id, env)
                 if (id == SettingsSectionId.ABOUT) SettingsSignOff(env)
@@ -578,130 +584,80 @@ private fun SettingsTwoPane(
 // Hero + navigators
 // =============================================================================================
 
+/**
+ * The top of the page: the headline and the version you have, with Lain beside it. No card and no
+ * numbers: account, storage and updates each have their own section.
+ */
 @Composable
 private fun SettingsHero(env: SettingsEnv, compact: Boolean) {
     val palette = MaterialTheme.colorScheme
-    val extra = LocalAccelaColors.current
-    val state = env.state
-    val account = state.hubcap.account
-    Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = palette.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
+    val update = env.state.appUpdate
+    val reduced = rememberReducedMotion()
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = tr("Settings", "Ajustes"),
+                style = (if (compact) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.displaySmall)
+                    .copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp),
+                color = palette.onSurface,
+                maxLines = 1,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = "ACCELA ${env.state.versionName}",
+                style = MaterialTheme.typography.bodyLarge,
+                color = palette.onSurfaceVariant,
+            )
+            AnimatedVisibility(
+                visible = update.available,
+                enter = if (reduced) fadeIn(tween(90)) else expandVertically(AccelaMotion.morph()) + fadeIn(),
+                exit = if (reduced) fadeOut(tween(60)) else shrinkVertically(AccelaMotion.morph()) + fadeOut(),
+            ) {
+                Row(
                     modifier = Modifier
-                        .size(if (compact) 64.dp else 76.dp)
-                        .clip(MaterialShapes.Cookie9Sided.toShape())
+                        .padding(top = 10.dp)
+                        .clip(CircleShape)
                         .background(palette.primaryContainer)
-                        // Clip first so the glow stays inside the cookie silhouette (previously it
-                        // was drawn before the clip, leaving a dark square around the art).
-                        .heroGlow(extra.glowRose, 0.35f),
-                    contentAlignment = Alignment.Center,
+                        .expressiveClickable(
+                            pressedScale = PressDefaults.Button,
+                            onClickLabel = tr("See the update", "Ver a atualização"),
+                            onClick = { env.onOpenSection(SettingsSectionId.UPDATES) },
+                        )
+                        .heightIn(min = 48.dp)
+                        .padding(start = 14.dp, end = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    LainGif(
-                        // Lain portrait (square crop) reads cleanly inside the cookie; the old wide
-                        // NAVI logo got cropped mid-word inside a square.
-                        gifRes = LainGifs.MAIN,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                        animated = state.settings.gifEnabled,
-                    )
-                }
-                Column(Modifier.weight(1f)) {
+                    Icon(Icons.Outlined.Update, contentDescription = null, tint = palette.onPrimaryContainer, modifier = Modifier.size(18.dp))
                     Text(
-                        text = tr("Settings", "Ajustes"),
-                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
-                        color = palette.onSurface,
-                    )
-                    Text(
-                        text = "ACCELA v${state.versionName}" + if (state.appUpdate.available) " · ${appUpdateSummary(state.appUpdate)}" else "",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.onSurfaceVariant,
+                        text = appUpdateSummary(update),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.onPrimaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                val (accountLabel, accountTone) = when {
-                    !state.settings.hasApiKey -> tr("No key", "Sem chave") to StatusTone.WARNING
-                    account.status == HubcapStatus.ONLINE -> (account.username ?: tr("Online", "Online")) to StatusTone.SUCCESS
-                    account.status == HubcapStatus.CHECKING -> tr("Checking…", "Verificando…") to StatusTone.NEUTRAL
-                    account.status == HubcapStatus.OFFLINE || account.status == HubcapStatus.CLOUDFLARE -> tr("Offline", "Offline") to StatusTone.ERROR
-                    else -> tr("Not checked", "Não verificado") to StatusTone.NEUTRAL
-                }
-                HeroTile(
-                    icon = Icons.Outlined.AccountCircle,
-                    label = "Hubcap",
-                    value = accountLabel,
-                    tone = accountTone,
-                    progress = if (account.dailyLimit > 0) (account.dailyUsage.toFloat() / account.dailyLimit).coerceIn(0f, 1f) else null,
-                    modifier = Modifier.weight(1f),
-                )
-                HeroTile(
-                    icon = Icons.Outlined.Storage,
-                    label = tr("Free", "Livre"),
-                    value = state.storageFreeBytes?.let { formatBytes(it) } ?: "—",
-                    tone = StatusTone.NEUTRAL,
-                    modifier = Modifier.weight(1f),
-                )
-                HeroTile(
-                    icon = Icons.Outlined.Memory,
-                    label = tr("Engine", "Motor"),
-                    value = if (state.engine.available) tr("Ready", "Pronto") else state.engine.label,
-                    tone = state.engine.tone,
-                    modifier = Modifier.weight(1f),
-                )
             }
         }
-    }
-}
-
-@Composable
-private fun HeroTile(
-    icon: ImageVector,
-    label: String,
-    value: String,
-    tone: StatusTone,
-    modifier: Modifier = Modifier,
-    progress: Float? = null,
-) {
-    val palette = MaterialTheme.colorScheme
-    val extra = LocalAccelaColors.current
-    val toneColor = when (tone) {
-        StatusTone.SUCCESS -> extra.success
-        StatusTone.WARNING -> extra.warning
-        StatusTone.ERROR -> palette.error
-        else -> palette.primary
-    }
-    Surface(shape = RoundedCornerShape(22.dp), color = palette.surfaceContainerHigh, modifier = modifier) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(icon, contentDescription = null, tint = toneColor, modifier = Modifier.size(16.dp))
-                Text(label, style = MaterialTheme.typography.labelMedium, color = palette.onSurfaceVariant, maxLines = 1)
-            }
-            AnimatedContent(
-                targetState = value,
-                transitionSpec = { (fadeIn(tween(200)) + slideInVertically { it / 3 }) togetherWith (fadeOut(tween(120)) + slideOutVertically { -it / 3 }) },
-                label = "hero-tile",
-            ) { v ->
-                Text(
-                    text = v,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = palette.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (progress != null) {
-                LinearWavyProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    color = toneColor,
-                    trackColor = palette.surfaceContainerHighest,
-                )
-            }
+        Box(
+            modifier = Modifier
+                .size(if (compact) 84.dp else 112.dp)
+                .clip(MaterialShapes.Cookie12Sided.toShape())
+                .background(palette.primaryContainer)
+                // After the clip, so the glow stays inside the cookie.
+                .heroGlow(LocalAccelaColors.current.glowRose, 0.35f),
+            contentAlignment = Alignment.Center,
+        ) {
+            LainGif(
+                gifRes = LainGifs.MAIN,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                animated = env.state.settings.gifEnabled,
+            )
         }
     }
 }
@@ -757,7 +713,7 @@ private fun sectionSummary(id: SettingsSectionId, env: SettingsEnv): String {
         ).joinToString(" · ")
         SettingsSectionId.LANGUAGE -> AppText.language.nativeLabel
         SettingsSectionId.COMPANION -> if (s.secondScreenEnabled) tr("On · screen 2", "Ligado · tela 2") else tr("Off", "Desligado")
-        SettingsSectionId.SYSTEM -> env.state.engine.label
+        SettingsSectionId.SYSTEM -> tr("Something is still pending", "Ainda há algo pendente")
         SettingsSectionId.UPDATES -> appUpdateSummary(env.state.appUpdate)
         SettingsSectionId.ABOUT -> "v${env.state.versionName}"
     }
@@ -1222,15 +1178,18 @@ private fun LookSection(env: SettingsEnv) {
         onCheckedChange = { env.controller.setPureBlack(it) },
     )
     SettingSwitchRow(
-        title = tr("Lain GIFs in the hero", "GIFs da Lain no herói"),
-        subtitle = tr("Off uses a static fallback; respects reduce motion", "Desligado usa fallback estático; respeita reduzir animações"),
+        title = tr("Animated Lain", "Lain animada"),
+        subtitle = tr("Off shows still images instead of GIFs", "Desligado mostra imagens paradas no lugar dos GIFs"),
         icon = Icons.Outlined.Gif,
         checked = settings.gifEnabled,
         onCheckedChange = { env.controller.setGifEnabled(it) },
     )
     SettingSwitchRow(
         title = tr("ACCELA sounds", "Sons do ACCELA"),
-        subtitle = tr("Optional etw/lall; never looping and never on silent mode", "etw/lall opcionais; nunca em loop e nunca no silencioso"),
+        subtitle = tr(
+            "One when a download starts, another when it ends. Nothing plays on silent or Do Not Disturb.",
+            "Um quando o download começa, outro quando termina. Nada toca no silencioso nem no Não perturbe.",
+        ),
         icon = Icons.Outlined.MusicNote,
         checked = settings.soundEnabled,
         onCheckedChange = { env.controller.setSound(it) },
@@ -1401,87 +1360,65 @@ private fun CompanionSection(env: SettingsEnv) {
     )
 }
 
+/** Only what is still pending ([SettingsLayout.systemRows]). */
 @Composable
 private fun SystemSection(env: SettingsEnv) {
     val context = LocalContext.current
-    val state = env.state
-    SettingValueRow(
-        title = tr("Status / Diagnostics", "Status / Diagnóstico"),
-        value = tr("Open", "Abrir"),
-        subtitle = tr("Permissions, storage, displays, engine, versions", "Permissões, armazenamento, telas, motor, versões"),
-        icon = Icons.Outlined.Info,
-        onClick = env.onOpenStatus,
-    )
-    LogConsoleRow(env)
-    SettingValueRow(
-        title = tr("Permissions", "Permissões"),
-        value = buildString {
-            append(tr("Files ", "Arquivos "))
-            append(if (state.permission.storage || state.permission.allFiles) "✓" else "—")
-            append(tr(" · Alerts ", " · Avisos "))
-            append(if (state.permission.notifications) "✓" else "—")
-        },
-        subtitle = tr("Tap to grant whatever is pending", "Toque para conceder o que estiver pendente"),
-        icon = Icons.Outlined.Key,
-        onClick = {
-            when {
-                !state.permission.storage -> env.onRequestStorage()
-                !state.permission.notifications -> env.onRequestNotifications()
-                else -> env.onOpenAppSettings()
-            }
-        },
-    )
-    SettingValueRow(
-        title = tr("First-run setup / Permissions", "Configuração inicial / Permissões"),
-        value = tr("Reopen", "Reabrir"),
-        subtitle = tr("Review permissions, battery and destination folder", "Reveja permissões, bateria e pasta destino"),
-        icon = Icons.Outlined.Security,
-        onClick = env.onOpenOnboarding,
-    )
-    SettingValueRow(
-        title = tr("Battery", "Bateria"),
-        value = if (env.batteryOk) tr("Unrestricted", "Sem otimização") else tr("Optimized", "Otimizada"),
-        subtitle = tr("Background downloads (FGS) work better without optimization", "Downloads em segundo plano (FGS) funcionam melhor sem otimização"),
-        icon = Icons.Outlined.BatteryChargingFull,
-        onClick = {
-            openBatteryOptimizationSettings(context)
-            env.onBatteryRecheck()
-        },
-    )
-    SettingValueRow(
-        title = tr("Embedded engine", "Motor embutido"),
-        value = state.engine.label,
-        subtitle = tr("Downloads the games and gets them ready", "Baixa os jogos e deixa tudo pronto"),
-        icon = Icons.Outlined.Memory,
-        onClick = env.onOpenStatus,
-    )
-    SettingSwitchRow(
-        title = tr("Community (EmuReady)", "Comunidade (EmuReady)"),
-        subtitle = tr(
-            "How games run on your device, from emuready.com. Sends only the game's AppID and your device's brand and model. Off: nothing is sent and saved reports are erased.",
-            "Como os jogos rodam no seu aparelho, do emuready.com. Envia só o AppID do jogo e a marca e o modelo do aparelho. Desligado: nada é enviado e os relatos salvos são apagados.",
-        ),
-        icon = Icons.Outlined.Groups,
-        checked = state.settings.communityEnabled,
-        onCheckedChange = { env.controller.setCommunityEnabled(it) },
-    )
-}
-
-/** On its own so the line count only redraws this row. */
-@Composable
-private fun LogConsoleRow(env: SettingsEnv) {
-    val lines by env.controller.logs.collectAsStateWithLifecycle()
-    SettingValueRow(
-        title = tr("Log console", "Console de logs"),
-        value = tr("${lines.size} lines", "${lines.size} linhas"),
-        subtitle = tr("accela.log live", "accela.log ao vivo"),
-        icon = Icons.Outlined.Terminal,
-        onClick = env.onOpenConsole,
-    )
+    val permission = env.state.permission
+    val files = permission.storage || permission.allFiles
+    env.systemRows.forEach { row ->
+        when (row) {
+            SystemRow.PERMISSIONS -> SettingValueRow(
+                title = tr("Permissions", "Permissões"),
+                value = tr("Allow", "Permitir"),
+                subtitle = when {
+                    files -> tr("Missing: notifications", "Falta: notificações")
+                    permission.notifications -> tr("Missing: files", "Falta: arquivos")
+                    else -> tr("Missing: files and notifications", "Faltam: arquivos e notificações")
+                },
+                icon = Icons.Outlined.Key,
+                onClick = { if (files) env.onRequestNotifications() else env.onRequestStorage() },
+            )
+            SystemRow.BATTERY -> SettingValueRow(
+                title = tr("Battery", "Bateria"),
+                value = tr("Allow", "Permitir"),
+                subtitle = tr("Let downloads keep running with the screen off", "Deixe os downloads continuarem com a tela apagada"),
+                icon = Icons.Outlined.BatteryChargingFull,
+                onClick = {
+                    openBatteryOptimizationSettings(context)
+                    env.onBatteryRecheck()
+                },
+            )
+            SystemRow.SETUP -> SettingValueRow(
+                title = tr("First-run setup", "Configuração inicial"),
+                value = tr("Reopen", "Reabrir"),
+                subtitle = tr("Go through permissions, battery and folder again", "Passe de novo por permissões, bateria e pasta"),
+                icon = Icons.Outlined.Security,
+                onClick = env.onOpenOnboarding,
+            )
+        }
+    }
 }
 
 @Composable
 private fun AboutSection(env: SettingsEnv) {
+    Text(
+        text = tr(
+            "ACCELA is early in development. It's an experimental project maintained by one person, so expect rough edges and changes between releases.",
+            "O ACCELA ainda está no começo. É um projeto experimental, mantido por uma pessoa só, então espere falhas e mudanças entre as versões.",
+        ),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
+    )
+    DiscordCard(onOpen = { env.onOpenLink(DISCORD_INVITE_URL) })
+    SettingValueRow(
+        title = tr("Version", "Versão"),
+        value = if (env.state.appUpdate.available) appUpdateSummary(env.state.appUpdate) else "v${env.state.versionName}",
+        subtitle = tr("Unofficial community port of ACCELA desktop", "Port comunitário não oficial do ACCELA desktop"),
+        icon = Icons.Outlined.Update,
+        onClick = { env.onOpenSection(SettingsSectionId.UPDATES) },
+    )
     SettingValueRow(
         title = tr("Credits", "Créditos"),
         value = tr("Open", "Abrir"),
@@ -1489,12 +1426,15 @@ private fun AboutSection(env: SettingsEnv) {
         icon = Icons.Outlined.Info,
         onClick = env.onOpenCredits,
     )
-    SettingValueRow(
-        title = tr("Version", "Versão"),
-        value = if (env.state.appUpdate.available) appUpdateSummary(env.state.appUpdate) else "v${env.state.versionName}",
-        subtitle = tr("Unofficial community port of ACCELA desktop", "Port comunitário não oficial do ACCELA desktop"),
-        icon = Icons.Outlined.Terminal,
-        onClick = { env.onOpenSection(SettingsSectionId.UPDATES) },
+    SettingSwitchRow(
+        title = tr("Community data", "Dados da comunidade"),
+        subtitle = tr(
+            "How games run for other people, from EmuReady. Sends EmuReady the game's ID and your device's brand and model. Off: nothing is sent and saved reports are erased.",
+            "Como os jogos rodam para outras pessoas, pelo EmuReady. Envia ao EmuReady o ID do jogo e a marca e o modelo do seu aparelho. Desligado: nada é enviado e os relatos salvos são apagados.",
+        ),
+        icon = Icons.Outlined.Groups,
+        checked = env.state.settings.communityEnabled,
+        onCheckedChange = { env.controller.setCommunityEnabled(it) },
     )
     SettingValueRow(
         title = tr("Restore default settings", "Restaurar ajustes padrão"),
@@ -1504,6 +1444,51 @@ private fun AboutSection(env: SettingsEnv) {
         onClick = env.onReset,
         valueColor = MaterialTheme.colorScheme.error,
     )
+}
+
+/** Discord's own colour, so the mark is recognised at a glance. */
+private val Blurple = Color(0xFF5865F2)
+
+/** Where people report bugs and send feedback. */
+@Composable
+private fun DiscordCard(onOpen: () -> Unit) {
+    val palette = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 8.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(Blurple.copy(alpha = 0.18f).compositeOver(palette.surfaceContainerHigh))
+            .expressiveClickable(
+                pressedScale = PressDefaults.Row,
+                onClickLabel = tr("Open the ACCELA Discord", "Abrir o Discord do ACCELA"),
+                onClick = onOpen,
+            )
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(52.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(Blurple),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ic_discord), contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = tr("ACCELA on Discord", "ACCELA no Discord"),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = palette.onSurface,
+            )
+            Text(
+                text = tr("Join to report a bug or send feedback.", "Entre para relatar um bug ou mandar feedback."),
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.onSurfaceVariant,
+            )
+        }
+        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = palette.onSurfaceVariant, modifier = Modifier.size(20.dp))
+    }
 }
 
 /** Subtle Lain sign-off at the very end (the editorial close, like the focus rework). */

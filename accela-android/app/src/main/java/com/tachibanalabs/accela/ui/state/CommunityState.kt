@@ -5,6 +5,7 @@ import com.tachibanalabs.accela.data.ConfigLaunchResult
 import com.tachibanalabs.accela.data.community.CommunityDevice
 import com.tachibanalabs.accela.data.community.CommunityFailure
 import com.tachibanalabs.accela.data.community.CommunityGame
+import com.tachibanalabs.accela.data.community.PcReports
 import com.tachibanalabs.accela.data.community.RunnerChoice
 
 /** Community data of one game. [game] is the last answer, however old; null until there is one. */
@@ -44,10 +45,14 @@ data class CommunityUiState(
 /** [block] null = ready to open. */
 data class ConfigLaunchState(val block: ConfigLaunchBlock?)
 
-/** Everything a screen needs to draw the community data of [appId]. */
+/** Everything a screen needs to draw the community data of [appId]: PC reports only ([PcReports]). */
 data class CommunityFocus(
     val appId: String,
     val state: CommunityGameState = CommunityGameState(),
+    /** EmuReady has reports that aren't loaded yet. */
+    val partial: Boolean = false,
+    /** EmuReady also has reports for other platforms, which are left out. */
+    val otherPlatforms: Boolean = false,
     val device: CommunityDevice? = null,
     val installed: Set<String> = emptySet(),
     val runner: RunnerChoice = RunnerChoice.Auto,
@@ -59,9 +64,13 @@ data class CommunityFocus(
 fun AppUiState.communityOf(appId: String?): CommunityFocus? {
     val id = steamAppIdOrNull(appId) ?: return null
     if (!settings.communityEnabled) return null
+    val state = community.games[id] ?: CommunityGameState()
+    val pc = state.game?.let { PcReports.of(it, community.device) }
     return CommunityFocus(
         appId = id,
-        state = community.games[id] ?: CommunityGameState(),
+        state = state.copy(game = pc?.game),
+        partial = pc?.partial == true,
+        otherPlatforms = pc?.otherPlatforms == true,
         device = community.device,
         installed = community.installed,
         runner = community.runner,
@@ -89,8 +98,8 @@ interface CommunityActions {
     /** Starts the game in GameNative with the configuration of [reportId], for that run only. */
     suspend fun openWithConfig(appId: String, reportId: String): ConfigLaunchResult
 
-    /** Opens a web page on the main display, wherever it was tapped. */
-    fun openLink(url: String)
+    /** Opens a web page on the main display, wherever it was tapped. False when nothing could open it. */
+    fun openLink(url: String): Boolean
 
     object None : CommunityActions {
         override suspend fun open(appId: String) = Unit
@@ -100,6 +109,6 @@ interface CommunityActions {
         override fun loadConfig(reportId: String) = Unit
         override fun checkLaunch(appId: String) = Unit
         override suspend fun openWithConfig(appId: String, reportId: String): ConfigLaunchResult = ConfigLaunchResult.Failed
-        override fun openLink(url: String) = Unit
+        override fun openLink(url: String): Boolean = false
     }
 }

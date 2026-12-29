@@ -79,6 +79,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -112,6 +113,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -482,6 +484,20 @@ fun Modifier.imeBringIntoView(extraSpace: Dp = 72.dp): Modifier = composed {
 }
 
 @Composable
+private fun inputFieldColors(): TextFieldColors {
+    val palette = MaterialTheme.colorScheme
+    return OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = palette.surfaceContainerHigh,
+        unfocusedContainerColor = palette.surfaceContainer,
+        disabledContainerColor = palette.surfaceContainerLow,
+        focusedBorderColor = palette.primary,
+        unfocusedBorderColor = Color.Transparent,
+        disabledBorderColor = Color.Transparent,
+        cursorColor = palette.primary,
+    )
+}
+
+@Composable
 fun AccelaInputField(
     value: String,
     onValueChange: (String) -> Unit,
@@ -530,15 +546,43 @@ fun AccelaInputField(
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         shape = shape,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = palette.surfaceContainerHigh,
-            unfocusedContainerColor = palette.surfaceContainer,
-            disabledContainerColor = palette.surfaceContainerLow,
-            focusedBorderColor = palette.primary,
-            unfocusedBorderColor = Color.Transparent,
-            disabledBorderColor = Color.Transparent,
-            cursorColor = palette.primary,
-        ),
+        colors = inputFieldColors(),
+    )
+}
+
+/** The same field for whoever keeps the cursor and the selection too. */
+@Composable
+private fun AccelaInputField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    modifier: Modifier,
+    placeholder: String,
+    leadingIcon: @Composable () -> Unit,
+    trailing: (@Composable () -> Unit)?,
+    enabled: Boolean,
+    height: Dp,
+    shape: Shape,
+    keyboardOptions: KeyboardOptions,
+    keyboardActions: KeyboardActions,
+) {
+    val textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, fontFamily = AccelaBody)
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = height)
+            .semantics { contentDescription = placeholder },
+        enabled = enabled,
+        singleLine = true,
+        textStyle = textStyle,
+        placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis, style = textStyle) },
+        leadingIcon = leadingIcon,
+        trailingIcon = trailing,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        shape = shape,
+        colors = inputFieldColors(),
     )
 }
 
@@ -578,6 +622,54 @@ fun AccelaSearchField(
                     icon = Icons.Outlined.Close,
                     contentDescription = tr("Clear search", "Limpar busca"),
                     onClick = { onValueChange("") },
+                    container = Color.Transparent,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                )
+            }
+        } else {
+            null
+        },
+    )
+}
+
+/**
+ * [AccelaSearchField] for a screen that also moves the cursor or the selection (Search). It never asks to be
+ * scrolled into view: the screen keeps it above the keyboard.
+ */
+@Composable
+fun AccelaSearchField(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = tr("Search…", "Buscar…"),
+    enabled: Boolean = true,
+    onSearch: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    height: Dp = 56.dp,
+    shape: Shape = RoundedCornerShape(28.dp),
+    leadingContent: (@Composable () -> Unit)? = null,
+) {
+    AccelaInputField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        placeholder = placeholder,
+        leadingIcon = leadingContent ?: {
+            Icon(Icons.Outlined.Search, contentDescription = null, tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+        },
+        enabled = enabled,
+        height = height,
+        shape = shape,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
+        trailing = trailing ?: if (value.text.isNotEmpty()) {
+            {
+                AccelaSmallIconButton(
+                    icon = Icons.Outlined.Close,
+                    contentDescription = tr("Clear search", "Limpar busca"),
+                    onClick = { onValueChange(TextFieldValue()) },
                     container = Color.Transparent,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     size = 40.dp,

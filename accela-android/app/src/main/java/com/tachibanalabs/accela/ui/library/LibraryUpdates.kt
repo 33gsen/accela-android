@@ -41,11 +41,14 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,16 +62,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.tachibanalabs.accela.data.HUBCAP_SITE_URL
 import com.tachibanalabs.accela.ui.components.AccelaButton
 import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
 import com.tachibanalabs.accela.ui.components.AccelaSmallIconButton
+import com.tachibanalabs.accela.ui.components.AccelaSnackbarHost
 import com.tachibanalabs.accela.ui.components.PressDefaults
 import com.tachibanalabs.accela.ui.components.expressiveClickable
+import com.tachibanalabs.accela.ui.components.offerLink
+import com.tachibanalabs.accela.ui.components.openLink
 import com.tachibanalabs.accela.ui.home.SheetHandle
 import com.tachibanalabs.accela.ui.home.SheetHeader
 import com.tachibanalabs.accela.ui.home.listShape
 import com.tachibanalabs.accela.ui.hubcap.CloudflareScreen
-import com.tachibanalabs.accela.ui.hubcap.openHubcapSite
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.state.GameUpdateRow
 import com.tachibanalabs.accela.ui.state.UpdatesUiState
@@ -77,6 +83,7 @@ import com.tachibanalabs.accela.ui.theme.PillShape
 import com.tachibanalabs.accela.ui.theme.SheetShape
 import com.tachibanalabs.accela.ui.theme.monoSmall
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
+import kotlinx.coroutines.launch
 
 /*
  * Versions and updates in the Library: one pill under the title, one line on each card, one panel
@@ -396,17 +403,23 @@ private fun UpdateRow(
 @Composable
 internal fun UpdateVerificationDialog(onClose: () -> Unit, onVerified: () -> Unit, onPickZip: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // The app's own snackbar is behind this window.
+    val snackbar = remember { SnackbarHostState() }
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false),
     ) {
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-            CloudflareScreen(
-                onClose = onClose,
-                onVerified = onVerified,
-                onPickZip = onPickZip,
-                onOpenBrowser = { context.openHubcapSite() },
-            )
+            Box(Modifier.fillMaxSize()) {
+                CloudflareScreen(
+                    onClose = onClose,
+                    onVerified = onVerified,
+                    onPickZip = onPickZip,
+                    onOpenBrowser = { if (!context.openLink(HUBCAP_SITE_URL)) scope.launch { snackbar.offerLink(context, HUBCAP_SITE_URL) } },
+                )
+                AccelaSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 8.dp))
+            }
         }
     }
 }

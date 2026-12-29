@@ -3,6 +3,7 @@ package com.tachibanalabs.accela.ui.library
 import com.tachibanalabs.accela.util.StoragePaths
 import android.content.Context
 import com.tachibanalabs.accela.bridge.EngineGoldbergBridge
+import com.tachibanalabs.accela.data.CompatibilityProbe
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
@@ -59,7 +60,14 @@ data class LibraryGameUi(
     val manifests: List<String> = emptyList(),
     val buildId: String? = null,
     val hasMeta: Boolean = false,
+    /** The folder has a file the compatibility fix can swap. */
+    val fixable: Boolean = true,
+    /** The original files are kept, so the fix can be undone. */
+    val fixReversible: Boolean = false,
 ) {
+    /** Compatibility is missing and this game has something to fix. */
+    val needsFix: Boolean get() = !goldberg && fixable
+
     /** [name] as the search and the A–Z sort compare it. */
     internal val nameKey: String by lazy(LazyThreadSafetyMode.PUBLICATION) { searchKey(name) }
 
@@ -90,20 +98,29 @@ enum class LibraryFilter {
         }
 }
 
+/** What the Library itself is doing to a game's folder. */
+enum class LibraryWork { APPLYING_FIX, REMOVING_FIX, DELETING }
+
 /**
  * Status of a library game, shared by its card and its detail page. `ready` only means the folder has files, so a game without
- * compatibility has to warn before it can say it is ready.
+ * compatibility has to warn before it can say it is ready. A game with nothing to fix has nothing to warn about.
  */
 internal enum class LibraryStatus {
     APPLYING,
+    REMOVING,
+    DELETING,
     NO_COMPATIBILITY,
     READY,
     NOT_READY,
     ;
 
+    val working: Boolean get() = this == APPLYING || this == REMOVING || this == DELETING
+
     val label: String
         get() = when (this) {
             APPLYING -> tr("Applying…", "Aplicando…")
+            REMOVING -> tr("Removing…", "Removendo…")
+            DELETING -> tr("Deleting…", "Excluindo…")
             NO_COMPATIBILITY -> tr("No compatibility", "Sem compatibilidade")
             READY -> tr("Ready", "Pronto")
             NOT_READY -> tr("Not ready yet", "Ainda não está pronto")
@@ -117,9 +134,11 @@ internal enum class LibraryStatus {
         }
 
     companion object {
-        fun of(game: LibraryGameUi, busy: Boolean): LibraryStatus = when {
-            busy -> APPLYING
-            !game.goldberg -> NO_COMPATIBILITY
+        fun of(game: LibraryGameUi, work: LibraryWork?): LibraryStatus = when {
+            work == LibraryWork.APPLYING_FIX -> APPLYING
+            work == LibraryWork.REMOVING_FIX -> REMOVING
+            work == LibraryWork.DELETING -> DELETING
+            game.needsFix -> NO_COMPATIBILITY
             game.ready -> READY
             else -> NOT_READY
         }
@@ -242,7 +261,7 @@ class AndroidLibraryDataSource(
             ?: readSteamAppId(dir)
         val headerUrl = meta?.str("header_url", "headerUrl", "header")
             ?: appId?.takeIf { it.isNotBlank() }?.let { "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/$it/header.jpg" }
-        val goldberg = detectGoldberg(dir)
+        val compatibility = CompatibilityProbe.of(dir)
         val steamless = meta?.bool("steamless", "steamless_applied")
             ?: runCatching { dir.walkTopDown().any { it.isFile && it.name.endsWith(".steamless") } }.getOrDefault(false)
         val metaSize = meta?.long("size", "size_bytes", "sizeBytes") ?: 0L
@@ -272,7 +291,9 @@ class AndroidLibraryDataSource(
             path = dir.absolutePath,
             sizeBytes = size,
             headerUrl = headerUrl,
-            goldberg = goldberg,
+            goldberg = compatibility.applied,
+            fixable = compatibility.fixable,
+            fixReversible = compatibility.reversible,
             steamless = steamless,
             ready = ready,
             installedAtMillis = dateMs,
@@ -305,16 +326,6 @@ class AndroidLibraryDataSource(
         val f = File(dir, "steam_appid.txt")
         if (!f.isFile) return null
         return runCatching { f.readText().trim().takeIf { it.all(Char::isDigit) && it.isNotBlank() } }.getOrNull()
-    }
-
-    /** Same signals as the desktop ACCELA: `steam_settings/`, `steam_appid.txt`, `*.valve`, `steam_interfaces.txt`. */
-    private fun detectGoldberg(dir: File): Boolean {
-        if (File(dir, "steam_settings").isDirectory) return true
-        return runCatching {
-            dir.walkTopDown().maxDepth(4).any { f ->
-                f.isFile && (f.name.endsWith(".valve") || f.name == "steam_appid.txt" || f.name == "steam_interfaces.txt")
-            }
-        }.getOrDefault(false)
     }
 
     override fun openFolder(game: LibraryGameUi): Boolean {
@@ -361,7 +372,7 @@ class AndroidLibraryDataSource(
     override suspend fun deleteGame(game: LibraryGameUi): LibraryOpResult = withContext(Dispatchers.IO) {
         val dir = File(game.path)
         if (!dir.exists()) {
-            return@withContext LibraryOpResult.Ok(tr("${game.name} was no longer at $game.path.", "${game.name} já não existia em $game.path."))
+            return@withContext LibraryOpResult.Ok(tr("${game.name} was no longer at ${game.path}.", "${game.name} já não existia em ${game.path}."))
         }
         if (!dir.isDirectory) {
             return@withContext LibraryOpResult.Failed(
@@ -492,14 +503,14 @@ class DemoLibraryDataSource : LibraryDataSource {
             return LibraryOpResult.Failed(com.tachibanalabs.accela.ui.state.EngineCopy.nothingExtra())
         }
         val idx = games.indexOfFirst { it.id == game.id }
-        if (idx >= 0) games[idx] = games[idx].copy(goldberg = true)
+        if (idx >= 0) games[idx] = games[idx].copy(goldberg = true, fixReversible = true)
         return LibraryOpResult.Ok(tr("Compatibility applied to ${game.name}.", "Compatibilidade aplicada em ${game.name}."))
     }
 
     override suspend fun removeGoldberg(game: LibraryGameUi): LibraryOpResult {
         delay(700)
         val idx = games.indexOfFirst { it.id == game.id }
-        if (idx >= 0) games[idx] = games[idx].copy(goldberg = false)
+        if (idx >= 0) games[idx] = games[idx].copy(goldberg = false, fixReversible = false)
         return LibraryOpResult.Ok(
             tr("Compatibility removed from ${game.name}. The original files are back.", "Compatibilidade removida de ${game.name}. Os arquivos originais voltaram."),
         )
@@ -538,6 +549,8 @@ data class LibraryUiState(
     val sort: LibrarySort = LibrarySort.RECENT,
     val error: String? = null,
     val busyGameId: String? = null,
+    /** What is being done to [busyGameId]. */
+    val work: LibraryWork? = null,
     val lastScanAtMillis: Long = 0L,
 ) {
     /** Filtered and sorted once per state, however many times the screen asks. */
@@ -548,7 +561,7 @@ data class LibraryUiState(
             val matchesFilter = when (filter) {
                 LibraryFilter.ALL -> true
                 LibraryFilter.READY -> game.ready
-                LibraryFilter.NO_GOLDBERG -> !game.goldberg
+                LibraryFilter.NO_GOLDBERG -> game.needsFix
             }
             matchesQuery && matchesFilter
         }
@@ -561,7 +574,10 @@ data class LibraryUiState(
 
     val totalCount: Int get() = games.size
     val readyCount: Int get() = games.count { it.ready }
-    val noGoldbergCount: Int get() = games.count { !it.goldberg }
+    val noGoldbergCount: Int get() = games.count { it.needsFix }
+
+    /** The work going on in [game]'s folder, if any. */
+    fun workOn(game: LibraryGameUi): LibraryWork? = work?.takeIf { busyGameId == game.id }
     val totalBytes: Long get() = games.sumOf { it.sizeBytes }
     val isEmpty: Boolean get() = !loading && error == null && accessible && games.isEmpty()
     val hasNoMatches: Boolean get() = !loading && error == null && games.isNotEmpty() && visibleGames.isEmpty()
@@ -574,8 +590,8 @@ data class LibraryUiState(
 class LibraryController(
     private val source: LibraryDataSource,
     destinationRoot: String = StoragePaths.defaultDestination(),
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(LibraryUiState(root = destinationRoot))
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
 
@@ -584,6 +600,7 @@ class LibraryController(
 
     private var loadJob: kotlinx.coroutines.Job? = null
     private var loaded = false
+    private var rescanAfterWork = false
 
     fun load(force: Boolean = false) {
         if (loaded && !force) return
@@ -592,6 +609,11 @@ class LibraryController(
     }
 
     fun refresh() {
+        // A scan would read a folder halfway through a change; it runs when the change is done.
+        if (_state.value.busyGameId != null) {
+            rescanAfterWork = true
+            return
+        }
         loadJob?.cancel()
         _state.update { it.copy(loading = it.games.isEmpty(), refreshing = it.games.isNotEmpty(), error = null) }
         loadJob = scope.launch {
@@ -665,56 +687,55 @@ class LibraryController(
 
     fun openAppSettings(): Boolean = source.openAppSettings()
 
-    /** Applies or removes Goldberg depending on the game's current state; updates the card in place. */
-    fun toggleGoldberg(game: LibraryGameUi) {
-        if (_state.value.busyGameId != null) return
-        _state.update { it.copy(busyGameId = game.id) }
-        refreshFocus(game)
-        scope.launch {
-            val result = if (game.goldberg) source.removeGoldberg(game) else source.applyGoldberg(game)
-            when (result) {
-                is LibraryOpResult.Ok -> {
-                    _state.update { current ->
-                        current.copy(
-                            busyGameId = null,
-                            games = current.games.map { g ->
-                                if (g.id == game.id) g.copy(goldberg = !game.goldberg) else g
-                            },
-                        )
-                    }
-                    // Keep the Palco focus in sync if this game is focused.
-                    refreshFocus(game.copy(goldberg = !game.goldberg))
-                    _events.emit(LibraryEvent.Message(result.message))
-                }
-                is LibraryOpResult.Failed -> {
-                    _state.update { it.copy(busyGameId = null) }
-                    refreshFocus(game)
-                    _events.emit(LibraryEvent.Message(result.message))
-                }
+    /** Applies or removes the compatibility fix; the card answers at once and a rescan confirms it. */
+    internal fun changeFix(game: LibraryGameUi, fix: CompatibilityFix) {
+        val apply = fix == CompatibilityFix.APPLY
+        work(game, if (apply) LibraryWork.APPLYING_FIX else LibraryWork.REMOVING_FIX) {
+            val result = if (apply) source.applyGoldberg(game) else source.removeGoldberg(game)
+            if (result is LibraryOpResult.Ok) {
+                val changed = game.copy(goldberg = apply, fixReversible = apply)
+                _state.update { current -> current.copy(games = current.games.map { if (it.id == game.id) changed else it }) }
             }
+            // Whatever it says, the folder decides: a failure may have changed part of it.
+            rescanAfterWork = true
+            result
         }
     }
 
-    fun deleteGame(game: LibraryGameUi) {
+    fun deleteGame(game: LibraryGameUi) = work(game, LibraryWork.DELETING) {
+        val result = source.deleteGame(game)
+        if (result is LibraryOpResult.Ok) {
+            if (PalcoBridge.libraryFocus.value?.path == game.path) clearFocus()
+            _state.update { current -> current.copy(games = current.games.filterNot { it.id == game.id }) }
+            _events.emit(LibraryEvent.Changed)
+        }
+        result
+    }
+
+    /** One change at a time, with no scan running over it. */
+    private fun work(game: LibraryGameUi, kind: LibraryWork, block: suspend () -> LibraryOpResult) {
         if (_state.value.busyGameId != null) return
-        _state.update { it.copy(busyGameId = game.id) }
+        if (loadJob?.isActive == true) {
+            loadJob?.cancel()
+            rescanAfterWork = true
+        }
+        _state.update { it.copy(busyGameId = game.id, work = kind, loading = false, refreshing = false) }
         refreshFocus(game)
         scope.launch {
-            val result = source.deleteGame(game)
-            when (result) {
-                is LibraryOpResult.Ok -> {
-                    if (PalcoBridge.libraryFocus.value?.gameName == game.name) clearFocus()
-                    _state.update { current ->
-                        current.copy(busyGameId = null, games = current.games.filterNot { it.id == game.id })
-                    }
-                    _events.emit(LibraryEvent.Message(result.message))
-                    _events.emit(LibraryEvent.Changed)
-                }
-                is LibraryOpResult.Failed -> {
-                    _state.update { it.copy(busyGameId = null) }
-                    refreshFocus(game)
-                    _events.emit(LibraryEvent.Message(result.message))
-                }
+            val result = block()
+            _state.update { it.copy(busyGameId = null, work = null) }
+            _state.value.games.firstOrNull { it.id == game.id }?.let(::refreshFocus)
+            _events.emit(
+                LibraryEvent.Message(
+                    when (result) {
+                        is LibraryOpResult.Ok -> result.message
+                        is LibraryOpResult.Failed -> result.message
+                    },
+                ),
+            )
+            if (rescanAfterWork) {
+                rescanAfterWork = false
+                refresh()
             }
         }
     }

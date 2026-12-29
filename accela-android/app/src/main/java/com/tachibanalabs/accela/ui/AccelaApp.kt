@@ -42,9 +42,11 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -54,6 +56,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.tachibanalabs.accela.ui.components.DockDimens
 import com.tachibanalabs.accela.ui.components.DockMath
 import com.tachibanalabs.accela.ui.components.DockSurfaceMode
+import com.tachibanalabs.accela.ui.components.LivePadding
 import com.tachibanalabs.accela.ui.components.LocalDockInsets
 import com.tachibanalabs.accela.ui.components.LocalSurfaceVisible
 import com.tachibanalabs.accela.ui.components.LocalTabActive
@@ -106,7 +109,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -129,17 +131,16 @@ import com.tachibanalabs.accela.ui.home.ConsoleSheet
 import com.tachibanalabs.accela.ui.home.HomeActions
 import com.tachibanalabs.accela.ui.home.HomeScreen
 import com.tachibanalabs.accela.ui.hubcap.CloudflareScreen
-import com.tachibanalabs.accela.ui.hubcap.HubcapCopy
 import com.tachibanalabs.accela.ui.hubcap.HubcapScreen
-import com.tachibanalabs.accela.ui.hubcap.openHubcapSite
 import com.tachibanalabs.accela.data.HUBCAP_SITE_URL
-import com.tachibanalabs.accela.ui.components.copyText
 import com.tachibanalabs.accela.ui.library.LibraryRoute
 import com.tachibanalabs.accela.ui.onboarding.FirstRunSetup
 import com.tachibanalabs.accela.ui.onboarding.isOnboardingDone
 import com.tachibanalabs.accela.ui.onboarding.markOnboardingDone
 import com.tachibanalabs.accela.ui.onboarding.openNotificationSettings
 import com.tachibanalabs.accela.service.UPDATES_ROUTE
+import com.tachibanalabs.accela.ui.components.offerLink
+import com.tachibanalabs.accela.ui.components.openLink
 import com.tachibanalabs.accela.ui.settings.SettingsScreen
 import com.tachibanalabs.accela.ui.settings.SettingsSectionId
 import com.tachibanalabs.accela.ui.stage.LocalPalcoController
@@ -171,6 +172,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -296,6 +298,18 @@ private fun AccelaShell(
     val dockHides = remember { TabSwipeLocks() }
     val reselect = remember { TabReselectSignal() }
     val nav = remember { ShellNavFlags() }
+    var keptPages by remember { mutableIntStateOf(1) }
+    // Once the app is up and nothing moves, the other tabs are built one at a time and kept: building
+    // Library or Settings in the middle of a drag along the dock costs several frames, and so did
+    // throwing them away on the way back. Out of sight they don't draw, animate or scan.
+    LaunchedEffect(Unit) {
+        val lowRam = context.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true
+        while (!lowRam && keptPages < TAB_ROUTES.lastIndex) {
+            delay(PAGE_WARMUP_MS)
+            snapshotFlow { pagerState.isScrollInProgress || nav.scrubbingState }.first { !it }
+            keptPages++
+        }
+    }
     var tapOrigin by remember { mutableStateOf(TransformOrigin.Center) }
     // ACCELA's own full-screen moments (a new version, "What's new"): over the tabs, never on screen 2.
     val momentOpen = state.updateMoment != null
@@ -331,7 +345,11 @@ private fun AccelaShell(
 
     var settingsSection by remember { mutableStateOf<SettingsSectionId?>(null) }
     var showGlobalConsole by remember { mutableStateOf(false) }
-    val settledTab = TAB_ROUTES[pagerState.settledPage.coerceIn(0, TAB_ROUTES.lastIndex)]
+    // Dragging along the dock moves the pager without a scroll, so to the pager every tab it passes
+    // is "settled". The tab the drag left from stays the active one until it is let go and arrives:
+    // waking each page on the way (scans, focus, Companion) is what made the dock stutter.
+    val settledIndex by remember { derivedStateOf { (nav.heldPage ?: pagerState.settledPage).coerceIn(0, TAB_ROUTES.lastIndex) } }
+    val settledTab = TAB_ROUTES[settledIndex]
     val currentRoute = secondaryRoute ?: settledTab
 
     // Companion (second screen) actions: same controller/session as the main screen.
@@ -402,6 +420,11 @@ private fun AccelaShell(
         snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
             .collect { (settled, scrolling) ->
                 if (scrolling) return@collect
+                // The dock ticks at every tab it is dragged across; the pager agreeing is not news.
+                if (nav.scrubbing) {
+                    lastSettled = settled
+                    return@collect
+                }
                 if (settled != lastSettled && !nav.programmatic && !nav.suppressSettleHaptic) haptics.perform(AccelaHaptic.Select)
                 lastSettled = settled
                 nav.programmatic = false
@@ -467,21 +490,12 @@ private fun AccelaShell(
         Unit
     }
     val openPalco: () -> Unit = { palco?.onPalcoButton() }
-    // The real Hubcap site, in the browser on the main display (the "hubcap" route is the Search tab).
-    val openHubcapSite: () -> Boolean = {
-        val opened = context.openHubcapSite()
-        if (!opened) {
-            scope.launch {
-                snackbarHostState.currentSnackbarData?.dismiss()
-                val answer = snackbarHostState.showSnackbar(HubcapCopy.noBrowser(), actionLabel = HubcapCopy.copyLink(), duration = SnackbarDuration.Long)
-                if (answer == SnackbarResult.ActionPerformed) {
-                    copyText(context, HUBCAP_SITE_URL)
-                    notify(HubcapCopy.linkCopied())
-                }
-            }
-        }
-        opened
+    // Web pages open in the browser on the main display; without one, the link can still be copied.
+    val openLink: (String) -> Boolean = { url ->
+        context.openLink(url).also { opened -> if (!opened) scope.launch { snackbarHostState.offerLink(context, url) } }
     }
+    // The real Hubcap site (the "hubcap" route is the Search tab).
+    val openHubcapSite: () -> Boolean = { openLink(HUBCAP_SITE_URL) }
 
     // Refresh device-ish info when returning to the app (permissions, displays, recent zip).
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -493,8 +507,8 @@ private fun AccelaShell(
         controller.appUpdate.onResumed()
     }
     // Opening the app is what starts the silent update check (at most once a day).
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { controller.appUpdate.onForeground() }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { controller.appUpdate.onBackground() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { controller.onForeground() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { controller.onBackground() }
 
     // ---- External launch intents: demo seed, received zip (VIEW/SEND), debug route ----
     LaunchedEffect(launch.nonce) {
@@ -565,7 +579,7 @@ private fun AccelaShell(
             throw e
         }
     }
-    BackHandler(enabled = !showGlobalConsole && !momentOpen && secondaryStack.isEmpty() && pagerState.settledPage != 0 && swipeLocks.count == 0) {
+    BackHandler(enabled = !showGlobalConsole && !momentOpen && secondaryStack.isEmpty() && settledIndex != 0 && swipeLocks.count == 0) {
         goTop("home")
     }
 
@@ -591,10 +605,10 @@ private fun AccelaShell(
     val dockVisible = secondaryRoute == null && !momentOpen && !imeVisible && dockHides.count == 0
     val navBottom = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
     val dockBottomTarget = if (!phoneRail && dockVisible) DockDimens.BarHeight + DockDimens.Margin * 2 + navBottom + 8.dp else navBottom
-    val dockBottomAnimated by animateDpAsState(dockBottomTarget, animationSpec = if (reduced) snap() else spring(dampingRatio = 0.9f, stiffness = 420f), label = "dock-inset")
-    // A settling spring can briefly undershoot below 0dp when the keyboard/dock hides; negative
-    // padding would crash Compose ("Padding must be non-negative").
-    val dockBottom = dockBottomAnimated.coerceAtLeast(0.dp)
+    val dockBottom = animateDpAsState(dockBottomTarget, animationSpec = if (reduced) snap() else spring(dampingRatio = 0.9f, stiffness = 420f), label = "dock-inset")
+    // Both are read where they are measured: the spring never recomposes the shell or a page.
+    val tabInsets = remember(dockBottom) { LivePadding { dockBottom.value } }
+    val pushedInsets = remember(navBottom) { PaddingValues(bottom = navBottom) }
     val railStart = if (phoneRail) DockDimens.RailWidth + DockDimens.Margin * 2 else 0.dp
     val surfaceMode = DockSurfaceMode.resolve(Build.VERSION.SDK_INT, state.settings.reduceDynamicBlur)
     val hazeState = rememberHazeState()
@@ -698,6 +712,7 @@ private fun AccelaShell(
                 onOpenStatus = { push("status") },
                 onOpenConsole = { showGlobalConsole = true },
                 onOpenHubcapSite = { openHubcapSite() },
+                onOpenLink = { openLink(it) },
                 onOpenPalcoFullscreen = openPalco,
                 onTestPalco = { palco?.openNow() },
                 onRequestStorage = requestStorage,
@@ -810,6 +825,7 @@ private fun AccelaShell(
                     }
                 },
         ) {
+            val veil = MaterialTheme.colorScheme.background
             // ---- Layer 1: the four tabs (frosted-blur source for the dock) ----
             HorizontalPager(
                 state = pagerState,
@@ -831,7 +847,7 @@ private fun AccelaShell(
                     // Under a moment there is nothing to read out either.
                     .then(if (momentOpen) Modifier.clearAndSetSemantics {} else Modifier)
                     .hazeSource(hazeState),
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = keptPages,
                 userScrollEnabled = swipeEnabled,
                 key = { TAB_ROUTES[it] },
                 flingBehavior = PagerDefaults.flingBehavior(
@@ -840,7 +856,7 @@ private fun AccelaShell(
                 ),
             ) { page ->
                 val route = TAB_ROUTES[page]
-                val active = secondaryRoute == null && !momentOpen && pagerState.settledPage == page
+                val active = secondaryRoute == null && !momentOpen && settledIndex == page
                 val visible = remember(page) {
                     derivedStateOf {
                         !tabsCovered && DockMath.pageDistance(page, pagerState.currentPage, pagerState.currentPageOffsetFraction) < 1f
@@ -849,7 +865,7 @@ private fun AccelaShell(
                 CompositionLocalProvider(
                     LocalTabActive provides active,
                     LocalSurfaceVisible provides visible,
-                    LocalDockInsets provides PaddingValues(bottom = dockBottom),
+                    LocalDockInsets provides tabInsets,
                 ) {
                     Box(
                         modifier = Modifier
@@ -862,10 +878,18 @@ private fun AccelaShell(
                                         val s = 1f - 0.07f * d
                                         scaleX = s
                                         scaleY = s
-                                        alpha = 1f - 0.3f * d
                                         shape = RoundedCornerShape(36.dp * d)
                                         clip = true
                                     }
+                                }
+                            }
+                            // Dimmed by a veil over the page: fading the page itself would need a
+                            // full-screen buffer per page, on every frame of the swipe.
+                            .drawWithContent {
+                                drawContent()
+                                if (!reduced) {
+                                    val d = DockMath.pageDistance(page, pagerState.currentPage, pagerState.currentPageOffsetFraction)
+                                    if (d > 0.001f) drawRect(veil, alpha = 0.3f * d)
                                 }
                             }
                             .background(MaterialTheme.colorScheme.background)
@@ -903,7 +927,7 @@ private fun AccelaShell(
                 modifier = Modifier.fillMaxSize(),
             ) { route ->
                 if (route != null) {
-                    CompositionLocalProvider(LocalTabActive provides true, LocalDockInsets provides PaddingValues(bottom = navBottom)) {
+                    CompositionLocalProvider(LocalTabActive provides true, LocalDockInsets provides pushedInsets) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -932,7 +956,7 @@ private fun AccelaShell(
             // ---- Layer 3: the floating frosted dock (bottom) / rail (phone landscape) ----
             val dock: @Composable (Modifier, Boolean) -> Unit = { mod, vertical ->
                 AccelaDock(
-                    current = currentDest,
+                    current = { currentDest },
                     position = dockPosition,
                     onSelect = { dest ->
                         nav.suppressSettleHaptic = true
@@ -940,6 +964,8 @@ private fun AccelaShell(
                     },
                     onReselect = { dest -> reselect.fire(dest.route) },
                     onScrubStart = {
+                        nav.scrubId++
+                        if (nav.heldPage == null) nav.heldPage = pagerState.settledPage
                         nav.scrubbing = true
                         nav.scrubbingState = true
                     },
@@ -949,11 +975,18 @@ private fun AccelaShell(
                         pagerState.requestScrollToPage(page, fraction)
                     },
                     onScrubEnd = { target ->
-                        nav.suppressSettleHaptic = true
                         nav.scrubbingState = false
+                        val id = nav.scrubId
                         scope.launch {
-                            if (reduced) pagerState.scrollToPage(target) else pagerState.animateScrollToPage(target, animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f))
-                            nav.scrubbing = false
+                            try {
+                                if (reduced) pagerState.scrollToPage(target) else pagerState.animateScrollToPage(target, animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f))
+                            } finally {
+                                // Grabbed again before it arrived: that drag is the one that finishes this.
+                                if (nav.scrubId == id) {
+                                    nav.scrubbing = false
+                                    nav.heldPage = null
+                                }
+                            }
                         }
                     },
                     queueCount = state.queueCount,
@@ -1022,7 +1055,7 @@ private fun AccelaShell(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(start = railStart)
-                    .padding(bottom = if (momentOpen) navBottom + 92.dp else if (secondaryRoute == null) dockBottom else navBottom)
+                    .padding(if (momentOpen) PaddingValues(bottom = navBottom + 92.dp) else if (secondaryRoute == null) tabInsets else pushedInsets)
                     .imePadding(),
             )
         }
@@ -1050,7 +1083,7 @@ private fun AccelaShell(
                             putExtra(Intent.EXTRA_SUBJECT, "ACCELA — console")
                             putExtra(Intent.EXTRA_TEXT, controller.logsAsText())
                         }
-                        context.startActivity(Intent.createChooser(send, "Compartilhar console"))
+                        context.startActivity(Intent.createChooser(send, tr("Share console", "Compartilhar console")))
                     }
                 },
                 onClear = { controller.clearLogs() },
@@ -1096,10 +1129,19 @@ private fun HomePage(
 /** The screen is seen for a moment before something covers it by itself. */
 private const val MOMENT_SETTLE_MS = 700L
 
+/** Pause before each tab built ahead of time. */
+private const val PAGE_WARMUP_MS = 1_200L
+
 /** Non-snapshot flags for haptic bookkeeping (plain vars: they must not trigger recomposition). */
 private class ShellNavFlags {
     var programmatic: Boolean = false
     var suppressSettleHaptic: Boolean = false
     var scrubbing: Boolean = false
     var scrubbingState: Boolean by mutableStateOf(false)
+
+    /** Counts the drags along the dock, so one that was interrupted doesn't clean up after the next. */
+    var scrubId: Int = 0
+
+    /** The active tab while the dock is dragged (null = whatever the pager settled on). */
+    var heldPage: Int? by mutableStateOf(null)
 }

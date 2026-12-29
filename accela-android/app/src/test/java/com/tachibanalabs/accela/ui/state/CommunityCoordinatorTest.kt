@@ -59,7 +59,7 @@ class CommunityCoordinatorTest {
         repository = CommunityRepository(api, CommunityCache(dir), scope, { settings.value.communityEnabled }, { now }, Dispatchers.Default),
         identity = { S25 },
         installedRunners = { setOf("GameNative") },
-        showLink = { links += it },
+        showLink = { links.add(it) },
         savedSettings = { saved ?: settings.value },
         io = Dispatchers.Default,
         launchBlock = { block },

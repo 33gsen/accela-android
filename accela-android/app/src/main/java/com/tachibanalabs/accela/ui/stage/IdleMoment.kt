@@ -166,7 +166,7 @@ internal fun libraryLine(stats: PalcoStats): String {
 private fun IdleDoor(icon: ImageVector, title: String, line: String, index: Int, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(
-        modifier = modifier.expressiveClickable(pressedScale = PressDefaults.Card, onClick = onClick),
+        modifier = modifier.expressiveClickable(pressedScale = PressDefaults.Card, shape = connectedShape(index, 1, outer = 28.dp), onClick = onClick),
         shape = connectedShape(index, 1, outer = 28.dp),
         color = c.surfaceContainerHigh.copy(alpha = 0.86f),
         contentColor = c.onSurface,

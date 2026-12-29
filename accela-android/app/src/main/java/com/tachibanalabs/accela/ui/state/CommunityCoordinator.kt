@@ -1,13 +1,9 @@
 package com.tachibanalabs.accela.ui.state
 
-import android.app.ActivityOptions
 import android.app.Application
 import android.app.ActivityManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.view.Display
 import com.tachibanalabs.accela.data.ConfigLaunchBlock
 import com.tachibanalabs.accela.data.ConfigLaunchResult
 import com.tachibanalabs.accela.data.community.Cached
@@ -19,6 +15,7 @@ import com.tachibanalabs.accela.data.community.DeviceIdentity
 import com.tachibanalabs.accela.data.community.RunnerCatalog
 import com.tachibanalabs.accela.data.community.RunnerChoice
 import com.tachibanalabs.accela.data.runner.AndroidInstalledApps
+import com.tachibanalabs.accela.ui.components.openLink
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +42,7 @@ class CommunityCoordinator(
     private val repository: CommunityRepository,
     private val identity: () -> DeviceIdentity,
     private val installedRunners: () -> Set<String>,
-    private val showLink: (String) -> Unit,
+    private val showLink: (String) -> Boolean,
     /** The choice as saved: right after launch [settings] is still the default, which is "on". */
     private val savedSettings: suspend () -> AppSettings = { settings.value },
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -184,7 +181,7 @@ class CommunityCoordinator(
         return result
     }
 
-    override fun openLink(url: String) = showLink(url)
+    override fun openLink(url: String): Boolean = showLink(url)
 
     private fun CommunityGameState.entry(): Cached<CommunityGame>? =
         game?.let { g -> fetchedAtMs?.let { Cached(g, it) } }
@@ -227,8 +224,5 @@ internal object CommunityPlatform {
     fun installedRunners(app: Application): Set<String> = RunnerCatalog.installed(AndroidInstalledApps(app))
 
     /** Always the main display: no Activity may be launched on the second screen (Presentation only). */
-    fun openLink(app: Application, url: String) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { app.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(Display.DEFAULT_DISPLAY).toBundle()) }
-    }
+    fun openLink(app: Application, url: String): Boolean = app.openLink(url)
 }

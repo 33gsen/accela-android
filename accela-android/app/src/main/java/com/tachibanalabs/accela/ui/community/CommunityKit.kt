@@ -101,6 +101,7 @@ import com.tachibanalabs.accela.data.community.RunnerChoice
 import com.tachibanalabs.accela.ui.components.AccelaButton
 import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
 import com.tachibanalabs.accela.ui.components.AccelaDialog
+import com.tachibanalabs.accela.ui.components.LinkCopy
 import com.tachibanalabs.accela.ui.components.MonospaceValuePanel
 import com.tachibanalabs.accela.ui.components.PressDefaults
 import com.tachibanalabs.accela.ui.components.copyText
@@ -192,11 +193,11 @@ internal fun CommunityCard(
                 when (phase) {
                     CommunityPhase.LOADING -> SkeletonLines(lines = 2, reduced = rememberReducedMotion())
                     CommunityPhase.EMPTY -> Column {
-                        Text(
-                            text = tr("No community reports yet.", "Sem relatos da comunidade ainda."),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = c.onSurfaceVariant,
-                        )
+                        Text(text = emptyText(focus), style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
+                        if (focus.state.game?.nextCursor != null) {
+                            Spacer(Modifier.height(10.dp))
+                            LoadMore(focus, actions, accent)
+                        }
                         Attribution(focus, actions, accent, Modifier.padding(top = 4.dp))
                     }
                     CommunityPhase.UNAVAILABLE -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -245,7 +246,7 @@ private fun CardData(focus: CommunityFocus, actions: CommunityActions, accent: C
         ) {
             // The preview may already be everything there is, but settings live on the page.
             ActionPill(
-                label = if (game.total == 1) tr("See the report", "Ver o relato") else tr("See all ${game.total} reports", "Ver os ${game.total} relatos"),
+                label = openListLabel(focus),
                 icon = null,
                 accent = accent,
             ) { onOpen(null) }
@@ -358,18 +359,19 @@ private fun ActionPill(label: String, icon: ImageVector?, accent: Color, modifie
 @Composable
 private fun Attribution(focus: CommunityFocus, actions: CommunityActions, accent: Color, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
+    val link = rememberCommunityLink(actions)
     Row(
         modifier = modifier
             .clip(PillShape)
             .expressiveClickable(pressedScale = PressDefaults.Chip, onClickLabel = tr("Open EmuReady", "Abrir o EmuReady")) {
-                actions.openLink(EmuReadyApi.gameUrl(focus.state.game?.gameId))
+                link.open(EmuReadyApi.gameUrl(focus.state.game?.gameId))
             }
             .heightIn(min = 48.dp)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(tr("Community data: EmuReady", "Dados da comunidade: EmuReady"), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
+        Text(if (link.copied) LinkCopy.copied() else tr("Community data: EmuReady", "Dados da comunidade: EmuReady"), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
         Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
     }
 }
@@ -579,7 +581,12 @@ private fun ReportDetails(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             if (rows.isNotEmpty()) CopyPill(tr("Copy settings", "Copiar ajustes"), accent) { settingsForClipboard(game, report, rows) }
-            ActionPill(tr("Open on EmuReady", "Abrir no EmuReady"), Icons.AutoMirrored.Rounded.OpenInNew, accent) { actions.openLink(EmuReadyApi.reportUrl(report.id)) }
+            val link = rememberCommunityLink(actions)
+            ActionPill(
+                label = if (link.copied) LinkCopy.copied() else tr("Open on EmuReady", "Abrir no EmuReady"),
+                icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                accent = accent,
+            ) { link.open(EmuReadyApi.reportUrl(report.id)) }
             if (report.upVotes > 0) {
                 val votes = report.upVotes
                 Row(
@@ -728,6 +735,29 @@ private fun OpenWithConfig(
     }
 }
 
+/** Opens a page, or copies its address when no browser can: a sheet and the second screen have no snackbar. */
+private class CommunityLink(private val actions: CommunityActions, private val copy: (String) -> Unit) {
+    var copied by mutableStateOf(false)
+    fun open(url: String) {
+        if (actions.openLink(url)) return
+        copy(url)
+        copied = true
+    }
+}
+
+@Composable
+private fun rememberCommunityLink(actions: CommunityActions): CommunityLink {
+    val context = LocalContext.current
+    val link = remember(actions, context) { CommunityLink(actions) { copyText(context, it) } }
+    LaunchedEffect(link.copied) {
+        if (link.copied) {
+            delay(3_000)
+            link.copied = false
+        }
+    }
+    return link
+}
+
 /** Copies, and says so itself: the second screen has no snackbar. */
 @Composable
 private fun CopyPill(label: String, accent: Color, text: () -> String) {
@@ -779,7 +809,7 @@ internal fun CommunityPage(
     Column(modifier = modifier) {
         SheetHeader(
             title = tr("Community", "Comunidade"),
-            subtitle = "$title · ${listCaption(game)}",
+            subtitle = "$title · ${listCaption(focus)}",
             badge = null,
             closeLabel = tr("Close community", "Fechar comunidade"),
             onClose = onClose,

@@ -13,7 +13,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
 import com.tachibanalabs.accela.ui.theme.AccelaHapticMapping
@@ -65,6 +67,9 @@ fun Modifier.pressScale(
 /**
  * The ACCELA tactile click: M3 ripple + springy press scale + one soft haptic on click.
  * Use for every custom interactive surface (cards, rows, tiles, covers).
+ *
+ * [shape] clips between the press scale and the ripple. Without it a rounded surface leaks: clipped
+ * outside, its square corners show while it shrinks; not clipped, the ripple paints past them.
  */
 fun Modifier.expressiveClickable(
     enabled: Boolean = true,
@@ -73,6 +78,7 @@ fun Modifier.expressiveClickable(
     pressedScale: Float = PressDefaults.Card,
     onClickLabel: String? = null,
     onLongClick: (() -> Unit)? = null,
+    shape: Shape? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
@@ -80,6 +86,7 @@ fun Modifier.expressiveClickable(
     val indication = LocalIndication.current
     this
         .pressScale(source, pressedScale, enabled)
+        .then(if (shape != null) Modifier.clip(shape) else Modifier)
         .then(
             if (onLongClick != null) {
                 Modifier.combinedClickable(

@@ -2,16 +2,9 @@
 
 package com.tachibanalabs.accela.ui.components
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,6 +44,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,6 +53,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,9 +66,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -90,6 +88,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
 import dev.chrisbanes.haze.blur.hazeBlur
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlin.math.roundToInt
 
 /** Top-level destinations of the ACCELA shell (the same four live in the dock, in pager order). */
@@ -138,13 +138,14 @@ object DockDimens {
  *    while travelling between tabs (springy, elastic).
  *  - **Scrub**: drag a finger along the dock — the indicator (and the pager behind it) follows,
  *    each tab boundary gives a soft tick; release settles on the nearest tab.
+ *    Nothing here recomposes while it moves: pill, icons and labels read [position] as they draw.
  *  - **Tap**: select with a Select haptic; tapping the active tab fires [onReselect] (scroll to top).
  *    Five taps on an already-active Home = "Let's all love Lain".
  *  - **Thor**: optional Companion eye as a sibling glass button; Home carries the queue badge.
  */
 @Composable
 fun AccelaDock(
-    current: AppDestination,
+    current: () -> AppDestination,
     position: () -> Float,
     onSelect: (AppDestination) -> Unit,
     onReselect: (AppDestination) -> Unit,
@@ -219,8 +220,15 @@ fun AccelaDock(
         }
     }
 
+    // The dock can leave under the finger (keyboard, a new screen): that drag ends here, or the shell
+    // would wait for it forever.
+    val latestScrubEnd by rememberUpdatedState(onScrubEnd)
+    DisposableEffect(Unit) {
+        onDispose { if (scrubbing) latestScrubEnd(DockMath.nearest(scrubPos, count)) }
+    }
+
     val onItemClick: (AppDestination) -> Unit = { dest ->
-        if (dest == current) {
+        if (dest == current()) {
             if (dest == AppDestination.HOME) {
                 homeTaps++
                 if (homeTaps >= 5) {
@@ -287,7 +295,9 @@ fun AccelaDock(
                     entries.forEach { dest ->
                         DockItem(
                             destination = dest,
-                            selected = dest == current,
+                            index = dest.ordinal,
+                            position = indicatorPosition,
+                            selected = { dest == current() },
                             badge = if (dest == AppDestination.HOME && queueCount > 0) queueCount else null,
                             onClick = { onItemClick(dest) },
                             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -299,7 +309,9 @@ fun AccelaDock(
                     entries.forEach { dest ->
                         DockItem(
                             destination = dest,
-                            selected = dest == current,
+                            index = dest.ordinal,
+                            position = indicatorPosition,
+                            selected = { dest == current() },
                             badge = if (dest == AppDestination.HOME && queueCount > 0) queueCount else null,
                             onClick = { onItemClick(dest) },
                             modifier = Modifier.fillMaxHeight().weight(1f),
@@ -335,33 +347,40 @@ fun AccelaDock(
     }
 }
 
+/**
+ * One tab. Its idle and selected looks are both here and cross-fade with the pill's distance, so an
+ * item lights up exactly as the pill (finger, swipe or tap) reaches it.
+ */
 @Composable
 private fun DockItem(
     destination: AppDestination,
-    selected: Boolean,
+    index: Int,
+    position: () -> Float,
+    selected: () -> Boolean,
     badge: Int?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
-    val content by animateColorAsState(
-        targetValue = if (selected) palette.onPrimaryContainer else palette.onSurfaceVariant,
-        animationSpec = tween(if (reduced) 0 else 220),
-        label = "dock-content",
-    )
-    val iconScale by animateFloatAsState(
-        targetValue = if (selected && !reduced) 1.08f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = 600f),
-        label = "dock-icon-scale",
-    )
+    val lit: () -> Float = { DockMath.lit(index, position()) }
+    val latestSelected by rememberUpdatedState(selected)
+    // The little jump of the icon when its tab is reached.
+    val pop = remember { Animatable(1f) }
+    LaunchedEffect(reduced) {
+        if (reduced) return@LaunchedEffect
+        snapshotFlow { latestSelected() }.drop(1).collectLatest { reached ->
+            if (reached) pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 600f, visibilityThreshold = 0.001f), initialVelocity = 3.4f) else pop.snapTo(1f)
+        }
+    }
     Column(
         modifier = modifier
             .clip(CircleShape)
             .expressiveClickable(role = Role.Tab, haptic = null, pressedScale = 0.9f, onClick = onClick)
-            .semantics {
-                this.selected = selected
+            .clearAndSetSemantics {
+                this.selected = latestSelected()
                 contentDescription = destination.label
+                if (badge != null) stateDescription = tr("$badge in the queue", "$badge na fila")
             },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -375,40 +394,39 @@ private fun DockItem(
                 }
             },
         ) {
-            AnimatedContent(
-                targetState = selected,
-                transitionSpec = {
-                    (fadeIn(tween(160)) + scaleIn(initialScale = 0.7f, animationSpec = spring(dampingRatio = 0.55f, stiffness = 700f))) togetherWith
-                        (fadeOut(tween(120)) + scaleOut(targetScale = 0.85f, animationSpec = tween(120)))
+            Box(
+                Modifier.graphicsLayer {
+                    val s = (if (reduced) 1f else 1f + 0.08f * lit()) * pop.value
+                    scaleX = s
+                    scaleY = s
                 },
-                label = "dock-icon",
-            ) { isSelected ->
-                Icon(
-                    imageVector = if (isSelected) destination.selectedIcon else destination.icon,
-                    contentDescription = null,
-                    tint = content,
-                    modifier = Modifier
-                        .size(24.dp)
-                        .graphicsLayer {
-                            scaleX = iconScale
-                            scaleY = iconScale
-                        },
-                )
+            ) {
+                Icon(destination.icon, contentDescription = null, tint = palette.onSurfaceVariant, modifier = Modifier.size(24.dp).graphicsLayer { alpha = 1f - lit() })
+                Icon(destination.selectedIcon, contentDescription = null, tint = palette.onPrimaryContainer, modifier = Modifier.size(24.dp).graphicsLayer { alpha = lit() })
             }
         }
         Spacer(Modifier.height(3.dp))
-        Text(
-            text = destination.label,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                letterSpacing = 0.1.sp,
-            ),
-            color = content,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-        )
+        val label = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, letterSpacing = 0.1.sp)
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = destination.label,
+                style = label.copy(fontWeight = FontWeight.Medium),
+                color = palette.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.graphicsLayer { alpha = 1f - lit() },
+            )
+            Text(
+                text = destination.label,
+                style = label.copy(fontWeight = FontWeight.Bold),
+                color = palette.onPrimaryContainer,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.graphicsLayer { alpha = lit() },
+            )
+        }
     }
 }
 

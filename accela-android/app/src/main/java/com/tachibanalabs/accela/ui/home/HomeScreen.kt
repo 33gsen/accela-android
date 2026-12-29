@@ -13,7 +13,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import com.tachibanalabs.accela.ui.components.LocalDockInsets
+import com.tachibanalabs.accela.ui.components.dockPadding
 import com.tachibanalabs.accela.ui.state.LogLine
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
@@ -211,7 +211,6 @@ fun HomeScreen(
         val topGap = if (landscape) 4.dp else 6.dp
 
         val embedJob = state.homeMode != HomeMode.IDLE && !palcoActive && companionState != null
-        val dockBottom = LocalDockInsets.current.calculateBottomPadding()
         // Whole-surface state morph: idle ⇄ job ⇄ result never hard-cuts. Picking a zip makes
         // the idle hero recede (scale down + fade) while the job surface rises into place; the
         // embedded job screen handles processing → success/error itself, so it keeps one key.
@@ -230,13 +229,13 @@ fun HomeScreen(
                 } else {
                     val towardsIdle = targetState == HomeMode.IDLE.name
                     (fadeIn(tween(260, delayMillis = 70)) +
-                        scaleIn(initialScale = if (towardsIdle) 1.06f else 0.9f, animationSpec = AccelaMotion.morph()) +
+                        scaleIn(initialScale = if (towardsIdle) 1.06f else 0.9f, animationSpec = AccelaMotion.morphScale) +
                         slideInVertically(AccelaMotion.morph()) { if (towardsIdle) -it / 14 else it / 10 }) togetherWith
                         (fadeOut(tween(140)) + scaleOut(targetScale = if (towardsIdle) 0.92f else 1.05f, animationSpec = tween(200)))
                 }
             },
             label = "home-surface",
-            modifier = Modifier.fillMaxSize().padding(bottom = dockBottom),
+            modifier = Modifier.fillMaxSize().dockPadding(),
         ) { key ->
         val jobState = heldJobState
         val shownMode = if (key == "job") state.homeMode else HomeMode.valueOf(key)

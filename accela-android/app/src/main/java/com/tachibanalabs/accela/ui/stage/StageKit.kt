@@ -264,13 +264,13 @@ internal fun StagePhoto(
     Box(
         modifier = modifier
             .stageShared(photoKey(scene.gameKey), StagePhotoShape)
-            .clip(StagePhotoShape)
-            .background(ctx.colors.target.copy(alpha = 0.10f).compositeOver(c.surfaceContainerLow))
-            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)), StagePhotoShape)
             .expressiveClickable(
                 pressedScale = PressDefaults.Row,
                 onClickLabel = tr("Expand photos", "Ampliar fotos"),
-            ) { ctx.onOpenImage(index) },
+                shape = StagePhotoShape,
+            ) { ctx.onOpenImage(index) }
+            .background(ctx.colors.target.copy(alpha = 0.10f).compositeOver(c.surfaceContainerLow))
+            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)), StagePhotoShape),
     ) {
         Crossfade(
             targetState = images[index],
@@ -319,7 +319,7 @@ internal fun <T : Any> StageOverlay(target: T?, content: @Composable (T) -> Unit
                     Modifier.fillMaxSize()
                 } else {
                     Modifier.fillMaxSize().animateEnterExit(
-                        enter = scaleIn(AccelaMotion.morph(), initialScale = 0.88f),
+                        enter = scaleIn(AccelaMotion.morphScale, initialScale = 0.88f),
                         exit = scaleOut(tween(200), targetScale = 0.94f),
                     )
                 },

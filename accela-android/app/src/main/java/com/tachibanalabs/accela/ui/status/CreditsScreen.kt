@@ -3,6 +3,8 @@
 package com.tachibanalabs.accela.ui.status
 
 import com.tachibanalabs.accela.ui.components.expressiveClickable
+import com.tachibanalabs.accela.ui.components.offerLink
+import com.tachibanalabs.accela.ui.components.openLink
 import com.tachibanalabs.accela.ui.components.accelaTopInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -84,7 +86,7 @@ fun CreditsScreen(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
     val palette = MaterialTheme.colorScheme
     val extra = LocalAccelaColors.current
     var taps by remember { mutableIntStateOf(0) }
@@ -166,7 +168,7 @@ fun CreditsScreen(
                 shape = RoundedCornerShape(22.dp),
                 color = palette.primaryContainer.copy(alpha = 0.35f),
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).expressiveClickable {
-                    runCatching { uriHandler.openUri(FAUUX_URL) }
+                    if (!context.openLink(FAUUX_URL)) scope.launch { snackbarHostState.offerLink(context, FAUUX_URL) }
                 },
             ) {
                 Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

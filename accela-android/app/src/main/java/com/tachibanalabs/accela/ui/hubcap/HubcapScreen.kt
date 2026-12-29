@@ -33,7 +33,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -87,6 +86,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import com.tachibanalabs.accela.ui.components.LocalSurfaceVisible
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -115,6 +121,7 @@ import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.tachibanalabs.accela.R
 import com.tachibanalabs.accela.ui.components.AccelaButton
+import com.tachibanalabs.accela.ui.components.coverRatio
 import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
 import com.tachibanalabs.accela.ui.components.AccelaCard
 import com.tachibanalabs.accela.ui.components.AccelaChip
@@ -215,6 +222,8 @@ fun HubcapScreen(
     // the detail (CTA shows ✓), and whether the detail is riding away with the pager.
     var handoffAppId by remember { mutableStateOf<String?>(null) }
     var handingOff by remember { mutableStateOf(false) }
+    // The Search tab was tapped with a game open: the field takes over once the game is back in its card.
+    var editAfterDetail by remember { mutableStateOf(false) }
     val reducedMotion = rememberReducedMotion()
     val haptics = LocalAccelaHaptics.current
     val openDetail: (HubcapResult) -> Unit = { result ->
@@ -222,6 +231,7 @@ fun HubcapScreen(
         focusManager.clearFocus()
         handingOff = false
         handoffAppId = null
+        editAfterDetail = false
         // A stale failure from an earlier visit shouldn't greet the user as "Download failed".
         if (controller.state.value.hubcap.downloadFailureAppId != null) controller.dismissDownloadFailure()
         detailResult = result
@@ -330,6 +340,19 @@ fun HubcapScreen(
     val origin = rememberOriginTracker()
     var fieldFocused by remember { mutableStateOf(false) }
     val clearFocus: () -> Unit = { focusManager.clearFocus() }
+    val fieldState = remember { SearchFieldState(hubcap.query) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(controller, fieldState) {
+        // Straight from the controller, so a frame that is late can never put back a letter already erased.
+        controller.state.map { it.hubcap.query }.distinctUntilChanged().collect(fieldState::follow)
+    }
+    val editSearch: () -> Unit = {
+        fieldState.selectAll()
+        fieldState.focus.requestFocus()
+        // Focus brings it up by itself, except when the field kept the focus and only the keyboard left.
+        keyboard?.show()
+    }
+    var detailCovers by remember { mutableStateOf(false) }
     val mode = SearchModePolicy.resolve(searchIdle = hubcap.searchState == SearchState.IDLE, fieldFocused = fieldFocused)
     val exitToLanding: () -> Unit = {
         clearFocus()
@@ -350,9 +373,17 @@ fun HubcapScreen(
     LaunchedEffect(tabActive) { if (!tabActive) clearFocus() }
 
     LockTabSwipe(detailResult != null || fieldFocused)
-    HideDock(detailResult != null)
+    // Leaving for Home the dock comes back along the way: Home doesn't have to make room for it on arrival.
+    HideDock(detailResult != null && !handingOff)
     OnTabReselect("hubcap") {
-        if (detailResult != null) detailResult = null else if (fieldFocused) clearFocus()
+        when (SearchReselect.of(keySetup = needsKeySetup, detailOpen = detailResult != null, handingOff = handingOff)) {
+            SearchReselect.NONE -> Unit
+            SearchReselect.EDIT -> editSearch()
+            SearchReselect.CLOSE_THEN_EDIT -> {
+                editAfterDetail = true
+                detailResult = null
+            }
+        }
     }
     // Back order: detail → leave the field (keyboard) → leave results → (shell) leave the tab.
     BackHandler(enabled = tabActive && detailResult != null) { detailResult = null }
@@ -408,19 +439,23 @@ fun HubcapScreen(
         }
     }
 
+    // Under a settled game page the search is neither drawn nor animated.
+    val surface = LocalSurfaceVisible.current
+    val searchVisible = remember(surface) { derivedStateOf { surface.value && !detailCovers } }
     Box(modifier = modifier.fillMaxSize().then(origin.hostModifier())) {
+        CompositionLocalProvider(LocalSurfaceVisible provides searchVisible) {
         AnimatedContent(
             targetState = needsKeySetup,
             transitionSpec = {
                 if (reducedMotion) {
                     fadeIn(tween(90)) togetherWith fadeOut(tween(60))
                 } else {
-                    (fadeIn(tween(260, delayMillis = 80)) + scaleIn(initialScale = 0.96f, animationSpec = AccelaMotion.morph())) togetherWith
+                    (fadeIn(tween(260, delayMillis = 80)) + scaleIn(initialScale = 0.96f, animationSpec = AccelaMotion.morphScale)) togetherWith
                         (fadeOut(tween(140)) + scaleOut(targetScale = 1.03f))
                 }
             },
             label = "hubcap-key-morph",
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (detailCovers) 0f else 1f },
         ) { keySetup ->
             if (keySetup) {
                 HubcapConnect(
@@ -468,6 +503,8 @@ fun HubcapScreen(
                     palcoActive = palcoActive,
                     selectedAppId = selectedAppId,
                     origin = origin,
+                    fieldState = fieldState,
+                    fieldFocused = fieldFocused,
                     onFieldFocusChange = { fieldFocused = it },
                     clearFocus = clearFocus,
                     onSelect = { selectedAppId = it.appId },
@@ -485,13 +522,25 @@ fun HubcapScreen(
             }
         }
 
+        }
+
         // The tapped cover *becomes* the amplified detail (container transform), and shrinks back.
         ContainerTransform(
             target = detail,
             originBounds = origin.origin,
             containerColor = palette.background,
             originCorner = 22.dp,
+            card = origin,
             releaseInstantly = DownloadHandoffPolicy.releaseWithoutCollapse(handingOff),
+            onCovered = {
+                detailCovers = it
+                if (!it) origin.refresh()
+            },
+            onReleased = {
+                origin.release()
+                if (editAfterDetail && tabActive) editSearch()
+                editAfterDetail = false
+            },
         ) { shown ->
             // Installed → its build and update state come along, live (same mapping as the Companion).
             val focus = state.withVersion(shown.toPalcoFocus())
@@ -859,7 +908,6 @@ internal fun HubcapBody(
 @Composable
 private fun HubcapLoading() {
     val palette = MaterialTheme.colorScheme
-    val extra = LocalAccelaColors.current
     Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
@@ -872,12 +920,6 @@ private fun HubcapLoading() {
                 style = MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp),
                 color = palette.onSurfaceVariant,
             )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = "GET /library",
-                style = MaterialTheme.typography.monoSmall.copy(fontSize = 10.5.sp),
-                color = extra.dimText,
-            )
         }
         repeat(3) { index ->
             Surface(
@@ -889,7 +931,7 @@ private fun HubcapLoading() {
                     Box(
                         modifier = Modifier
                             .width(140.dp)
-                            .height(72.dp)
+                            .coverRatio()
                             .clip(RoundedCornerShape(16.dp))
                             .background(palette.surfaceContainerHigh)
                             .tonalPlaceholder(palette.primary, 0.14f),
@@ -959,7 +1001,7 @@ internal fun HubcapGameCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
+                    .coverRatio()
                     .background(palette.surfaceContainerLowest),
             ) {
                 ResultCover(
@@ -1035,7 +1077,7 @@ internal fun HubcapGameCard(
     }
 }
 
-/** Phone loading placeholder shaped like [HubcapGameCard] (cover 16:9 + title line). */
+/** Phone loading placeholder shaped like [HubcapGameCard] (cover + title line). */
 @Composable
 internal fun HubcapCardSkeleton() {
     val palette = MaterialTheme.colorScheme
@@ -1048,7 +1090,7 @@ internal fun HubcapCardSkeleton() {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
+                    .coverRatio()
                     .background(palette.surfaceContainerHigh)
                     .tonalPlaceholder(palette.primary, 0.12f),
             )
@@ -1124,7 +1166,7 @@ private fun HubcapResultCard(
                 Box(
                     modifier = Modifier
                         .width(140.dp)
-                        .height(74.dp)
+                        .coverRatio()
                         .clip(RoundedCornerShape(16.dp))
                         .background(palette.surfaceContainerLowest),
                 ) {

@@ -2,15 +2,11 @@ package com.tachibanalabs.accela.ui.hubcap
 
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import com.tachibanalabs.accela.data.HUBCAP_SITE_HOST
-import com.tachibanalabs.accela.data.HUBCAP_SITE_URL
 import com.tachibanalabs.accela.data.normalizeApiKey
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.state.HubcapErrorKind
 import com.tachibanalabs.accela.ui.state.TestState
-import com.tachibanalabs.accela.util.startOnMainDisplay
 
 /** The two states of the connect surface: what Hubcap is, and the key itself. */
 internal enum class ConnectStep { INTRO, KEY }
@@ -104,10 +100,6 @@ internal object HubcapCopy {
     fun savedUntested(reason: String?) = tr("Key saved, not tested yet.", "Chave salva, ainda não testada.") +
         if (reason.isNullOrBlank()) "" else " ${reason.trimEnd('.')}."
 
-    fun noBrowser() = tr("No browser could open $HUBCAP_SITE_HOST", "Nenhum navegador conseguiu abrir $HUBCAP_SITE_HOST")
-    fun copyLink() = tr("Copy link", "Copiar link")
-    fun linkCopied() = tr("Link copied", "Link copiado")
-
     fun accountIntro() = tr(
         "Hubcap is a separate website with a catalogue of PC games and their files. ACCELA searches and downloads from it with your own key.",
         "O Hubcap é um site separado, com um catálogo de jogos de PC e seus arquivos. O ACCELA busca e baixa dele com a sua própria chave.",
@@ -123,10 +115,6 @@ internal object HubcapCopy {
         "Para buscar jogos é preciso uma chave do Hubcap. A aba Buscar mostra como conseguir uma, e um .zip funciona sem ela. Permissões e pasta podem ser revistas depois em Ajustes.",
     )
 }
-
-/** Opens the Hubcap site in the browser, always on the main display. False when nothing can open it. */
-internal fun Context.openHubcapSite(): Boolean =
-    startOnMainDisplay(Intent(Intent.ACTION_VIEW, Uri.parse(HUBCAP_SITE_URL)))
 
 /** Read only when the user taps Paste: Android tells the user every time an app reads the clipboard. */
 internal fun Context.copiedHubcapKey(): String? = runCatching {

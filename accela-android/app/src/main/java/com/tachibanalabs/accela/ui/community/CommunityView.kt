@@ -2,7 +2,6 @@ package com.tachibanalabs.accela.ui.community
 
 import com.tachibanalabs.accela.data.community.CommunityDevice
 import com.tachibanalabs.accela.data.community.CommunityFailure
-import com.tachibanalabs.accela.data.community.CommunityGame
 import com.tachibanalabs.accela.data.community.CommunityReport
 import com.tachibanalabs.accela.data.community.CommunityVerdict
 import com.tachibanalabs.accela.data.community.EmuReadyApi
@@ -164,10 +163,31 @@ internal fun failureText(failure: CommunityFailure?): String = when (failure) {
     else -> tr("Community data is unavailable right now.", "Dados da comunidade indisponíveis agora.")
 }
 
-/** "56 reports" / "Showing 50 of 312 reports". */
-internal fun listCaption(game: CommunityGame): String {
-    val loaded = game.reports.size
-    return if (loaded >= game.total) reportCount(game.total) else tr("Showing $loaded of ${game.total} reports", "Mostrando $loaded de ${game.total} relatos")
+/** "56 reports" / "50 reports loaded": how many more are about PC is only known once they arrive. */
+internal fun listCaption(focus: CommunityFocus): String {
+    val n = focus.state.game?.reports?.size ?: 0
+    return when {
+        !focus.partial -> reportCount(n)
+        n == 1 -> tr("1 report loaded", "1 relato carregado")
+        else -> tr("$n reports loaded", "$n relatos carregados")
+    }
+}
+
+/** The way into the page. */
+internal fun openListLabel(focus: CommunityFocus): String {
+    val n = focus.state.game?.reports?.size ?: 0
+    return when {
+        focus.partial -> tr("See the reports", "Ver os relatos")
+        n == 1 -> tr("See the report", "Ver o relato")
+        else -> tr("See all $n reports", "Ver os $n relatos")
+    }
+}
+
+/** Nothing to show, and what exactly is known about it. */
+internal fun emptyText(focus: CommunityFocus): String = when {
+    focus.partial -> tr("No PC reports among the ones loaded so far.", "Nenhum relato de PC entre os carregados até agora.")
+    focus.otherPlatforms -> tr("Nobody has reported the PC version yet.", "Ninguém relatou a versão de PC ainda.")
+    else -> tr("No community reports yet.", "Sem relatos da comunidade ainda.")
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -68,6 +68,7 @@ import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
 import com.tachibanalabs.accela.ui.components.AccelaProgressBar
 import com.tachibanalabs.accela.ui.components.SettingSwitchRow
 import com.tachibanalabs.accela.ui.components.SettingValueRow
+import com.tachibanalabs.accela.ui.components.openLink
 import com.tachibanalabs.accela.ui.i18n.AppLanguage
 import com.tachibanalabs.accela.ui.i18n.AppText
 import com.tachibanalabs.accela.ui.i18n.tr
@@ -78,7 +79,6 @@ import com.tachibanalabs.accela.ui.theme.AccelaMotion
 import com.tachibanalabs.accela.ui.theme.LocalAccelaColors
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import com.tachibanalabs.accela.ui.update.NoteLine
-import com.tachibanalabs.accela.ui.update.openUrl
 
 /** Settings → Updates: one card that morphs through the whole update, then the choices around it. */
 @Composable
@@ -92,7 +92,7 @@ internal fun UpdatesSection(
     val updater = controller.appUpdate
     val settings = state.settings
     fun open(url: String, fallback: String? = null) {
-        if (!context.openUrl(url) && (fallback == null || !context.openUrl(fallback))) {
+        if (!context.openLink(url) && (fallback == null || !context.openLink(fallback))) {
             notify(tr("No app can open this link", "Nenhum app consegue abrir este link"))
         }
     }

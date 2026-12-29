@@ -2,6 +2,7 @@ package com.tachibanalabs.accela.bridge
 
 import com.tachibanalabs.accela.ui.i18n.tr
 import android.content.Context
+import com.tachibanalabs.accela.data.CompatibilityProbe
 import com.tachibanalabs.accela.ui.library.GoldbergBridge
 import com.tachibanalabs.accela.ui.library.LibraryGameUi
 import com.tachibanalabs.accela.ui.library.LibraryOpResult
@@ -11,14 +12,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Goldberg manual (Aplicar/Remover) via motor embutido — o mesmo `accela goldberg --apply|--remove`
- * que o pipeline automático usa após o download.
- *
- * O Goldberg automático já roda em `RealEngineBridge.run()` (padrão ON em Ajustes). Este bridge
- * existe para o botão "Aplicar/Remover Goldberg" na Biblioteca (jogos antigos/sem meta, ou para
- * restaurar os originais `.valve`).
+ * Aplicar/remover o Goldberg à mão, pelo motor embutido: o mesmo `accela goldberg --apply|--remove`
+ * que todo download roda sozinho. Na Biblioteca é o "Aplicar correção" (jogos de antes disso) e o
+ * "Remover correção", que devolve os originais `.valve`.
  */
 class EngineGoldbergBridge(
     private val appContext: Context,
@@ -30,6 +29,10 @@ class EngineGoldbergBridge(
     override suspend fun remove(game: LibraryGameUi): LibraryOpResult = run(game, apply = false)
 
     private suspend fun run(game: LibraryGameUi, apply: Boolean): LibraryOpResult = withContext(Dispatchers.IO) {
+        // Outlives the screen that asked: a Library opened meanwhile must not start a second one.
+        if (!running.add(game.path)) {
+            return@withContext LibraryOpResult.Failed(tr("${game.name} is still being changed. Try again in a moment.", "${game.name} ainda está sendo alterado. Tente daqui a pouco."))
+        }
         try {
             val dir = File(game.path)
             if (!dir.isDirectory) {
@@ -37,13 +40,7 @@ class EngineGoldbergBridge(
             }
             if (apply) {
                 // Sem steam_api* não há o que aplicar — mensagem honesta em vez de "sucesso" vazio.
-                val hasSteamApi = dir.walkTopDown().maxDepth(5).any { f ->
-                    f.isFile && (f.name.startsWith("steam_api", ignoreCase = true) &&
-                        (f.name.endsWith(".dll", true) || f.name.endsWith(".so", true)))
-                }
-                if (!hasSteamApi) {
-                    return@withContext LibraryOpResult.Failed(EngineCopy.nothingExtra())
-                }
+                if (!CompatibilityProbe.of(dir).fixable) return@withContext LibraryOpResult.Failed(EngineCopy.nothingExtra())
             }
             val eng = assets.ensure()
             val args = ArrayList<String>().apply {
@@ -79,6 +76,14 @@ class EngineGoldbergBridge(
             if (rc != 0 || doneLine == null) {
                 return@withContext LibraryOpResult.Failed(couldNot(apply) + tr(" (code $rc)", " (código $rc)"))
             }
+            // The engine also ends well when it found nothing to change.
+            val changed = runCatching { JSONObject(doneLine).optBoolean(if (apply) "goldberg_applied" else "goldberg_removed", true) }.getOrDefault(true)
+            if (!changed) {
+                return@withContext LibraryOpResult.Failed(
+                    if (apply) EngineCopy.nothingExtra()
+                    else tr("There are no original files to bring back for ${game.name}.", "Não há arquivos originais para devolver em ${game.name}."),
+                )
+            }
             updateMeta(dir, apply)
             if (apply) {
                 LibraryOpResult.Ok(tr("Compatibility applied to ${game.name}. The original files were kept.", "Compatibilidade aplicada em ${game.name}. Os arquivos originais foram guardados."))
@@ -87,6 +92,8 @@ class EngineGoldbergBridge(
             }
         } catch (t: Throwable) {
             LibraryOpResult.Failed(EngineCopy.scrub(t.message?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName))
+        } finally {
+            running.remove(game.path)
         }
     }
 
@@ -108,5 +115,10 @@ class EngineGoldbergBridge(
             obj.put("updated_at", Instant.now().toString())
             metaFile.writeText(obj.toString(2))
         }
+    }
+
+    private companion object {
+        /** Folders being changed right now, in the whole process. */
+        val running: MutableSet<String> = ConcurrentHashMap.newKeySet()
     }
 }

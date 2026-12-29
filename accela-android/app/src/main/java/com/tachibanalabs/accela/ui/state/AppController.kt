@@ -34,6 +34,9 @@ import com.tachibanalabs.accela.ui.stage.StageDisplays
 import com.tachibanalabs.accela.ui.theme.AccentPreset
 import com.tachibanalabs.accela.ui.theme.ThemeMode
 import com.tachibanalabs.accela.service.AccelaDownloads
+import com.tachibanalabs.accela.service.AccelaSound
+import com.tachibanalabs.accela.service.AccelaSounds
+import com.tachibanalabs.accela.service.SoundPolicy
 import com.tachibanalabs.accela.service.DownloadControl
 import com.tachibanalabs.accela.service.ProgressNotice
 import com.tachibanalabs.accela.service.ProgressNoticeGate
@@ -82,6 +85,9 @@ class AppController(
     /** Console lines, apart from [state]: a chatty engine must not redraw the screens around it. */
     private val logBuffer = LogBuffer(scope)
     val logs: StateFlow<List<LogLine>> = logBuffer.lines
+
+    /** Main thread only, like everything that starts or ends a job. */
+    private val sounds = AccelaSounds(appContext)
 
     private val progressNotices = ProgressNoticeGate(clock = SystemClock::elapsedRealtime)
 
@@ -178,6 +184,7 @@ class AppController(
         runJob?.cancel()
         searchJob?.cancel()
         AccelaDownloads.stop(appContext)
+        sounds.onBackground()
         backend.dispose()
         scope.cancel()
     }
@@ -506,6 +513,7 @@ class AppController(
             fileName = started.fileName,
             notificationsEnabled = startSettings.notificationsEnabled,
         )
+        sounds.play(AccelaSound.ENTER, startSettings.soundEnabled)
         runJob = scope.launch {
             try {
                 engine.run(started, _state.value.settings, nextQueuedName)
@@ -587,6 +595,7 @@ class AppController(
                         )
                     }
                     val stNow = _state.value
+                    val played = sounds.play(AccelaSound.LEAVE, stNow.settings.soundEnabled)
                     AccelaDownloads.finish(
                         context = appContext,
                         jobId = jobId,
@@ -594,7 +603,7 @@ class AppController(
                         success = true,
                         message = if (finished.isUpdate) finished.doneLabel else tr("Saved to ${event.destination}", "Salvo em ${event.destination}"),
                         notificationsEnabled = stNow.settings.notificationsEnabled,
-                        soundEnabled = stNow.settings.soundEnabled,
+                        soundEnabled = SoundPolicy.notificationSound(stNow.settings.soundEnabled, played),
                     )
                 }
                 if (finished?.isUpdate == true) updates.onGameUpdated(finished.destinationOverride ?: event.destination)
@@ -622,6 +631,7 @@ class AppController(
                         )
                     }
                     val stNow = _state.value
+                    val played = sounds.play(AccelaSound.LEAVE, stNow.settings.soundEnabled)
                     AccelaDownloads.finish(
                         context = appContext,
                         jobId = jobId,
@@ -629,7 +639,7 @@ class AppController(
                         success = false,
                         message = "${event.title}: ${event.message}",
                         notificationsEnabled = stNow.settings.notificationsEnabled,
-                        soundEnabled = stNow.settings.soundEnabled,
+                        soundEnabled = SoundPolicy.notificationSound(stNow.settings.soundEnabled, played),
                     )
                 }
                 // Failed jobs never count as installed; the bridge removes the partial folder in
@@ -1266,7 +1276,21 @@ class AppController(
 
     fun setNotifications(enabled: Boolean) = updateSettings { it.copy(notificationsEnabled = enabled) }
 
-    fun setSound(enabled: Boolean) = updateSettings { it.copy(soundEnabled = enabled) }
+    fun setSound(enabled: Boolean) {
+        updateSettings { it.copy(soundEnabled = enabled) }
+        // Turning it on answers with the sound itself.
+        if (enabled) sounds.play(AccelaSound.ENTER, enabled = true) else sounds.stop()
+    }
+
+    fun onForeground() {
+        sounds.onForeground()
+        appUpdate.onForeground()
+    }
+
+    fun onBackground() {
+        sounds.onBackground()
+        appUpdate.onBackground()
+    }
 
     fun setShowLogs(enabled: Boolean) = updateSettings { it.copy(showLogs = enabled) }
 
@@ -1295,7 +1319,11 @@ class AppController(
 
     fun resetSettings() {
         scope.launch {
-            backend.updateSettings { AppSettings(recentSearches = it.recentSearches, sonicUnlocked = it.sonicUnlocked) }
+            val before = _state.value.settings
+            val after = backend.updateSettings { it.restoredDefaults() }
+            if (!before.notifyUpdates) appUpdate.onNotifyChanged(after.notifyUpdates)
+            // The default folder has its own games.
+            if (before.destination != after.destination) refreshLibrary()
             appendLog("core.settings", LogLevel.INFO, "Ajustes restaurados para o padrão")
         }
     }

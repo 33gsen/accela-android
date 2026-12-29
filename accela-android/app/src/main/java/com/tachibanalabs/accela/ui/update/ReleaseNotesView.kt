@@ -3,8 +3,6 @@
 package com.tachibanalabs.accela.ui.update
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +42,6 @@ import com.tachibanalabs.accela.data.update.NotePart
 import com.tachibanalabs.accela.data.update.NoteSpan
 import com.tachibanalabs.accela.data.update.ReleaseNotes
 import com.tachibanalabs.accela.ui.home.listShape
-import com.tachibanalabs.accela.util.startOnMainDisplay
 
 /** Release notes as a page to read: headings, running text and one tile per change. */
 @Composable
@@ -73,7 +70,6 @@ internal fun NotesStory(markdown: String, onOpenUrl: (String) -> Unit, modifier:
         }
     }
 }
-
 @Composable
 private fun NoteTile(item: NoteItem, shape: RoundedCornerShape, onOpenUrl: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -125,5 +121,3 @@ private fun annotated(spans: List<NoteSpan>, accent: Color, onOpenUrl: (String) 
         }
     }
 }
-
-internal fun Context.openUrl(url: String): Boolean = startOnMainDisplay(Intent(Intent.ACTION_VIEW, Uri.parse(url)))

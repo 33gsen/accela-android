@@ -5,6 +5,28 @@ User-facing release notes live under [`release/notes/`](release/notes/). Each Gi
 in its body and in `latest.json` (English and Português). The app bundles the current version's notes for
 its What's New screen, so every release must include them.
 
+## 1.6.2
+
+- **Apply fix for older games.** The Library menu and game page offer Apply fix and Remove fix for
+  games missing compatibility. A short warning says the fix replaces the game's Steam DLL and keeps
+  the originals; new downloads still apply it automatically.
+- **Community reports for PC games.** Console emulators no longer appear in the runner list or
+  affect the verdict.
+- **A shorter Settings.** Battery, permissions and first-run setup rows disappear once handled,
+  System goes away when nothing is pending, and the Community data switch moved to Settings → About.
+- **Search on Thor.** The keyboard no longer covers the Search animation; tapping Search again while
+  a game is open focuses the field and opens the keyboard, and dragging results closes it.
+- **Game cards become pages.** Opening a game from Search or the Library turns the card into the page
+  and back, with no empty dark panel; the Library's featured card and "View details" use the same
+  animation, and reopened games no longer rebuild their gallery and trailer mid-move.
+- **Dock, covers, sounds, About.** The dock indicator stays put while dragging; covers use the wide
+  header shape; ACCELA sounds play at download start and end, respecting silent and Do Not Disturb.
+  Settings → About has the Discord link and early-stage note; resetting settings keeps the Hubcap key
+  and recent searches; links without an app offer to copy the address.
+- Fixes a few smaller issues from 1.6.1.
+
+Full notes: [English](release/notes/1.6.2.en.md) · [Português](release/notes/1.6.2.pt-BR.md).
+
 ## 1.6.1
 
 - **Updates on screen.** A new version opens its own page with the notes and the download and install

@@ -116,8 +116,8 @@ android {
         applicationId = "com.tachibanalabs.accela"
         minSdk = 26
         targetSdk = accelaTargetSdk
-        versionCode = 17
-        versionName = "1.6.1"
+        versionCode = 18
+        versionName = "1.6.2"
         vectorDrawables.useSupportLibrary = true
         buildConfigField("int", "TARGET_SDK", "$accelaTargetSdk")
         buildConfigField("boolean", "SAFE_MODE", "$accelaSafeMode")

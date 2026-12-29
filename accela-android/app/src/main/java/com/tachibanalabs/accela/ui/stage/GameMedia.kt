@@ -2,10 +2,8 @@
 
 package com.tachibanalabs.accela.ui.stage
 
-import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
-import android.net.Uri
 import android.view.TextureView
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -69,6 +67,9 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 import com.tachibanalabs.accela.R
+import com.tachibanalabs.accela.ui.components.LinkCopy
+import com.tachibanalabs.accela.ui.components.copyText
+import com.tachibanalabs.accela.ui.components.openLink
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
 import com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics
@@ -118,13 +119,20 @@ object GameMediaRepository {
     private val failed = ConcurrentHashMap.newKeySet<String>()
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
-    /** Tolerant fetch; returns null when Steam has no entry / network fails. Never throws. */
-    suspend fun load(appId: String?, language: AppLanguage = AppText.language): GameMedia? {
+    private fun keyOf(appId: String?, language: AppLanguage): String? {
         val id = appId?.trim().orEmpty()
         if (id.isEmpty() || !id.all { it.isDigit() }) return null
-        val lang = if (language == AppLanguage.PT_BR) "portuguese" else "english"
+        return "$id:${if (language == AppLanguage.PT_BR) "portuguese" else "english"}"
+    }
+
+    /** What an earlier visit already fetched (memory only): a game opened again is complete at once. */
+    fun peek(appId: String?, language: AppLanguage = AppText.language): GameMedia? = keyOf(appId, language)?.let { cache[it] }
+
+    /** Tolerant fetch; returns null when Steam has no entry / network fails. Never throws. */
+    suspend fun load(appId: String?, language: AppLanguage = AppText.language): GameMedia? {
+        val key = keyOf(appId, language) ?: return null
+        val (id, lang) = key.split(':')
         val cc = if (language == AppLanguage.PT_BR) "br" else "us"
-        val key = "$id:$lang"
         cache[key]?.let { return it }
         if (key in failed) return null
         return withContext(Dispatchers.IO) {
@@ -400,15 +408,17 @@ fun TrailerOverlay(
                         color = Color.White,
                     )
                     Spacer(Modifier.height(14.dp))
+                    var copied by remember(url) { mutableStateOf(false) }
                     FilledTonalButton(
                         onClick = {
                             haptics.perform(AccelaHaptic.Tap)
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            if (!context.openLink(url)) {
+                                copyText(context, url)
+                                copied = true
                             }
                         },
                         shapes = ButtonDefaults.shapes(),
-                    ) { Text(tr("Open in browser", "Abrir no navegador")) }
+                    ) { Text(if (copied) LinkCopy.copied() else tr("Open in browser", "Abrir no navegador")) }
                 }
             } else {
                 Box(

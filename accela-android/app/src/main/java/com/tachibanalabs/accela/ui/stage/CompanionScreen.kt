@@ -133,11 +133,12 @@ fun CompanionScreen(
     }?.takeIf { it.isNotBlank() } ?: steamHeaderOf(appId)
 
     // Steam appdetails (description, screenshots, trailer), kept while the same game goes through
-    // focus → depots → download → result.
-    var media by remember(appId) { mutableStateOf<GameMedia?>(null) }
-    var mediaLoading by remember(appId) { mutableStateOf(appId != null) }
+    // focus → depots → download → result. A game seen before has it from the first frame: arriving one
+    // frame later, it rebuilt the gallery and the actions in the middle of the page's entrance.
+    var media by remember(appId) { mutableStateOf(GameMediaRepository.peek(appId)) }
+    var mediaLoading by remember(appId) { mutableStateOf(appId != null && media == null) }
     LaunchedEffect(appId, AppText.language) {
-        mediaLoading = appId != null
+        mediaLoading = appId != null && GameMediaRepository.peek(appId) == null
         media = if (appId != null) GameMediaRepository.load(appId, AppText.language) else null
         mediaLoading = false
     }
@@ -334,8 +335,8 @@ private data class LightboxRequest(val gameKey: String?, val title: String, val 
 @Composable
 private fun rememberStageColors(source: String?, owner: String?, reduced: Boolean): StageColors {
     val c = MaterialTheme.colorScheme
-    var palette by remember { mutableStateOf<CoverPalette?>(null) }
-    var paletteOwner by remember { mutableStateOf<String?>(null) }
+    var palette by remember { mutableStateOf(CoverPaletteRepository.peek(source)) }
+    var paletteOwner by remember { mutableStateOf(if (palette != null) owner else null) }
     LaunchedEffect(source, owner) {
         val loaded = CoverPaletteRepository.peek(source) ?: if (!source.isNullOrBlank()) {
             // Fast swipes skip intermediate photos instead of decoding every one of them.
@@ -432,13 +433,13 @@ private fun AnimatedContentTransitionScope<CompanionScene>.stageTransition(reduc
             (fadeIn(tween(320, delayMillis = 80)) + slideInVertically(AccelaMotion.morph()) { it / 10 }) togetherWith
                 (fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.97f))
         StageMotionKind.REST ->
-            (fadeIn(tween(360, delayMillis = 140)) + scaleIn(AccelaMotion.morph(), initialScale = 1.03f)) togetherWith
+            (fadeIn(tween(360, delayMillis = 140)) + scaleIn(AccelaMotion.morphScale, initialScale = 1.03f)) togetherWith
                 (fadeOut(tween(200)) + slideOutVertically(tween(260)) { it / 14 })
         StageMotionKind.BROWSE ->
             (fadeIn(tween(260, delayMillis = 60)) + slideInHorizontally(AccelaMotion.morph()) { it / 9 }) togetherWith
                 (fadeOut(tween(140)) + slideOutHorizontally(tween(200)) { -it / 14 })
         StageMotionKind.SWITCH ->
-            (fadeIn(tween(300, delayMillis = 80)) + scaleIn(AccelaMotion.morph(), initialScale = 0.96f)) togetherWith
+            (fadeIn(tween(300, delayMillis = 80)) + scaleIn(AccelaMotion.morphScale, initialScale = 0.96f)) togetherWith
                 (fadeOut(tween(160)) + scaleOut(tween(200), targetScale = 1.02f))
     }
     return transform using size
@@ -517,7 +518,7 @@ private fun StageTopBar(scene: CompanionScene, ctx: StageContext, chrome: StageC
                 if (reduced) {
                     fadeIn(tween(90)) togetherWith fadeOut(tween(60))
                 } else {
-                    (fadeIn(tween(200, delayMillis = 60)) + scaleIn(AccelaMotion.morph(), initialScale = 0.86f)) togetherWith
+                    (fadeIn(tween(200, delayMillis = 60)) + scaleIn(AccelaMotion.morphScale, initialScale = 0.86f)) togetherWith
                         (fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.92f)) using SizeTransform(clip = false)
                 }
             },

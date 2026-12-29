@@ -30,6 +30,8 @@ data class LibraryUpdates(
     val finishedJobId: String? = null,
     /** The engine can answer now (installed, and not busy with a download). */
     val canCheck: Boolean = false,
+    /** A download or update is writing game files right now. */
+    val jobRunning: Boolean = false,
     /** Why the last update job stopped halfway, by game folder (until it is retried or dismissed). */
     val stopped: Map<String, UpdateFailure> = emptyMap(),
 ) {
@@ -41,7 +43,7 @@ data class LibraryUpdates(
         failure = ui.failures[path] ?: stopped[path]?.takeIf { ui.version(path)?.available != null },
     )
 
-    /** The game's files are about to change or changing: no delete, no Goldberg toggle. */
+    /** The game's files are about to change or changing: no delete, no compatibility fix. */
     fun locked(path: String): Boolean = path in jobs || ui.preparing?.path == path
 
     companion object {
@@ -49,6 +51,7 @@ data class LibraryUpdates(
             ui = state.updates,
             jobs = state.jobs.versionJobs().associateBy { it.destinationOverride.orEmpty() },
             canCheck = state.engine.available && !state.hasActive,
+            jobRunning = state.hasActive,
             finishedJobId = state.lastFinished?.takeIf { it.status == JobStatus.DONE }?.id,
             stopped = stoppedBy(state.lastFinished),
         )

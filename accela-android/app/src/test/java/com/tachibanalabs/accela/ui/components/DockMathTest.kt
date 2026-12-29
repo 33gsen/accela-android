@@ -71,4 +71,12 @@ class DockMathTest {
         assertFalse(TabSwipePolicy.enabled(secondaryRouteOpen = false, pageLocks = 0, imeVisible = true, dockScrubbing = false))
         assertFalse(TabSwipePolicy.enabled(secondaryRouteOpen = false, pageLocks = 0, imeVisible = false, dockScrubbing = true))
     }
+
+    @Test
+    fun `a dock item is lit under the pill and off one tab away`() {
+        assertEquals(1f, DockMath.lit(2, 2f), 1e-3f)
+        assertEquals(0f, DockMath.lit(1, 2f), 1e-3f)
+        assertEquals(0.5f, DockMath.lit(1, 1.5f), 1e-3f)
+        assertEquals("two neighbours always add up to one", 1f, DockMath.lit(1, 1.3f) + DockMath.lit(2, 1.3f), 1e-3f)
+    }
 }

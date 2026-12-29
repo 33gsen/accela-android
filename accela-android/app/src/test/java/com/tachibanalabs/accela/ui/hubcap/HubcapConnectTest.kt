@@ -5,6 +5,7 @@ import com.tachibanalabs.accela.data.HUBCAP_SITE_HOST
 import com.tachibanalabs.accela.data.HUBCAP_SITE_URL
 import com.tachibanalabs.accela.data.HubcapException
 import com.tachibanalabs.accela.data.toHubcapFailure
+import com.tachibanalabs.accela.ui.components.LinkCopy
 import com.tachibanalabs.accela.ui.i18n.AppLanguage
 import com.tachibanalabs.accela.ui.i18n.AppText
 import com.tachibanalabs.accela.ui.state.HubcapErrorKind
@@ -93,8 +94,8 @@ class HubcapConnectTest {
         HubcapCopy.introTitle(), HubcapCopy.introBody(), HubcapCopy.openSite(), HubcapCopy.openHubcap(), HubcapCopy.haveKey(),
         HubcapCopy.chooseZip(), HubcapCopy.zipNote(), HubcapCopy.keyTitle(), HubcapCopy.keyBody(), HubcapCopy.keyPlaceholder(),
         HubcapCopy.pasteKey(), HubcapCopy.paste(), HubcapCopy.saveAndTest(), HubcapCopy.testing(), HubcapCopy.rejected(),
-        HubcapCopy.nothingToPaste(), HubcapCopy.connected(null), HubcapCopy.savedUntested(null), HubcapCopy.noBrowser(),
-        HubcapCopy.copyLink(), HubcapCopy.linkCopied(), HubcapCopy.accountIntro(), HubcapCopy.accountHowTo(),
+        HubcapCopy.nothingToPaste(), HubcapCopy.connected(null), HubcapCopy.savedUntested(null), LinkCopy.noBrowser(HUBCAP_SITE_URL),
+        LinkCopy.copy(), LinkCopy.copied(), HubcapCopy.accountIntro(), HubcapCopy.accountHowTo(),
         HubcapCopy.accountSiteNote(), HubcapCopy.firstRunNote(),
         HubcapException.MissingApiKey().toHubcapFailure().let { "${it.title} ${it.body}" },
         HubcapException.Unauthorized().toHubcapFailure().let { "${it.title} ${it.body}" },

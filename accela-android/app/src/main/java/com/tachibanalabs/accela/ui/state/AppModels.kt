@@ -298,6 +298,10 @@ data class AppSettings(
         AccentPreset.entries.firstOrNull { it.hex.equals(accentColor, ignoreCase = true) || it.name.equals(accentColor, ignoreCase = true) }
             ?: AccentPreset.ROSE_LAIN
 
+    /** "Restore default settings": preferences go back, what belongs to the user stays. */
+    fun restoredDefaults(): AppSettings =
+        AppSettings(hubcapApiKey = hubcapApiKey, recentSearches = recentSearches, sonicUnlocked = sonicUnlocked)
+
     /** Never leak the key through logs/toString. */
     fun maskedKey(): String {
         val k = hubcapApiKey

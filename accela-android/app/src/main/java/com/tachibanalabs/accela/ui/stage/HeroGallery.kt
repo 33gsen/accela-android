@@ -52,7 +52,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -190,9 +189,8 @@ internal fun HeroPhotos(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(if (fillHeight) minOf(boxWidth / minAspect, boxHeight) else natural)
-                            .clip(shape)
-                            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), shape)
-                            .expressiveClickable(pressedScale = PressDefaults.Row, onClickLabel = tr("Expand", "Ampliar")) { onOpenImage(0) },
+                            .expressiveClickable(pressedScale = PressDefaults.Row, onClickLabel = tr("Expand", "Ampliar"), shape = shape) { onOpenImage(0) }
+                            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), shape),
                     ) { images.firstOrNull()?.let { photo(it) } }
                 }
                 PhotoMode.MANY -> {
@@ -290,8 +288,7 @@ internal fun GlidePill(label: String, icon: ImageVector = Icons.Rounded.ExpandMo
     val c = MaterialTheme.colorScheme
     Row(
         modifier = modifier
-            .expressiveClickable(pressedScale = PressDefaults.Chip, haptic = AccelaHaptic.Expand, onClick = onClick)
-            .clip(PillShape)
+            .expressiveClickable(pressedScale = PressDefaults.Chip, haptic = AccelaHaptic.Expand, shape = PillShape, onClick = onClick)
             .background(c.surfaceContainerHigh.copy(alpha = 0.78f))
             .height(40.dp)
             .padding(start = 16.dp, end = 10.dp),
