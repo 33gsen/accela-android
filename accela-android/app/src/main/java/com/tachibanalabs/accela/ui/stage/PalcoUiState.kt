@@ -4,7 +4,6 @@ import com.tachibanalabs.accela.ui.library.UpdateView
 import com.tachibanalabs.accela.ui.state.CommunityFocus
 import com.tachibanalabs.accela.ui.theme.AccentPreset
 import com.tachibanalabs.accela.ui.theme.ThemeMode
-import java.util.Locale
 
 /**
  * State model for the **Palco ACCELA** — the app's "window on the Wired" rendered on the AYN Thor
@@ -293,44 +292,12 @@ data class PalcoUiState(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Formatting helpers shared by the Palco and the secondary screens (pt-BR: comma decimals).
+// Formatting helpers shared by the Palco and the secondary screens.
 // ---------------------------------------------------------------------------------------------
 
-private val ptBr: Locale = Locale.forLanguageTag("pt-BR")
+fun formatBytes(bytes: Long): String = com.tachibanalabs.accela.data.formatBytes(bytes)
 
-/** "0,95 GB" / "18,4 MB" / "512 KB" — human bytes with pt-BR decimal comma. */
-fun formatBytes(bytes: Long): String {
-    if (bytes <= 0L) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
-    var value = bytes.toDouble()
-    var unit = 0
-    while (value >= 1024.0 && unit < units.lastIndex) {
-        value /= 1024.0
-        unit++
-    }
-    // Size convention of the ACCELA mockups ("0,95 GB"): once we are in MB and the value is
-    // close to a gigabyte (≥ 900 MB), step up to GB with two decimals ("973 MB" -> "0,95 GB").
-    if (unit == 2 && value >= 900.0) {
-        value /= 1024.0
-        unit = 3
-    }
-    return when {
-        unit == 0 -> "${value.toLong()} B"
-        value >= 100.0 -> String.format(ptBr, "%.0f %s", value, units[unit])
-        else -> String.format(ptBr, "%.2f %s", value, units[unit])
-    }
-}
-
-/** "18,4 MB/s" (mono, never Trixie: the Trixie 1 looks like an I). */
-fun formatSpeed(bytesPerSecond: Long?): String {
-    if (bytesPerSecond == null || bytesPerSecond <= 0L) return "— MB/s"
-    val mb = bytesPerSecond / (1024.0 * 1024.0)
-    return when {
-        mb >= 100.0 -> String.format(ptBr, "%.0f MB/s", mb)
-        mb >= 0.1 -> String.format(ptBr, "%.1f MB/s", mb)
-        else -> String.format(ptBr, "%.0f KB/s", bytesPerSecond / 1024.0)
-    }
-}
+fun formatSpeed(bytesPerSecond: Long?): String = com.tachibanalabs.accela.data.formatSpeed(bytesPerSecond ?: 0L)
 
 /** "42%" — Trixie-safe: only digits and %. */
 fun formatPercent(progress: Float?): String = "${((progress ?: 0f).coerceIn(0f, 1f) * 100f).toInt()}%"

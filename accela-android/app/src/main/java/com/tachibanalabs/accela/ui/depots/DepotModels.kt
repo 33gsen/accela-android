@@ -1,5 +1,8 @@
 package com.tachibanalabs.accela.ui.depots
 
+import com.tachibanalabs.accela.ui.state.DestinationState
+import com.tachibanalabs.accela.ui.state.StorageCopy
+import com.tachibanalabs.accela.util.DestinationIssue
 import com.tachibanalabs.accela.util.StoragePaths
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.state.EngineCopy
@@ -380,6 +383,8 @@ data class DepotSelectionUiState(
     val folderName: String = "",
     val destinationRoot: String = StoragePaths.defaultDestination(),
     val freeBytes: Long? = null,
+    /** The volume of [destinationRoot]: an SD card, or one that isn't in the device. */
+    val destination: DestinationState = DestinationState(),
     val confirming: Boolean = false,
 ) {
     val destinationPath: String
@@ -421,17 +426,23 @@ data class DepotSelectionUiState(
             "${selectedIds.size} de ${job?.depots?.size ?: 0} selecionados",
         )
 
-    val canConfirm: Boolean get() = !loading && !confirming && error == null && selectedIds.isNotEmpty()
+    val canConfirm: Boolean get() = !loading && !confirming && error == null && selectedIds.isNotEmpty() && !destination.missing
 
-    /** Space warning: >90% of free space, or more than available. */
+    /** Destination warning: the card is gone, >90% of its free space, or more than available. */
     val spaceWarning: String?
         get() {
+            if (destination.missing) return StorageCopy.title(DestinationIssue.VOLUME_MISSING) + ". " + StorageCopy.message(DestinationIssue.VOLUME_MISSING)
             val free = freeBytes ?: return null
             val total = selectedBytes
+            val short = if (total > 0L) total + SPACE_MARGIN_BYTES - free else 0L
             return when {
-                total > free -> tr(
-                    "Not enough space: ${formatBytes(total - free)} short at the destination.",
-                    "Espaço insuficiente: faltam ${formatBytes(total - free)} livres no destino.",
+                short > 0L && destination.removable -> tr(
+                    "Not enough space: ${formatBytes(short)} short on the SD card.",
+                    "Espaço insuficiente: faltam ${formatBytes(short)} livres no cartão SD.",
+                )
+                short > 0L -> tr(
+                    "Not enough space: ${formatBytes(short)} short at the destination.",
+                    "Espaço insuficiente: faltam ${formatBytes(short)} livres no destino.",
                 )
                 free > 0 && total > (free * 0.9).toLong() -> tr(
                     "The download will use more than 90% of the free space (${formatBytes(free)}).",
@@ -442,6 +453,9 @@ data class DepotSelectionUiState(
         }
 }
 
+/** What the downloader keeps free besides the game; without it the warning and its refusal disagree. */
+internal const val SPACE_MARGIN_BYTES = 64L * 1024 * 1024
+
 /**
  * State + actions for the depot selection screen. It owns the heuristic pre-selection, the
  * selected total, the destination path and the confirmation payload; the route only renders.
@@ -449,7 +463,7 @@ data class DepotSelectionUiState(
 class DepotSelectionController(
     private val source: DepotJobSource = DemoDepotJobSource(),
     destinationRoot: String = StoragePaths.defaultDestination(),
-    private val freeBytes: Long? = null,
+    freeBytes: Long? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(DepotSelectionUiState(destinationRoot = destinationRoot, freeBytes = freeBytes))
@@ -496,6 +510,11 @@ class DepotSelectionController(
                 }
             }
         }
+    }
+
+    /** The destination folder and its volume, as they change under the screen. */
+    fun setDestination(root: String, destination: DestinationState, freeBytes: Long?) {
+        _state.update { it.copy(destinationRoot = root, destination = destination, freeBytes = freeBytes) }
     }
 
     /** Toggles one depot; the whole card is the touch target. */

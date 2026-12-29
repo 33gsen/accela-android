@@ -10,6 +10,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.tachibanalabs.accela.ui.components.KeepAppAboveKeyboard
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -109,7 +110,7 @@ fun AccelaTheme(
         val reduced = remember(context) { isReducedMotion(context) }
         CompositionLocalProvider(LocalAccelaColors provides extra, LocalReducedMotion provides reduced) {
             ProvideAccelaHaptics(enabled = hapticsEnabled) {
-                content()
+                KeepAppAboveKeyboard(content)
             }
         }
     }

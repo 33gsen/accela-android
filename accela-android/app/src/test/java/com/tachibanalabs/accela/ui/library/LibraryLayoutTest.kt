@@ -30,6 +30,8 @@ class LibraryLayoutTest {
         assertEquals(LibraryBody.PERMISSION, LibraryLayout.body(LibraryUiState(loading = false, accessible = false)))
         assertEquals(LibraryBody.ERROR, LibraryLayout.body(LibraryUiState(loading = false, error = "x")))
         assertEquals(LibraryBody.EMPTY, LibraryLayout.body(LibraryUiState(loading = false)))
+        assertEquals(LibraryBody.CARD_MISSING, LibraryLayout.body(LibraryUiState(loading = false, cardMissing = true)))
+        assertFalse("a missing card isn't an empty library", LibraryUiState(loading = false, cardMissing = true).isEmpty)
         val games = listOf(game("a", 1))
         assertEquals(LibraryBody.GRID, LibraryLayout.body(LibraryUiState(loading = false, games = games)))
         assertEquals(LibraryBody.NO_MATCHES, LibraryLayout.body(LibraryUiState(loading = false, games = games, query = "zzz")))

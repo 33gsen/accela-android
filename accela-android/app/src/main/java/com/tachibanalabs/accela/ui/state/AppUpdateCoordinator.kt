@@ -8,6 +8,7 @@ import com.tachibanalabs.accela.data.update.BundledNotes
 import com.tachibanalabs.accela.data.update.UpdateInfo
 import com.tachibanalabs.accela.data.update.UpdateRecord
 import com.tachibanalabs.accela.data.update.WhatsNewPolicy
+import com.tachibanalabs.accela.ui.i18n.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -96,7 +97,7 @@ class AppUpdateCoordinator(
         val record = repository.record()
         val engine = withContext(io) { platform.engineVersion() }
         val notes = withContext(io) { platform.bundledNotes() }
-        val done = record.takeIf { it.checkedAtMs > 0L }?.let { answer(it) }
+        val done = record.takeIf { it.checkedAtMs > 0L && !it.predatesThisVersion() }?.let { answer(it) }
         state.update { st ->
             val now = st.appUpdate
             // A check the user already started wins over what was on disk.
@@ -109,6 +110,13 @@ class AppUpdateCoordinator(
             WhatsNewPolicy.Launch.NOTHING -> Unit
         }
     }
+
+    /**
+     * The last answer names a version older than the one running, so it was given before this one was
+     * installed. It says nothing about now: ask again instead of showing it.
+     */
+    private fun UpdateRecord.predatesThisVersion(): Boolean =
+        latest?.isOlderThan(platform.versionCode, platform.versionName) == true
 
     private suspend fun answer(record: UpdateRecord): AppUpdateEvent.CheckDone {
         val latest = record.latest
@@ -236,7 +244,7 @@ class AppUpdateCoordinator(
         lastSilentTryMs = now
         val check = repository.check()
         if (check.failure != null) {
-            log(LogLevel.INFO, "update check: ${check.failure}")
+            log(LogLevel.INFO, tr("Update check: ${check.failure}", "Verificação de atualização: ${check.failure}"))
             return
         }
         send(answer(check.record))
@@ -256,7 +264,7 @@ class AppUpdateCoordinator(
             restored.join()
             val check = repository.check()
             if (check.failure != null) {
-                log(LogLevel.WARN, "update check: ${check.failure}")
+                log(LogLevel.WARN, tr("Update check: ${check.failure}", "Verificação de atualização: ${check.failure}"))
                 send(AppUpdateEvent.CheckFailed(check.failure))
                 return@launch
             }
@@ -270,7 +278,7 @@ class AppUpdateCoordinator(
 
     private suspend fun afterCheck() {
         val st = current
-        if (st.available) log(LogLevel.INFO, "update available: ${st.latest?.tag}") else forgetUpdate()
+        if (st.available) log(LogLevel.INFO, tr("Update available: ${st.latest?.tag}", "Atualização disponível: ${st.latest?.tag}")) else forgetUpdate()
     }
 
     fun onNotifyChanged(enabled: Boolean) {
@@ -299,7 +307,7 @@ class AppUpdateCoordinator(
                     throw AppUpdateException(problem, "APK refused")
                 }
                 send(AppUpdateEvent.DownloadDone)
-                log(LogLevel.OK, "update ${info.tag} downloaded and verified")
+                log(LogLevel.OK, tr("Update ${info.tag} downloaded and checked", "Atualização ${info.tag} baixada e conferida"))
                 // Android blocks windows opened from the background; the button stays there.
                 when {
                     gameJobRunning() -> closedWhileBusy = false
@@ -309,7 +317,7 @@ class AppUpdateCoordinator(
             } catch (c: CancellationException) {
                 throw c
             } catch (e: AppUpdateException) {
-                log(LogLevel.ERROR, "update ${info.tag}: ${e.kind} (${e.message})")
+                log(LogLevel.ERROR, tr("Update", "Atualização") + " ${info.tag}: ${e.kind} (${e.message})")
                 send(AppUpdateEvent.DownloadFailed(e.kind))
                 comeBack()
             }
@@ -349,7 +357,7 @@ class AppUpdateCoordinator(
                     send(AppUpdateEvent.InstallDismissed)
                 }
                 is InstallOutcome.Failed -> {
-                    log(LogLevel.ERROR, "update ${info.tag}: installer ${outcome.kind}")
+                    log(LogLevel.ERROR, tr("Update", "Atualização") + " ${info.tag}: ${outcome.kind}")
                     send(AppUpdateEvent.InstallFailed(outcome.kind))
                     comeBack()
                 }

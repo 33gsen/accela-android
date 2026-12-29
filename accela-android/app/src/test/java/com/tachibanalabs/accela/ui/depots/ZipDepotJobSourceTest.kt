@@ -6,7 +6,10 @@ import com.tachibanalabs.accela.data.SteamAppInfo
 import com.tachibanalabs.accela.data.SteamDepot
 import com.tachibanalabs.accela.data.SteamManifest
 import kotlinx.coroutines.test.runTest
+import com.tachibanalabs.accela.ui.state.DestinationState
+import com.tachibanalabs.accela.ui.stage.formatBytes
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -36,6 +39,31 @@ class ZipDepotJobSourceTest {
         val state = DepotSelectionUiState(loading = false, job = job, selectedIds = setOf("12", "13"), destinationRoot = "/x")
         assertTrue(state.selectedSizeLabel.contains("100 B"))
         assertTrue(state.selectedSizeLabel != "100 B")
+    }
+
+    @Test
+    fun theDestinationVolumeDecidesTheWarningAndTheButton() {
+        val job = DepotJob(jobId = "j", gameName = "Game", depots = listOf(DepotUi("1", sizeBytes = 3L shl 30)))
+        val state = DepotSelectionUiState(loading = false, job = job, selectedIds = setOf("1"), destinationRoot = "/storage/1A2B-3C4D/Games", freeBytes = 1L shl 30)
+        val card = state.copy(destination = DestinationState("SanDisk", removable = true))
+        assertTrue(card.spaceWarning!!.contains("SD card"))
+        assertTrue(state.spaceWarning!!.contains("at the destination"))
+        assertEquals(null, card.copy(freeBytes = 1L shl 40).spaceWarning)
+        assertTrue("the engine has the last word on space", card.canConfirm)
+        val gone = card.copy(destination = DestinationState(missing = true), freeBytes = null)
+        assertTrue(gone.spaceWarning!!.startsWith("SD card not found"))
+        assertFalse(gone.canConfirm)
+    }
+
+    @Test
+    fun theWarningCountsTheRoomTheDownloaderKeeps() {
+        val job = DepotJob(jobId = "j", gameName = "Game", depots = listOf(DepotUi("1", sizeBytes = 1000L)))
+        val state = DepotSelectionUiState(loading = false, job = job, selectedIds = setOf("1"), destinationRoot = "/x")
+        val fits = 1000L + SPACE_MARGIN_BYTES
+        assertTrue(state.copy(freeBytes = fits - 1).spaceWarning!!.contains(formatBytes(1L)))
+        assertEquals(null, state.copy(freeBytes = fits).spaceWarning)
+        assertTrue("it fits by size alone, and would be refused", state.copy(freeBytes = 5000L).spaceWarning!!.startsWith("Not enough space"))
+        assertEquals("nothing chosen, nothing to warn about", null, state.copy(selectedIds = emptySet(), freeBytes = 5000L).spaceWarning)
     }
 
     @Test

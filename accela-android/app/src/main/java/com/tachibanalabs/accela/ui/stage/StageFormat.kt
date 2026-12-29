@@ -1,37 +1,13 @@
 package com.tachibanalabs.accela.ui.stage
 
-import com.tachibanalabs.accela.ui.i18n.AppText
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.state.EngineCopy
-import java.util.Locale
 
 /* Companion formatting + localized engine details (shared by every moment). */
 
-internal fun fmtBytes(bytes: Long): String {
-    val locale = if (AppText.language == com.tachibanalabs.accela.ui.i18n.AppLanguage.PT_BR) Locale.forLanguageTag("pt-BR") else Locale.US
-    if (bytes <= 0L) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
-    var v = bytes.toDouble()
-    var u = 0
-    // 1000, not 1024: "0.98 GB" instead of a four-digit "1004 MB".
-    while (v >= 1000.0 && u < units.lastIndex) {
-        v /= 1024.0
-        u++
-    }
-    return when {
-        u == 0 -> "${v.toLong()} B"
-        v >= 100.0 -> String.format(locale, "%.0f %s", v, units[u])
-        else -> String.format(locale, "%.2f %s", v, units[u])
-    }
-}
+internal fun fmtBytes(bytes: Long): String = com.tachibanalabs.accela.data.formatBytes(bytes)
 
-/** One decimal is plenty for something that changes every second ("18.4 MB/s"). */
-internal fun fmtSpeed(bps: Long): String {
-    val text = fmtBytes(bps)
-    val number = text.substringBefore(' ')
-    val separator = number.indexOfAny(charArrayOf('.', ','))
-    return (if (separator > 0) number.take(separator + 2) else number) + " " + text.substringAfter(' ') + "/s"
-}
+internal fun fmtSpeed(bps: Long): String = if (bps <= 0L) "0 B/s" else com.tachibanalabs.accela.data.formatSpeed(bps)
 
 internal fun formatDuration(seconds: Long): String {
     val s = seconds.coerceAtLeast(0L)

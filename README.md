@@ -25,7 +25,7 @@
 
 ## What is ACCELA
 
-ACCELA is an Android app for PC games. You can search for a game, download it, keep installed games in a library, and see each game's size, build number and build date. It can check for newer builds and update a game in place. On the AYN Thor, the second display shows a Companion that follows the game on the main screen.
+ACCELA is an Android app for PC games. You can search for a game, download it, keep installed games in a library, and see each game's size, build number and build date. Games can stay in internal storage or on an SD card. It can check for newer builds and update a game in place. On the AYN Thor, the second display shows a Companion that follows the game on the main screen.
 
 It's a community-built port of the ACCELA desktop project (Enter The Wired). The app is an APK you install yourself. The interface is Material 3 Expressive, with a dark theme and rose accents by default and Material You as an option. It runs in English and Portuguese.
 
@@ -122,7 +122,7 @@ Release history and notes: [CHANGELOG.md](CHANGELOG.md).
 - **Hubcap key:** your own key unlocks search and downloads (Settings → Account). Local `.zip` files work without it.
 - **Games are not included.** ACCELA isn't a store; you are responsible for what you download.
 - **GameNative, GameHub and DroidDeck are optional.** ACCELA can open a game in whichever of them you have installed. GameNative is the only one that applies a report's configuration. With the Play Store GameHub, ACCELA can only open the app, not start a game in it.
-- **Internet** is needed for search, downloads and community data. Games can take several GB of storage.
+- **Internet** is needed for search, downloads and community data. Games can take several GB of storage; you can choose an SD card as the games folder in Settings.
 
 ---
 

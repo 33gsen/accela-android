@@ -76,5 +76,13 @@ object AppText {
  */
 fun tr(en: String, pt: String): String = AppText.t(en, pt)
 
+/**
+ * A sentence kept in both languages. For text that is stored and shown later (an error in the state):
+ * a plain `tr(...)` there would stay in the language of the moment it happened.
+ */
+data class Phrase(val en: String, val pt: String) {
+    val text: String get() = tr(en, pt)
+}
+
 /** Localized text with placeholders, e.g. `trf("%d games", "%d jogos", count)` — keep it simple. */
 fun trPick(en: String, pt: String): String = AppText.t(en, pt)

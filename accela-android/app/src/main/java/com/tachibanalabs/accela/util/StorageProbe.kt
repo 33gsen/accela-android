@@ -2,29 +2,21 @@ package com.tachibanalabs.accela.util
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.Settings
 import androidx.core.content.ContextCompat
-import com.tachibanalabs.accela.ui.i18n.tr
-import java.io.File
-
-data class StorageProbeResult(val ok: Boolean, val lines: List<String>) {
-    val summary: String get() = lines.joinToString("\n")
-}
 
 /**
- * Storage diagnostics used by the skeleton and by the "Status/Diagnóstico" screen later.
- *
- * The target directory is the configured destination (default: <primary>/Games/ACCELA), where the app (and the embedded proot engine, same
- * UID) writes downloaded games and `.accela/meta.json`. With targetSdk 28 the legacy permission
- * model applies: READ/WRITE_EXTERNAL_STORAGE + requestLegacyExternalStorage allow direct writes.
- * [probe] only creates a transient `.accela_probe_*.tmp` file and removes it again; it never
- * touches existing games.
+ * Storage permissions. With targetSdk 28 the legacy model applies: READ/WRITE_EXTERNAL_STORAGE +
+ * requestLegacyExternalStorage allow direct writes for the app and for the embedded engine (same
+ * UID). "All files" access is only offered on Android 11+ when a real write failed
+ * ([DestinationAccess]); it is never asked for up front.
  */
 object StorageProbe {
-    val TARGET_DIR: String get() = StoragePaths.defaultDestination()
-
     val LEGACY_PERMISSIONS: Array<String> =
         arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
 
@@ -43,26 +35,23 @@ object StorageProbe {
     fun hasStorageAccess(context: Context): Boolean =
         hasLegacyStoragePermission(context) || hasAllFilesAccess(context)
 
-    fun probe(): StorageProbeResult {
-        val lines = mutableListOf<String>()
-        lines += tr("storage state: ${Environment.getExternalStorageState()}", "estado do armazenamento: ${Environment.getExternalStorageState()}")
-        val dir = File(TARGET_DIR)
-        return try {
-            val existed = dir.exists()
-            lines += tr("$TARGET_DIR: ${if (existed) "exists" else "does not exist, creating…"}", "$TARGET_DIR: ${if (existed) "existe" else "não existe, criando…"}")
-            if (!existed && !dir.mkdirs() && !dir.exists()) {
-                return StorageProbeResult(false, lines + tr("mkdirs() failed", "mkdirs() falhou"))
-            }
-            val probe = File(dir, ".accela_probe_${System.currentTimeMillis()}.tmp")
-            val payload = "accela-probe ${System.currentTimeMillis()}"
-            probe.writeText(payload)
-            val readBack = probe.readText()
-            val deleted = probe.delete()
-            lines += tr("write: ${probe.name} (${probe.length()} bytes) · read: ${if (readBack == payload) "OK" else "MISMATCH"}", "escrita: ${probe.name} (${probe.length()} bytes) · leitura: ${if (readBack == payload) "OK" else "DIVERGIU"}")
-            lines += tr("cleanup: ${if (deleted) "OK" else "FAILED"} · items in Games/Pc: ${dir.list()?.size ?: -1}", "limpeza: ${if (deleted) "OK" else "FALHOU"} · itens em Games/Pc: ${dir.list()?.size ?: -1}")
-            StorageProbeResult(ok = readBack == payload, lines = lines)
-        } catch (t: Throwable) {
-            StorageProbeResult(false, lines + "${t.javaClass.simpleName}: ${t.message}")
+    /** Android 11+: the screen with the "all files" switch. False when the device has none. */
+    fun openAllFilesAccess(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val screens = listOf(
+            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", context.packageName, null)),
+            Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
+        )
+        return screens.any { intent ->
+            runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
         }
     }
+
+    /** ACCELA's page in Android's settings, where a permission denied for good can still be given. */
+    fun openAppSettings(context: Context): Boolean = runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }.isSuccess
 }

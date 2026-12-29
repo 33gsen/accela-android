@@ -658,7 +658,7 @@ internal fun ErrorMoment(scene: CompanionScene, ctx: StageContext) {
     val dismiss = JobAction(tr("Dismiss", "Descartar"), Icons.Rounded.Close, ctx.onDismiss)
     // 0 % and 100 % say nothing about where it stopped.
     val stoppedAt = e.stoppedAt?.takeIf { it in 0.01f..0.995f }
-    val headline = tr("Something left the Wired", "Algo saiu do Wired")
+    val headline = e.title
     val chips = listOfNotNull(
         e.gameName,
         stoppedAt?.let { tr("Stopped at ${(it * 100f).roundToInt()}%", "Parou em ${(it * 100f).roundToInt()}%") },
@@ -680,7 +680,7 @@ internal fun ErrorMoment(scene: CompanionScene, ctx: StageContext) {
                     }
                 }
                 Spacer(Modifier.height(14.dp))
-                JobTitle(headline, gameKey = null, size = 28, lines = 1)
+                JobTitle(headline, gameKey = null, size = 28, lines = 2)
                 Spacer(Modifier.height(4.dp))
                 Text(e.message, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(10.dp))

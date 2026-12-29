@@ -56,6 +56,17 @@ class InstallMetaWriterTest {
     }
 
     @Test
+    fun aResumedDownloadKeepsTheSizeOfTheGame() {
+        // The second run of a 1000-byte game only had 700 left to get, or nothing at all.
+        for (thisRun in listOf(700, 0)) {
+            val resumed = obj("""{"appid":"10","final_bytes":$thisRun,"total_downloaded_bytes":$thisRun,"total_size_bytes":1000,"depots":[{"id":"11","size":1000,"manifest":"b"}]}""")
+            assertEquals("1000", InstallMetaWriter.build(resumed, update.copy(isUpdate = false), null, "now").str("size"))
+        }
+        val unsized = obj("""{"appid":"10","final_bytes":700,"total_size_bytes":1000,"depots":[{"id":"11","manifest":"b"}]}""")
+        assertEquals("1000", InstallMetaWriter.build(unsized, update.copy(isUpdate = false), null, "now").str("size"))
+    }
+
+    @Test
     fun writeRoundTripsThroughTheLibraryScanner() {
         val dir = tmp.newFolder("Game")
         File(dir, ".accela").mkdirs()

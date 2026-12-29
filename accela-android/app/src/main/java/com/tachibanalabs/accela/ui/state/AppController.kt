@@ -6,8 +6,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
-import android.os.StatFs
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.core.app.NotificationManagerCompat
@@ -28,6 +26,7 @@ import com.tachibanalabs.accela.data.update.AppUpdateRepository
 import com.tachibanalabs.accela.data.update.GitHubReleases
 import com.tachibanalabs.accela.data.update.UpdateHttp
 import com.tachibanalabs.accela.service.AndroidAppUpdatePlatform
+import com.tachibanalabs.accela.ui.i18n.Phrase
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.stage.StageDisplayInfo
 import com.tachibanalabs.accela.ui.stage.StageDisplays
@@ -42,9 +41,11 @@ import com.tachibanalabs.accela.service.ProgressNotice
 import com.tachibanalabs.accela.service.ProgressNoticeGate
 import com.tachibanalabs.accela.util.StoragePaths
 import com.tachibanalabs.accela.util.StorageProbe
+import com.tachibanalabs.accela.util.StorageVolumes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -53,12 +54,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+
+/** Mounting a card reports several states in a row; only the last one matters. */
+private const val VOLUME_SETTLE_MS = 600L
 
 /**
  * Single source of truth for the ACCELA UI (DESIGN_SPEC §16.3): queue, processing progress,
@@ -71,6 +79,7 @@ import java.io.File
  *  - [engine] (`EngineBridge`): the embedded engine bridge. Swap `FakeEngineBridge` for the real
  *    bridge when `engine/INTEGRATION.md` lands; the UI already consumes phases/progress/logs.
  */
+@OptIn(FlowPreview::class)
 class AppController(
     app: Application,
     val backend: AccelaBackend = FakeAccelaBackend(app),
@@ -176,6 +185,20 @@ class AppController(
             backend.settings.collect { s -> _state.update { it.copy(settings = s) } }
         }
         scope.launch { refreshAll() }
+        // The first look at the device may have measured the default folder: the saved one arrives from
+        // disk a moment later. The same goes for every change of folder, whoever made it.
+        scope.launch {
+            _state.map { it.settings.destination }.distinctUntilChanged().drop(1).collect { refreshStorage() }
+        }
+        // A card that comes or goes takes its games and its free space along.
+        scope.launch {
+            StorageVolumes.changes(appContext).debounce(VOLUME_SETTLE_MS).collect { refreshStorage() }
+        }
+    }
+
+    private suspend fun refreshStorage() {
+        refreshDevice()
+        refreshLibrary()
     }
 
     /** Releases coroutines and backend resources (called by [AppViewModel.onCleared]). */
@@ -204,12 +227,13 @@ class AppController(
 
     /** Package manager, display, notification and storage lookups: binder and disk, never on main. */
     suspend fun refreshDevice() {
-        val facts = withContext(Dispatchers.IO) { readDevice() }
+        val folder = _state.value.settings.destination
+        val facts = withContext(Dispatchers.IO) { readDevice(folder) }
         _state.update {
-            it.copy(
-                versionName = facts.versionName,
-                displays = facts.displays,
-                permission = facts.permission,
+            val seen = it.copy(versionName = facts.versionName, displays = facts.displays, permission = facts.permission)
+            // The folder changed meanwhile: whoever changed it is already measuring the new one.
+            if (it.settings.destination != folder) seen else seen.copy(
+                destination = facts.destination,
                 storageFreeBytes = facts.freeBytes,
                 storageTotalBytes = facts.totalBytes,
             )
@@ -220,11 +244,12 @@ class AppController(
         val versionName: String,
         val displays: List<StageDisplayInfo>,
         val permission: PermissionState,
+        val destination: DestinationState,
         val freeBytes: Long?,
         val totalBytes: Long?,
     )
 
-    private fun readDevice(): DeviceFacts {
+    private fun readDevice(folder: String): DeviceFacts {
         val pm = appContext.packageManager
         val version = runCatching { pm.getPackageInfo(appContext.packageName, 0).versionName }.getOrNull() ?: "0.1.0"
         val displays = runCatching { StageDisplays.all(appContext) }.getOrDefault(emptyList())
@@ -242,12 +267,14 @@ class AppController(
             notifications = notif,
             targetSdk = appContext.applicationInfo.targetSdkVersion,
         )
-        val (free, total) = runCatching {
-            val path = StorageProbe.TARGET_DIR
-            val stat = StatFs(if (File(path).exists()) path else Environment.getExternalStorageDirectory().absolutePath)
-            stat.availableBytes to stat.totalBytes
-        }.getOrDefault(null to null)
-        return DeviceFacts(version, displays, perms, free, total)
+        // Never the internal storage in place of a card that is gone: its free space would be a lie.
+        val volume = runCatching { StorageVolumes.of(appContext, folder) }.getOrNull()
+        val destination = DestinationState(
+            label = volume?.label,
+            removable = volume?.isPrimary == false,
+            missing = volume == null && StoragePaths.removableRoot(folder) != null,
+        )
+        return DeviceFacts(version, displays, perms, destination, volume?.freeBytes, volume?.totalBytes)
     }
 
     suspend fun refreshEngine() {
@@ -264,15 +291,25 @@ class AppController(
         val root = _state.value.settings.destination
         _state.update { it.copy(library = it.library.copy(loading = true)) }
         val summary = runCatching { backend.scanLibrary(root) }.getOrElse { LibrarySummary(root = root) }
+        val gone = withContext(Dispatchers.IO) { _state.value.lastFinished?.takeIf { it.lostItsFolder() }?.id }
         _state.update {
+            // The folder changed meanwhile: a scan of the new one is on its way.
+            if (it.settings.destination != root) return@update it
             val lib = summary.copy(loading = false)
             // "In library" on Hubcap results is derived from this scan — never from "zip saved".
-            it.copy(library = lib, hubcap = it.hubcap.copy(results = LibraryInstallIndex.mark(it.hubcap.results, lib)))
+            it.copy(library = lib, lastFinished = it.lastFinished?.takeUnless { job -> job.id == gone }, hubcap = it.hubcap.copy(results = LibraryInstallIndex.mark(it.hubcap.results, lib)))
         }
     }
 
-    /** Library changed outside a job (game deleted/added in the Biblioteca): re-sync the index. */
-    fun onLibraryChanged() {
+    /** "Ready to play" for a game that isn't there: removed outside ACCELA, or on a card that was taken out. */
+    private fun QueueJob.lostItsFolder(): Boolean {
+        val path = destination?.takeIf { status == JobStatus.DONE } ?: return false
+        return !File(path).exists()
+    }
+
+    /** The user deleted the game at [path]: Home and the Companion stop offering it, and the index re-syncs. */
+    fun onGameDeleted(path: String) {
+        _state.update { it.copy(lastFinished = it.lastFinished?.takeUnless { job -> job.isAbout(path) }) }
         scope.launch { refreshLibrary() }
     }
 
@@ -412,7 +449,7 @@ class AppController(
     }
 
     fun enqueue(job: QueueJob) {
-        appendLog("core.queue", LogLevel.INFO, "${job.fileName} adicionado à fila")
+        appendLog("core.queue", LogLevel.INFO, tr("${job.fileName} added to the queue", "${job.fileName} adicionado à fila"))
         _state.update { st ->
             st.copy(
                 jobs = st.jobs + job,
@@ -435,7 +472,7 @@ class AppController(
                 appContext.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             if (!name.endsWith(".zip", ignoreCase = true)) {
-                appendLog("core.queue", LogLevel.WARN, "Arquivo ignorado (não é .zip): $name")
+                appendLog("core.queue", LogLevel.WARN, tr("File ignored (not a .zip): $name", "Arquivo ignorado (não é .zip): $name"))
                 return@launch
             }
             val job = buildJob(
@@ -552,6 +589,7 @@ class AppController(
                     depotsTotal = event.depotsTotal,
                 )
             }
+            is EngineEvent.Destination -> updateJob(jobId) { it.copy(folder = event.path, folderIsNew = event.isNew) }
             is EngineEvent.Progress -> {
                 updateJob(jobId) {
                     val p = if (event.bytesTotal > 0L) (event.bytesDone.toFloat() / event.bytesTotal).coerceIn(0f, 1f) else it.progress
@@ -587,11 +625,12 @@ class AppController(
                     depotsDone = current.depotsTotal,
                 )?.let { it.copy(detail = it.doneLabel) }
                 if (finished != null) {
-                    appendLog("core.process", LogLevel.OK, "Salvo em ${event.destination}")
+                    appendLog("core.process", LogLevel.OK, tr("Saved to ${event.destination}", "Salvo em ${event.destination}"))
                     _state.update { st ->
                         st.copy(
                             jobs = st.jobs.filterNot { it.id == jobId },
                             lastFinished = finished,
+                            closingJob = finished.closing() ?: st.closingJob,
                         )
                     }
                     val stNow = _state.value
@@ -608,7 +647,7 @@ class AppController(
                 }
                 if (finished?.isUpdate == true) updates.onGameUpdated(finished.destinationOverride ?: event.destination)
                 // The game now exists in the destination → Hubcap flips to "In library".
-                resyncLibraryAfter(runJob)
+                resyncLibraryAfter(jobId, runJob)
                 runJob = null
                 startNextIfIdle()
             }
@@ -628,6 +667,7 @@ class AppController(
                         st.copy(
                             jobs = st.jobs.filterNot { it.id == jobId },
                             lastFinished = failed,
+                            closingJob = failed.closing() ?: st.closingJob,
                         )
                     }
                     val stNow = _state.value
@@ -644,7 +684,7 @@ class AppController(
                 }
                 // Failed jobs never count as installed; the bridge removes the partial folder in
                 // its `finally`, which runs after this event — re-scan once the run completed.
-                resyncLibraryAfter(runJob)
+                resyncLibraryAfter(jobId, runJob)
                 runJob = null
             }
         }
@@ -675,9 +715,9 @@ class AppController(
             },
             errorCode = "CANCELLED_BY_USER",
         )
-        appendLog("core.process", LogLevel.WARN, "Cancelado pelo usuário: ${active.fileName}")
+        appendLog("core.process", LogLevel.WARN, tr("Cancelled by you: ${active.fileName}", "Cancelado por você: ${active.fileName}"))
         _state.update { st ->
-            st.copy(jobs = st.jobs.filterNot { it.id == active.id }, lastFinished = cancelled)
+            st.copy(jobs = st.jobs.filterNot { it.id == active.id }, lastFinished = cancelled, closingJob = cancelled.closing() ?: st.closingJob)
         }
         val stNow = _state.value
         AccelaDownloads.finish(
@@ -707,9 +747,13 @@ class AppController(
         runJob?.cancel()
         runJob = null
         stopEngineAndResync(active.id, cancelledRun)
-        appendLog("core.process", LogLevel.WARN, "Cancelado pelo usuário: ${active.fileName}")
+        appendLog("core.process", LogLevel.WARN, tr("Cancelled by you: ${active.fileName}", "Cancelado por você: ${active.fileName}"))
         _state.update { st ->
-            st.copy(jobs = st.jobs.filterNot { it.id == active.id }, lastFinished = null)
+            st.copy(
+                jobs = st.jobs.filterNot { it.id == active.id },
+                lastFinished = null,
+                closingJob = active.copy(status = JobStatus.CANCELLED).closing() ?: st.closingJob,
+            )
         }
         val stNow = _state.value
         AccelaDownloads.finish(
@@ -729,10 +773,11 @@ class AppController(
      * Kills the engine process right away (cancelling the collector alone leaves proot running until
      * its next output line), then re-scans the Library once the bridge removed the partial folder.
      */
-    private fun resyncLibraryAfter(run: Job?) {
+    private fun resyncLibraryAfter(jobId: String, run: Job?) {
         scope.launch {
             withTimeoutOrNull(30_000) { run?.join() }
-            refreshLibrary()
+            closed(jobId)
+            refreshStorage()
         }
     }
 
@@ -741,14 +786,21 @@ class AppController(
             runCatching { engine.cancel(jobId) }
             // The run coroutine completes after the bridge's cleanup (its `finally`) has finished.
             withTimeoutOrNull(30_000) { cancelledRun?.join() }
-            refreshLibrary()
+            closed(jobId)
+            refreshStorage()
         }
     }
+
+    /** A job that never got to a folder leaves nothing to wait for. */
+    private fun QueueJob.closing(): QueueJob? = takeIf { it.folder != null }
+
+    private fun closed(jobId: String) =
+        _state.update { if (it.closingJob?.id == jobId) it.copy(closingJob = null) else it }
 
     fun removeQueued(jobId: String) {
         val job = _state.value.jobs.firstOrNull { it.id == jobId } ?: return
         if (job.isActive) return
-        appendLog("core.queue", LogLevel.WARN, "${job.fileName} removido da fila")
+        appendLog("core.queue", LogLevel.WARN, tr("${job.fileName} removed from the queue", "${job.fileName} removido da fila"))
         _state.update { st -> st.copy(jobs = st.jobs.filterNot { it.id == jobId }) }
     }
 
@@ -799,10 +851,12 @@ class AppController(
             errorCode = null,
             elapsedMs = 0L,
             destination = null,
+            folder = null,
+            folderIsNew = false,
             goldbergApplied = false,
             steamlessApplied = false,
         )
-        appendLog("core.process", LogLevel.INFO, "Tentando de novo: ${retry.fileName}")
+        appendLog("core.process", LogLevel.INFO, tr("Trying again: ${retry.fileName}", "Tentando de novo: ${retry.fileName}"))
         _state.update { st -> st.copy(jobs = listOf(retry) + st.jobs, lastFinished = null) }
         startNextIfIdle()
     }
@@ -836,9 +890,7 @@ class AppController(
                     hubcap = st.hubcap.copy(
                         account = st.hubcap.account.copy(
                             status = e.failure.kind.accountStatus,
-                            errorKind = e.failure.kind,
-                            errorTitle = e.failure.title,
-                            errorBody = e.failure.body,
+                            failure = e.failure,
                             lastCheck = nowHm(),
                         ),
                     ),
@@ -849,7 +901,7 @@ class AppController(
             throw c
         } catch (t: Throwable) {
             _state.update { st ->
-                st.copy(hubcap = st.hubcap.copy(account = HubcapAccount(status = HubcapStatus.OFFLINE, errorKind = HubcapErrorKind.NETWORK, errorTitle = tr("No connection to Hubcap", "Sem conexão com o Hubcap"), errorBody = t.message ?: tr("Check your internet connection.", "Verifique sua internet."))))
+                st.copy(hubcap = st.hubcap.copy(account = HubcapAccount(status = HubcapStatus.OFFLINE, failure = HubcapFailure.offline(t.message))))
             }
         }
     }
@@ -870,7 +922,7 @@ class AppController(
     fun testHubcap() = testKey(_state.value.settings)
 
     private fun markTesting() {
-        _state.update { st -> st.copy(hubcap = st.hubcap.copy(testState = TestState.TESTING, testMessage = tr("Testing your Hubcap key…", "Testando sua chave do Hubcap…"))) }
+        _state.update { st -> st.copy(hubcap = st.hubcap.copy(testState = TestState.TESTING, testMessage = Phrase("Testing your Hubcap key…", "Testando sua chave do Hubcap…"))) }
     }
 
     private fun testKey(settings: AppSettings) {
@@ -881,7 +933,7 @@ class AppController(
                     st.copy(
                         hubcap = st.hubcap.copy(
                             testState = TestState.ERROR,
-                            testMessage = tr("Paste your Hubcap key to connect.", "Cole sua chave do Hubcap para conectar."),
+                            testMessage = Phrase("Paste your Hubcap key to connect.", "Cole sua chave do Hubcap para conectar."),
                             account = HubcapAccount(status = HubcapStatus.NO_KEY),
                         ),
                     )
@@ -889,30 +941,28 @@ class AppController(
                 return@launch
             }
             markTesting()
-            appendLog("hubcap.api", LogLevel.INFO, "Testando API key ${settings.maskedKey()}")
+            appendLog("hubcap.api", LogLevel.INFO, tr("Testing the key ${settings.maskedKey()}", "Testando a chave ${settings.maskedKey()}"))
             try {
                 val account = backend.hubcapTest(key)
                 _state.update { st ->
                     st.copy(
                         hubcap = st.hubcap.copy(
                             testState = TestState.OK,
-                            testMessage = tr("Connected as ${account.username} · ${account.dailyUsage}/${account.dailyLimit} today", "Conectado como ${account.username} · ${account.dailyUsage}/${account.dailyLimit} hoje"),
+                            testMessage = Phrase("Connected as ${account.username} · ${account.dailyUsage}/${account.dailyLimit} today", "Conectado como ${account.username} · ${account.dailyUsage}/${account.dailyLimit} hoje"),
                             account = account,
                         ),
                     )
                 }
-                appendLog("hubcap.api", LogLevel.OK, "API key válida · user ${account.username} · ${account.dailyUsage}/${account.dailyLimit} hoje")
+                appendLog("hubcap.api", LogLevel.OK, tr("Valid key · ${account.username} · ${account.dailyUsage}/${account.dailyLimit} today", "Chave válida · ${account.username} · ${account.dailyUsage}/${account.dailyLimit} hoje"))
             } catch (e: HubcapCallException) {
                 _state.update { st ->
                     st.copy(
                         hubcap = st.hubcap.copy(
                             testState = TestState.ERROR,
-                            testMessage = "${e.failure.title}. ${e.failure.body}",
+                            testMessage = e.failure.sentence,
                             account = st.hubcap.account.copy(
                                 status = e.failure.kind.accountStatus,
-                                errorKind = e.failure.kind,
-                                errorTitle = e.failure.title,
-                                errorBody = e.failure.body,
+                                failure = e.failure,
                                 lastCheck = nowHm(),
                             ),
                         ),
@@ -926,13 +976,11 @@ class AppController(
                     st.copy(
                         hubcap = st.hubcap.copy(
                             testState = TestState.ERROR,
-                            testMessage = tr("No connection to Hubcap. Check your internet connection.", "Sem conexão com o Hubcap. Verifique sua internet."),
+                            testMessage = Phrase("No connection to Hubcap. Check your internet connection.", "Sem conexão com o Hubcap. Verifique sua internet."),
                             // An older "key refused" must not outlive a test that never got an answer.
                             account = st.hubcap.account.copy(
                                 status = HubcapStatus.OFFLINE,
-                                errorKind = HubcapErrorKind.NETWORK,
-                                errorTitle = tr("No connection to Hubcap", "Sem conexão com o Hubcap"),
-                                errorBody = tr("Check your internet connection.", "Verifique sua internet."),
+                                failure = HubcapFailure.offline(t.message),
                                 lastCheck = nowHm(),
                             ),
                         ),
@@ -996,8 +1044,8 @@ class AppController(
                         results = emptyList(),
                         failure = HubcapFailure(
                             HubcapErrorKind.MISSING_KEY,
-                            tr("Connect your Hubcap key", "Conecte sua chave do Hubcap"),
-                            tr("Search and downloads use your Hubcap key. Paste it in Settings → Account.", "A busca e os downloads usam a sua chave do Hubcap. Cole em Ajustes → Conta."),
+                            Phrase("Connect your Hubcap key", "Conecte sua chave do Hubcap"),
+                            Phrase("Search and downloads use your Hubcap key. Paste it in Settings → Account.", "A busca e os downloads usam a sua chave do Hubcap. Cole em Ajustes → Conta."),
                         ),
                         lastSearchedQuery = query,
                     ),
@@ -1009,7 +1057,7 @@ class AppController(
         _state.update { s ->
             s.copy(hubcap = s.hubcap.copy(searchState = SearchState.LOADING, failure = null, lastSearchedQuery = query))
         }
-        appendLog("hubcap.api", LogLevel.INFO, "GET /library?search=\"$query\" · filtros ACCELA ativos")
+        appendLog("hubcap.api", LogLevel.INFO, tr("Searching for “$query”", "Buscando “$query”"))
         try {
             val outcome = backend.hubcapSearch(
                 apiKey = key,
@@ -1034,18 +1082,16 @@ class AppController(
                         // A busca funcionou: a sessão/API key está válida — limpa erro/teste antigo.
                         account = s.hubcap.account.copy(
                             status = HubcapStatus.ONLINE,
-                            errorKind = HubcapErrorKind.NONE,
-                            errorTitle = null,
-                            errorBody = null,
+                            failure = null,
                             lastCheck = nowHm(),
                         ),
                         testState = if (s.hubcap.testState == TestState.ERROR) TestState.OK else s.hubcap.testState,
-                        testMessage = if (s.hubcap.testState == TestState.ERROR) tr("Connected · valid key", "Conectado · chave válida") else s.hubcap.testMessage,
+                        testMessage = if (s.hubcap.testState == TestState.ERROR) Phrase("Connected · valid key", "Conectado · chave válida") else s.hubcap.testMessage,
                     ),
                 )
             }
             updates.onSearchResults(outcome.results)
-            appendLog("hubcap.api", LogLevel.OK, "${outcome.results.size} resultados · ${outcome.hiddenCount} filtrados · total ${outcome.totalCount}")
+            appendLog("hubcap.api", LogLevel.OK, tr("Results: ${outcome.results.size} · hidden: ${outcome.hiddenCount} · total: ${outcome.totalCount}", "Resultados: ${outcome.results.size} · ocultos: ${outcome.hiddenCount} · total: ${outcome.totalCount}"))
         } catch (e: HubcapCallException) {
             if (seq != searchSeq) return
             _state.update { s ->
@@ -1057,7 +1103,7 @@ class AppController(
                         totalCount = 0,
                         rawTotal = 0,
                         hiddenCount = 0,
-                        account = if (e.failure.kind == HubcapErrorKind.CLOUDFLARE || e.failure.kind == HubcapErrorKind.UNAUTHORIZED) s.hubcap.account.copy(status = e.failure.kind.accountStatus, errorKind = e.failure.kind, errorTitle = e.failure.title, errorBody = e.failure.body, lastCheck = nowHm()) else s.hubcap.account,
+                        account = if (e.failure.kind == HubcapErrorKind.CLOUDFLARE || e.failure.kind == HubcapErrorKind.UNAUTHORIZED) s.hubcap.account.copy(status = e.failure.kind.accountStatus, failure = e.failure, lastCheck = nowHm()) else s.hubcap.account,
                     ),
                 )
             }
@@ -1070,7 +1116,7 @@ class AppController(
                 s.copy(
                     hubcap = s.hubcap.copy(
                         searchState = SearchState.ERROR,
-                        failure = HubcapFailure(HubcapErrorKind.NETWORK, tr("No connection to Hubcap", "Sem conexão com o Hubcap"), tr("Check your internet connection.", "Verifique sua internet."), t.message),
+                        failure = HubcapFailure.offline(t.message),
                         results = emptyList(),
                     ),
                 )
@@ -1119,8 +1165,8 @@ class AppController(
                     hubcap = s.hubcap.copy(
                         downloadFailure = HubcapFailure(
                             HubcapErrorKind.MISSING_KEY,
-                            tr("No Hubcap key", "Sem chave do Hubcap"),
-                            tr("Add your key in Settings to download.", "Adicione sua chave em Ajustes para baixar."),
+                            Phrase("No Hubcap key", "Sem chave do Hubcap"),
+                            Phrase("Add your key in Settings to download.", "Adicione sua chave em Ajustes para baixar."),
                         ),
                         downloadFailureAppId = result.appId,
                     ),
@@ -1132,7 +1178,7 @@ class AppController(
         _state.update { s ->
             s.copy(hubcap = s.hubcap.copy(downloadingAppId = result.appId, downloadFraction = null, downloadFailure = null, downloadFailureAppId = null))
         }
-        appendLog("hubcap.api", LogLevel.INFO, "Baixando manifest ${result.name} · AppID ${result.appId}")
+        appendLog("hubcap.api", LogLevel.INFO, tr("Getting the zip of ${result.name} · AppID ${result.appId}", "Baixando o zip de ${result.name} · AppID ${result.appId}"))
         scope.launch {
             try {
                 backend.hubcapDownload(key, result.appId) { fraction ->
@@ -1156,14 +1202,14 @@ class AppController(
                         ),
                     )
                 }
-                appendLog("hubcap.api", LogLevel.OK, "Manifest salvo: accela_fetch_${result.appId}.zip")
+                appendLog("hubcap.api", LogLevel.OK, tr("Zip saved: accela_fetch_${result.appId}.zip", "Zip salvo: accela_fetch_${result.appId}.zip"))
                 enqueue(job)
                 onResult(true)
             } catch (e: HubcapCallException) {
                 _state.update { s ->
                     s.copy(hubcap = s.hubcap.copy(downloadingAppId = null, downloadFraction = null, downloadFailure = e.failure, downloadFailureAppId = result.appId))
                 }
-                appendLog("hubcap.api", LogLevel.ERROR, "Falha ao baixar zip: ${e.failure.title}")
+                appendLog("hubcap.api", LogLevel.ERROR, tr("Couldn't get the zip: ${e.failure.title}", "Falha ao baixar o zip: ${e.failure.title}"))
                 onResult(false)
             } catch (c: CancellationException) {
                 throw c
@@ -1173,7 +1219,7 @@ class AppController(
                         hubcap = s.hubcap.copy(
                             downloadingAppId = null,
                             downloadFraction = null,
-                            downloadFailure = HubcapFailure(HubcapErrorKind.NETWORK, tr("No connection to Hubcap", "Sem conexão com o Hubcap"), tr("Check your internet connection.", "Verifique sua internet."), t.message),
+                            downloadFailure = HubcapFailure.offline(t.message),
                             downloadFailureAppId = result.appId,
                         ),
                     )
@@ -1189,7 +1235,7 @@ class AppController(
 
     fun openCloudflareVerification() {
         val last = _state.value.hubcap.lastSearchedQuery.ifBlank { _state.value.hubcap.query.trim() }
-        appendLog("hubcap.api", LogLevel.WARN, "Cloudflare challenge detectado · abrindo verificação no WebView")
+        appendLog("hubcap.api", LogLevel.WARN, tr("Hubcap asked for a check · opening it", "O Hubcap pediu uma verificação · abrindo"))
         _state.update { s -> s.copy(hubcap = s.hubcap.copy(cloudflareOpen = true)) }
         lastCloudflareQuery = last.ifBlank { "fear" }
     }
@@ -1208,11 +1254,11 @@ class AppController(
                 hubcap = s.hubcap.copy(
                     cloudflareOpen = false,
                     failure = null,
-                    account = s.hubcap.account.copy(status = HubcapStatus.ONLINE, errorKind = HubcapErrorKind.NONE, errorTitle = null, errorBody = null),
+                    account = s.hubcap.account.copy(status = HubcapStatus.ONLINE, failure = null),
                 ),
             )
         }
-        appendLog("hubcap.api", LogLevel.OK, "Sessão do WebView capturada · tentando de novo")
+        appendLog("hubcap.api", LogLevel.OK, tr("Check completed · trying again", "Verificação concluída · tentando de novo"))
         scope.launch {
             // The challenge may have interrupted an update started from the Library: finish that instead.
             if (updates.resumeAfterVerification()) {
@@ -1244,11 +1290,8 @@ class AppController(
     fun setGifEnabled(enabled: Boolean) = updateSettings { it.copy(gifEnabled = enabled) }
 
     fun setDestination(path: String) {
-        scope.launch {
-            updateSettings { it.copy(destination = StoragePaths.normalize(path)) }
-            // A Biblioteca precisa refletir a nova pasta imediatamente (onboarding/Ajustes).
-            refreshLibrary()
-        }
+        // The Library and the free space follow the saved folder (see `init`).
+        updateSettings { it.copy(destination = StoragePaths.normalize(path)) }
     }
 
     fun setMaxDownloads(value: Int) = updateSettings { it.copy(maxDownloads = value.coerceIn(1, 16)) }
@@ -1305,9 +1348,7 @@ class AppController(
             val before = _state.value.settings
             val after = backend.updateSettings { it.restoredDefaults() }
             if (!before.notifyUpdates) appUpdate.onNotifyChanged(after.notifyUpdates)
-            // The default folder has its own games.
-            if (before.destination != after.destination) refreshLibrary()
-            appendLog("core.settings", LogLevel.INFO, "Ajustes restaurados para o padrão")
+            appendLog("core.settings", LogLevel.INFO, tr("Default settings restored", "Ajustes restaurados para o padrão"))
         }
     }
 

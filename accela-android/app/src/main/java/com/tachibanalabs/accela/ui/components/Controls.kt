@@ -16,6 +16,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
@@ -521,33 +522,38 @@ fun AccelaInputField(
     label: String? = null,
     leadingContent: (@Composable () -> Unit)? = null,
     bringIntoView: Boolean = true,
+    /** On the text itself, not around it: who asks for the focus or follows it. */
+    fieldModifier: Modifier = Modifier,
 ) {
     val palette = MaterialTheme.colorScheme
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = height)
-            .then(if (bringIntoView) Modifier.imeBringIntoView() else Modifier)
-            .semantics { if (contentDescription != null) this.contentDescription = contentDescription },
-        enabled = enabled,
-        singleLine = true,
-        textStyle = textStyle,
-        label = label?.let { { Text(it) } },
-        placeholder = if (placeholder.isNotEmpty()) {
-            { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis, style = textStyle) }
-        } else {
-            null
-        },
-        leadingIcon = leadingContent ?: leadingIcon?.let { { Icon(it, contentDescription = null, tint = if (enabled) leadingTint else palette.outline) } },
-        trailingIcon = trailing,
-        visualTransformation = visualTransformation,
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        shape = shape,
-        colors = inputFieldColors(),
-    )
+    TypingField(modifier.fillMaxWidth(), shape, enabled) { typing ->
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = fieldModifier
+                .then(typing)
+                .fillMaxWidth()
+                .heightIn(min = height)
+                .then(if (bringIntoView) Modifier.imeBringIntoView() else Modifier)
+                .semantics { if (contentDescription != null) this.contentDescription = contentDescription },
+            enabled = enabled,
+            singleLine = true,
+            textStyle = textStyle,
+            label = label?.let { { Text(it) } },
+            placeholder = if (placeholder.isNotEmpty()) {
+                { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis, style = textStyle) }
+            } else {
+                null
+            },
+            leadingIcon = leadingContent ?: leadingIcon?.let { { Icon(it, contentDescription = null, tint = if (enabled) leadingTint else palette.outline) } },
+            trailingIcon = trailing,
+            visualTransformation = visualTransformation,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            shape = shape,
+            colors = inputFieldColors(),
+        )
+    }
 }
 
 /** The same field for whoever keeps the cursor and the selection too. */
@@ -556,6 +562,7 @@ private fun AccelaInputField(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     modifier: Modifier,
+    fieldModifier: Modifier,
     placeholder: String,
     leadingIcon: @Composable () -> Unit,
     trailing: (@Composable () -> Unit)?,
@@ -566,24 +573,27 @@ private fun AccelaInputField(
     keyboardActions: KeyboardActions,
 ) {
     val textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, fontFamily = AccelaBody)
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = height)
-            .semantics { contentDescription = placeholder },
-        enabled = enabled,
-        singleLine = true,
-        textStyle = textStyle,
-        placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis, style = textStyle) },
-        leadingIcon = leadingIcon,
-        trailingIcon = trailing,
-        keyboardOptions = keyboardOptions,
-        keyboardActions = keyboardActions,
-        shape = shape,
-        colors = inputFieldColors(),
-    )
+    TypingField(modifier.fillMaxWidth(), shape, enabled) { typing ->
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = fieldModifier
+                .then(typing)
+                .fillMaxWidth()
+                .heightIn(min = height)
+                .semantics { contentDescription = placeholder },
+            enabled = enabled,
+            singleLine = true,
+            textStyle = textStyle,
+            placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis, style = textStyle) },
+            leadingIcon = leadingIcon,
+            trailingIcon = trailing,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            shape = shape,
+            colors = inputFieldColors(),
+        )
+    }
 }
 
 /** Search field: search icon, animated clear button, IME search action. */
@@ -600,11 +610,14 @@ fun AccelaSearchField(
     shape: Shape = RoundedCornerShape(28.dp),
     leadingContent: (@Composable () -> Unit)? = null,
     bringIntoView: Boolean = true,
+    /** On the text itself, not around it: who asks for the focus or follows it. */
+    fieldModifier: Modifier = Modifier,
 ) {
     AccelaInputField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
+        fieldModifier = fieldModifier,
         placeholder = placeholder,
         leadingContent = leadingContent,
         bringIntoView = bringIntoView,
@@ -650,11 +663,14 @@ fun AccelaSearchField(
     height: Dp = 56.dp,
     shape: Shape = RoundedCornerShape(28.dp),
     leadingContent: (@Composable () -> Unit)? = null,
+    /** On the text itself, not around it: who asks for the focus or follows it. */
+    fieldModifier: Modifier = Modifier,
 ) {
     AccelaInputField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
+        fieldModifier = fieldModifier,
         placeholder = placeholder,
         leadingIcon = leadingContent ?: {
             Icon(Icons.Outlined.Search, contentDescription = null, tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
@@ -1048,8 +1064,17 @@ fun EmptyState(
     val reduced = rememberReducedMotion()
     val enter = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 260f)) }
-    val glow = LocalAccelaColors.current.glowRose
-    Column(
+    // Native art, straight on the page like on Home: no box, no glow behind it.
+    val art: @Composable (Modifier) -> Unit = { LainGif(gifRes = gifRes, animated = animated, modifier = it.height(gifHeight)) }
+    val words: @Composable ColumnScope.(TextAlign) -> Unit = { align ->
+        Text(title, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall, textAlign = align)
+        Text(body, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, textAlign = align)
+        if (action != null) {
+            Spacer(Modifier.height(4.dp))
+            action()
+        }
+    }
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
@@ -1059,44 +1084,17 @@ fun EmptyState(
                 scaleX = s
                 scaleY = s
             },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(gifHeight)
-                .heroGlow(glow, alpha = 0.22f),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(gifHeight * 0.92f)
-                    .clip(MaterialShapes.Cookie9Sided.toShape())
-                    .graphicsLayer { alpha = 0.5f }
-                    .heroGlow(MaterialTheme.colorScheme.primaryContainer, alpha = 0.9f, radiusFactor = 0.7f),
-            )
-            LainGif(
-                gifRes = gifRes,
-                animated = animated,
-                modifier = Modifier.fillMaxWidth().height(gifHeight).padding(horizontal = 24.dp, vertical = 8.dp),
-            )
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = body,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        if (action != null) {
-            Spacer(Modifier.height(4.dp))
-            action()
+        if (maxWidth >= 600.dp) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                art(Modifier.weight(0.95f))
+                Column(Modifier.weight(1.05f), verticalArrangement = Arrangement.spacedBy(10.dp)) { words(TextAlign.Start) }
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                art(Modifier.fillMaxWidth())
+                words(TextAlign.Center)
+            }
         }
     }
 }

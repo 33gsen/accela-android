@@ -100,6 +100,23 @@ def child_env(extra=None):
         "TERM": "dumb",
         "NO_COLOR": "1",
     }
+    env.update(proxy_env())
     if extra:
         env.update(extra)
+    return env
+
+
+def proxy_env():
+    """The network's HTTP proxy, handed over by the app only after checking that it answers.
+
+    ACCELA_PROXY=http://<host>:<port>, ACCELA_NO_PROXY=<host>,<.suffix>. .NET takes them from the
+    usual variables, for HTTP and for the WebSocket connection to Steam.
+    """
+    proxy = os.environ.get("ACCELA_PROXY", "").strip()
+    if not proxy.startswith("http://"):
+        return {}
+    env = {"http_proxy": proxy, "https_proxy": proxy, "all_proxy": proxy}
+    excluded = os.environ.get("ACCELA_NO_PROXY", "").strip()
+    if excluded:
+        env["no_proxy"] = excluded
     return env

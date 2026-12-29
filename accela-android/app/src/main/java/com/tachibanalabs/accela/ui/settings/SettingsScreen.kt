@@ -150,7 +150,6 @@ import com.tachibanalabs.accela.ui.state.AppUiState
 import com.tachibanalabs.accela.ui.state.HubcapErrorKind
 import com.tachibanalabs.accela.ui.state.HubcapStatus
 import com.tachibanalabs.accela.ui.state.TestState
-import com.tachibanalabs.accela.ui.state.formatBytes
 import com.tachibanalabs.accela.ui.state.formatInt
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
@@ -159,6 +158,8 @@ import com.tachibanalabs.accela.ui.theme.LocalAccelaColors
 import com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics
 import com.tachibanalabs.accela.ui.theme.ThemeMode
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
+import com.tachibanalabs.accela.ui.state.StorageCopy
+import com.tachibanalabs.accela.util.DestinationIssue
 import com.tachibanalabs.accela.util.StoragePaths
 import kotlinx.coroutines.launch
 
@@ -215,6 +216,7 @@ fun SettingsScreen(
     var destInput by remember { mutableStateOf(settings.destination) }
     var batteryOk by remember { mutableStateOf(isIgnoringBatteryOptimizations(context)) }
     val defaultDestination = remember { StoragePaths.defaultDestination() }
+    val destGate = rememberDestinationGate()
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         batteryOk = isIgnoringBatteryOptimizations(context)
@@ -255,6 +257,7 @@ fun SettingsScreen(
         notify = ::notify,
         onEditDestination = {
             destInput = settings.destination
+            destGate.clear()
             showDestDialog = true
         },
         onReset = { showResetDialog = true },
@@ -281,27 +284,32 @@ fun SettingsScreen(
     }
 
     if (showDestDialog) {
-        val extra = LocalAccelaColors.current
-        val palette = MaterialTheme.colorScheme
         AccelaDialog(
             title = tr("Destination folder", "Pasta destino"),
             body = tr(
-                "Where finished games are saved (one subfolder per game). Default is ${StoragePaths.displayPath(defaultDestination)}. Free now: ${state.storageFreeBytes?.let { formatBytes(it) } ?: "—"}.",
-                "Onde os jogos prontos são salvos (um subdiretório por jogo). O padrão é ${StoragePaths.displayPath(defaultDestination)}. Livre agora: ${state.storageFreeBytes?.let { formatBytes(it) } ?: "—"}.",
+                "Games are saved here, each in its own folder. It can be in the internal storage or on an SD card.",
+                "Os jogos são salvos aqui, cada um na sua pasta. Pode ser no armazenamento interno ou em um cartão SD.",
             ),
-            confirmLabel = tr("Save", "Salvar"),
+            confirmLabel = if (destGate.checking) tr("Checking…", "Verificando…") else tr("Save", "Salvar"),
             dismissLabel = tr("Cancel", "Cancelar"),
             icon = Icons.Outlined.FolderOpen,
             onConfirm = {
-                controller.setDestination(destInput)
-                showDestDialog = false
-                notify(tr("Destination updated", "Destino atualizado"))
+                destGate.submit(destInput) { folder ->
+                    controller.setDestination(folder)
+                    showDestDialog = false
+                    notify(tr("Destination updated", "Destino atualizado"))
+                }
             },
             onDismiss = { showDestDialog = false },
             extraContent = {
                 MonospaceValuePanel(
-                    value = StoragePaths.displayPath(destInput.ifBlank { settings.destination }),
+                    value = StoragePaths.displayPath(settings.destination),
                     label = tr("Current folder", "Pasta atual"),
+                )
+                Text(
+                    text = StorageCopy.space(state),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (state.destination.missing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -323,7 +331,10 @@ fun SettingsScreen(
                     )
                     AccelaButton(
                         text = tr("Use default", "Usar padrão"),
-                        onClick = { destInput = defaultDestination },
+                        onClick = {
+                            destInput = defaultDestination
+                            destGate.clear()
+                        },
                         style = AccelaButtonStyle.OUTLINED,
                         modifier = Modifier.weight(0.9f),
                         height = 44.dp,
@@ -333,39 +344,17 @@ fun SettingsScreen(
                 }
                 AccelaInputField(
                     value = destInput,
-                    onValueChange = { destInput = it },
+                    onValueChange = {
+                        destInput = it
+                        destGate.clear()
+                    },
                     placeholder = StoragePaths.displayPath(defaultDestination),
                     label = tr("Or type the path", "Ou digite o caminho"),
                     monospace = true,
                     shape = RoundedCornerShape(18.dp),
                     contentDescription = tr("Destination folder path", "Caminho da pasta destino"),
                 )
-                AnimatedVisibility(
-                    visible = destInput.isNotBlank() && !StoragePaths.isUnderPrimary(StoragePaths.resolvePrimaryAlias(destInput)),
-                    enter = expandVertically(AccelaMotion.morph()) + fadeIn(),
-                    exit = shrinkVertically(AccelaMotion.morph()) + fadeOut(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(extra.warningContainer.copy(alpha = 0.45f))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(Icons.Outlined.Warning, contentDescription = null, tint = extra.warning, modifier = Modifier.size(16.dp))
-                        Text(
-                            text = tr(
-                                "Folders outside primary storage are not visible to the engine. Prefer picking through the folder picker.",
-                                "Pastas fora do armazenamento primário não ficam visíveis ao motor. Prefira escolher pelo seletor.",
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.onSurface,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+                DestinationIssueCard(destGate)
             },
         )
     }
@@ -695,12 +684,8 @@ private fun sectionSummary(id: SettingsSectionId, env: SettingsEnv): String {
     val s = env.state.settings
     val account = env.state.hubcap.account
     return when (id) {
-        SettingsSectionId.ACCOUNT -> when {
-            !s.hasApiKey -> tr("No Hubcap key yet", "Sem chave do Hubcap ainda")
-            account.username != null -> tr("Signed in as ${account.username}", "Conectado como ${account.username}")
-            else -> tr("Hubcap key saved", "Chave do Hubcap salva")
-        }
-        SettingsSectionId.DOWNLOADS -> tr("${s.maxDownloads} at a time · ", "${s.maxDownloads} por vez · ") + StoragePaths.displayPath(s.destination).substringAfterLast('/')
+        SettingsSectionId.ACCOUNT -> AccountCopy.summary(s.hasApiKey, account)
+        SettingsSectionId.DOWNLOADS -> if (env.state.destination.missing) StorageCopy.title(DestinationIssue.VOLUME_MISSING) else tr("${s.maxDownloads} at a time · ", "${s.maxDownloads} por vez · ") + StoragePaths.shortName(s.destination, env.state.destination.label)
         SettingsSectionId.PROCESSING -> listOfNotNull(
             if (s.runSteamless) tr("preparation", "preparação") else null,
             if (s.autoSkipSingleChoice) tr("auto-skip", "pular auto") else null,
@@ -976,7 +961,7 @@ private fun AccountSection(env: SettingsEnv) {
                     modifier = Modifier.size(18.dp),
                 )
                 Text(
-                    text = testMessage.orEmpty(),
+                    text = testMessage?.text.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.onSurface,
                     modifier = Modifier.weight(1f),
@@ -995,15 +980,7 @@ private fun AccountSection(env: SettingsEnv) {
                         }
                         Box(Modifier.size(10.dp).clip(CircleShape).background(statusColor))
                         Text(
-                            text = when (account.status) {
-                                HubcapStatus.ONLINE -> tr("Online", "Online")
-                                HubcapStatus.CHECKING -> tr("Checking…", "Verificando…")
-                                HubcapStatus.OFFLINE -> tr("Offline", "Offline")
-                                HubcapStatus.CLOUDFLARE -> tr("Cloudflare check", "Verificação Cloudflare")
-                                HubcapStatus.NO_KEY -> tr("No key", "Sem chave")
-                                HubcapStatus.KEY_REFUSED -> tr("Key refused", "Chave recusada")
-                                HubcapStatus.UNKNOWN -> tr("Not checked", "Não verificado")
-                            },
+                            text = AccountCopy.status(account.status),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.onSurface,
                         )
@@ -1050,9 +1027,9 @@ private fun AccountSection(env: SettingsEnv) {
                             )
                         }
                     }
-                    if (account.errorTitle != null && account.errorKind != HubcapErrorKind.NONE) {
+                    account.failure?.takeIf { it.kind != HubcapErrorKind.NONE }?.let { failure ->
                         Text(
-                            text = "${account.errorTitle} — ${account.errorBody.orEmpty()}",
+                            text = failure.sentence.text,
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.error,
                         )
@@ -1083,9 +1060,10 @@ private fun DownloadsSection(env: SettingsEnv) {
     SettingValueRow(
         title = tr("Destination folder", "Pasta destino"),
         value = StoragePaths.displayPath(settings.destination),
-        subtitle = tr("Pick a folder or type the path", "Escolher pasta ou digitar o caminho"),
+        subtitle = StorageCopy.space(state),
         icon = Icons.Outlined.FolderOpen,
         onClick = env.onEditDestination,
+        valueColor = if (state.destination.missing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
     )
     SettingRow(
         title = tr("Simultaneous downloads", "Downloads simultâneos"),

@@ -11,6 +11,8 @@ import com.tachibanalabs.accela.data.UpdateZipVerifier
 import com.tachibanalabs.accela.data.ZipCheck
 import com.tachibanalabs.accela.data.withMeta
 import com.tachibanalabs.accela.ui.i18n.tr
+import com.tachibanalabs.accela.util.DestinationIssue
+import com.tachibanalabs.accela.util.StoragePaths
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -148,10 +150,10 @@ class GameUpdatesCoordinator(
                 finishPreparation(path, null)
                 throw c
             } catch (e: HubcapCallException) {
-                log(LogLevel.ERROR, "Atualização de ${row.game.name}: ${e.failure.title}")
+                log(LogLevel.ERROR, tr("Update of ${row.game.name}: ${e.failure.title}", "Atualização de ${row.game.name}: ${e.failure.title}"))
                 finishPreparation(path, UpdateFailure(e.failure.title, e.failure.body, e.failure.kind))
             } catch (t: Throwable) {
-                log(LogLevel.ERROR, "Atualização de ${row.game.name}: ${EngineCopy.code(t.javaClass.simpleName)}")
+                log(LogLevel.ERROR, tr("Update of ${row.game.name}", "Atualização de ${row.game.name}") + ": ${EngineCopy.code(t.javaClass.simpleName)}")
                 finishPreparation(path, unreadableZip())
             }
         }
@@ -179,6 +181,9 @@ class GameUpdatesCoordinator(
     }
 
     private suspend fun runUpdate(game: InstalledGame, plan: UpdatePlan): UpdateFailure? {
+        if (withContext(Dispatchers.IO) { StoragePaths.isVolumeMissing(game.path) }) {
+            return StorageCopy.failure(DestinationIssue.VOLUME_MISSING).let { UpdateFailure(title = it.title, body = it.message) }
+        }
         if (!withContext(Dispatchers.IO) { File(game.path).isDirectory }) {
             return UpdateFailure(
                 title = tr("The game folder is gone", "A pasta do jogo não existe mais"),
@@ -206,7 +211,7 @@ class GameUpdatesCoordinator(
                 kind = HubcapErrorKind.MISSING_KEY,
             )
         }
-        log(LogLevel.INFO, "Baixando manifest de ${game.name} para atualizar · AppID ${plan.appId}")
+        log(LogLevel.INFO, tr("Getting the zip to update ${game.name} · AppID ${plan.appId}", "Baixando o zip para atualizar ${game.name} · AppID ${plan.appId}"))
         val zip = backend.hubcapDownload(key, plan.appId) { fraction ->
             prepare(UpdatePreparation(game.path, fraction))
         }

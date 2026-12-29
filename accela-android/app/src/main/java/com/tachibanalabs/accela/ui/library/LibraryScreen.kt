@@ -9,6 +9,7 @@ import android.app.Application
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -38,6 +39,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,6 +72,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -99,6 +102,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -127,6 +131,8 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.tachibanalabs.accela.R
+import com.tachibanalabs.accela.ui.components.surfaceVisible
+import com.tachibanalabs.accela.ui.components.AccelaProgressBar
 import com.tachibanalabs.accela.ui.components.AccelaButton
 import com.tachibanalabs.accela.ui.components.coverRatio
 import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
@@ -178,7 +184,10 @@ import com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics
 import com.tachibanalabs.accela.ui.theme.StatusTone
 import com.tachibanalabs.accela.ui.theme.monoValue
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
+import com.tachibanalabs.accela.ui.state.StorageCopy
+import com.tachibanalabs.accela.util.DestinationIssue
 import com.tachibanalabs.accela.util.StoragePaths
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -212,15 +221,16 @@ fun LibraryRoute(
     destinationRoot: String = StoragePaths.defaultDestination(),
     onPickZip: (() -> Unit)? = null,
     onSearchHubcap: (() -> Unit)? = null,
-    onOpenPalco: (() -> Unit)? = null,
     @Suppress("UNUSED_PARAMETER") onOpenStatus: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
+    /** Opens the destination folder, when the card it is on is gone. */
+    onChooseFolder: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState? = null,
     palcoActive: Boolean = false,
     @Suppress("UNUSED_PARAMETER") statusTone: StatusTone = StatusTone.ROSE,
     contentInsets: Boolean = false,
-    /** Called after games were removed/added on disk so Hubcap's "In library" re-syncs. */
-    onLibraryChanged: (() -> Unit)? = null,
+    /** Called with the folder of a game that was deleted, so the rest of the app lets go of it. */
+    onGameDeleted: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val palco: PalcoController? = com.tachibanalabs.accela.ui.stage.LocalPalcoController.current
@@ -233,7 +243,8 @@ fun LibraryRoute(
             destinationRoot = destinationRoot,
         )
     }
-    val state by ctrl.state.collectAsStateWithLifecycle()
+    val scanned by ctrl.state.collectAsStateWithLifecycle()
+    val state = remember(scanned) { scanned.withDownload() }
     // Versions/updates live in the process-wide controller (same instance the app shell uses).
     val inspection = LocalInspectionMode.current
     val app = remember(context, inspection) {
@@ -242,6 +253,11 @@ fun LibraryRoute(
     val updates by remember(app) {
         app?.state?.map(LibraryUpdates::from)?.distinctUntilChanged() ?: flowOf(LibraryUpdates())
     }.collectAsStateWithLifecycle(remember(app) { app?.state?.value?.let(LibraryUpdates::from) ?: LibraryUpdates() })
+    // The download that is filling a folder. Followed from any tab, so its card is right on arrival.
+    val download by remember(app) {
+        app?.state?.map(LibraryDownload::from)?.distinctUntilChanged() ?: flowOf(null)
+    }.collectAsStateWithLifecycle(remember(app) { app?.state?.value?.let(LibraryDownload::from) })
+    LaunchedEffect(ctrl, download) { ctrl.setDownload(download) }
     val runnerNames by remember(app) {
         app?.state?.map { it.runners.names }?.distinctUntilChanged() ?: flowOf(null)
     }.collectAsStateWithLifecycle(remember(app) { app?.state?.value?.runners?.names })
@@ -264,9 +280,11 @@ fun LibraryRoute(
     var showUpdates by remember { mutableStateOf(false) }
     var verifyingPath by remember { mutableStateOf<String?>(null) }
 
-    // Only scan when this tab actually becomes active (the neighbour page is pre-composed offscreen;
-    // scanning there on Thor was wasted IO/CPU at every tab touch).
-    LaunchedEffect(ctrl, tabActive) { if (tabActive) ctrl.load() }
+    // One early scan while the tab is still out of sight, so the first visit finds the games in place.
+    LaunchedEffect(ctrl, tabActive) {
+        if (!tabActive) delay(FIRST_SCAN_DELAY_MS)
+        ctrl.load()
+    }
     DisposableEffect(ctrl) {
         onDispose {
             // Leaving the Library always clears the Companion focus so the second screen never
@@ -279,13 +297,12 @@ fun LibraryRoute(
     // The pager keeps this tab composed: leaving it behaves like leaving the screen used to
     // (Companion focus cleared, keyboard closed) and coming back rescans if the scan is stale —
     // so a game finished on Home shows up without a manual refresh.
-    var seenActive by remember { mutableStateOf(false) }
     LaunchedEffect(tabActive) {
         if (tabActive) {
-            if (seenActive && LibraryLayout.shouldRescanOnReturn(System.currentTimeMillis(), ctrl.state.value.lastScanAtMillis, ctrl.state.value.loading)) {
-                ctrl.refresh()
-            }
-            seenActive = true
+            // After the page has settled: what changed appears in place, nothing moves meanwhile.
+            delay(RETURN_SCAN_DELAY_MS)
+            val now = ctrl.state.value
+            if (LibraryLayout.shouldRescanOnReturn(System.currentTimeMillis(), now.lastScanAtMillis, now.loading)) ctrl.refresh(quiet = true)
         } else {
             focusManager.clearFocus()
             ctrl.clearFocus()
@@ -300,14 +317,21 @@ fun LibraryRoute(
         val id = updates.finishedJobId
         if (tabActive && id != seenFinished) {
             seenFinished = id
-            if (id != null) ctrl.refresh()
+            if (id != null) ctrl.refresh(quiet = true)
         }
+    }
+    // The games come and go with their card.
+    val cardGone by remember(app) {
+        app?.state?.map { it.destination.missing }?.distinctUntilChanged() ?: flowOf(false)
+    }.collectAsStateWithLifecycle(remember(app) { app?.state?.value?.destination?.missing ?: false })
+    LaunchedEffect(cardGone, tabActive) {
+        if (tabActive && !state.loading && cardGone != state.cardMissing) ctrl.refresh(quiet = true)
     }
     LaunchedEffect(ctrl) {
         ctrl.events.collectLatest { event ->
             when (event) {
                 is LibraryEvent.Message -> scope.launch { snackbar.showSnackbar(event.text) }
-                LibraryEvent.Changed -> onLibraryChanged?.invoke()
+                is LibraryEvent.Deleted -> onGameDeleted?.invoke(event.path)
             }
         }
     }
@@ -315,11 +339,14 @@ fun LibraryRoute(
     LaunchedEffect(detailsGame, state.games) {
         val g = detailsGame
         if (g != null) {
-            state.games.firstOrNull { it.id == g.id }?.let { fresh ->
-                if (fresh != g) {
-                    detailsGame = fresh
-                    ctrl.focus(fresh)
-                }
+            val fresh = state.games.firstOrNull { it.id == g.id }
+            if (fresh != null && fresh != g) {
+                detailsGame = fresh
+                ctrl.focus(fresh)
+            } else if (fresh == null && g.download != null) {
+                // The download was cancelled or failed and its folder is gone: so is its page.
+                detailsGame = null
+                ctrl.clearFocus()
             }
         }
     }
@@ -355,7 +382,9 @@ fun LibraryRoute(
     }
     // An update rewrites the folder: nothing else may touch it until it ends.
     val whenUnlocked: (LibraryGameUi, () -> Unit) -> Unit = { game, block ->
-        if (updates.locked(game.path)) {
+        if (game.download?.isUpdate == false) {
+            scope.launch { snackbar.showSnackbar(tr("${game.name} is still downloading. To stop it, cancel the download on Home.", "${game.name} ainda está baixando. Para parar, cancele o download no Início.")) }
+        } else if (updates.locked(game.path)) {
             scope.launch { snackbar.showSnackbar(tr("${game.name} is updating. Try again when it finishes.", "${game.name} está atualizando. Tente quando terminar.")) }
         } else {
             block()
@@ -442,20 +471,22 @@ fun LibraryRoute(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
-                    LibraryHeader(
-                        state = state,
-                        onRefresh = { ctrl.refresh() },
-                        onOpenPalco = onOpenPalco,
-                        companionOn = companionOn,
-                        updates = updates.ui.takeIf { app != null && it.rows.isNotEmpty() },
-                        onOpenUpdates = {
-                            focusManager.clearFocus()
-                            showUpdates = true
-                            // First visit: the answer the user asked for is the check itself.
-                            if (updates.ui.lastCheckedAtMs == null) app?.updates?.checkAll()
-                        },
-                    )
+                // Already there during the first scan: the grid holds on to its first item, and would
+                // open scrolled past everything that shows up above it.
+                if (body == LibraryBody.GRID || body == LibraryBody.NO_MATCHES || body == LibraryBody.SCANNING) {
+                    item(key = "tools", span = { GridItemSpan(maxLineSpan) }) {
+                        LibraryTools(
+                            refreshing = state.refreshing || state.loading,
+                            onRefresh = { ctrl.refresh() },
+                            updates = updates.ui.takeIf { app != null && it.rows.isNotEmpty() },
+                            onOpenUpdates = {
+                                focusManager.clearFocus()
+                                showUpdates = true
+                                // First visit: the answer the user asked for is the check itself.
+                                if (updates.ui.lastCheckedAtMs == null) app?.updates?.checkAll()
+                            },
+                        )
+                    }
                 }
                 val sp = spotlight
                 if (sp != null && (body == LibraryBody.GRID || body == LibraryBody.NO_MATCHES)) {
@@ -474,7 +505,7 @@ fun LibraryRoute(
                         }
                     }
                 }
-                if (body != LibraryBody.EMPTY && body != LibraryBody.PERMISSION) {
+                if (body != LibraryBody.EMPTY && body != LibraryBody.PERMISSION && body != LibraryBody.CARD_MISSING) {
                     item(key = "find", span = { GridItemSpan(maxLineSpan) }) {
                         LibraryFindBar(
                             state = state,
@@ -508,6 +539,26 @@ fun LibraryRoute(
                         }
                         items(List(6) { it }, key = { "skeleton-$it" }) { LibraryCardSkeleton(Modifier.animateItem()) }
                     }
+                    LibraryBody.CARD_MISSING -> item(key = "card", span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyState(
+                            gifRes = R.raw.downloading_lain10,
+                            title = StorageCopy.title(DestinationIssue.VOLUME_MISSING),
+                            body = tr(
+                                "Your games are on a card that isn't in the device. Put it back to see them.",
+                                "Seus jogos estão em um cartão que não está no aparelho. Coloque-o de volta para vê-los.",
+                            ),
+                            gifHeight = 130.dp,
+                            modifier = Modifier.animateItem(),
+                            action = {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    AccelaButton(text = tr("Try again", "Tentar de novo"), onClick = { ctrl.refresh() }, icon = Icons.Rounded.Refresh, height = 48.dp)
+                                    if (onChooseFolder != null) {
+                                        AccelaButton(text = tr("Other folder", "Outra pasta"), onClick = onChooseFolder, icon = Icons.Rounded.FolderOpen, style = AccelaButtonStyle.TONAL, height = 48.dp)
+                                    }
+                                }
+                            },
+                        )
+                    }
                     LibraryBody.PERMISSION -> item(key = "permission", span = { GridItemSpan(maxLineSpan) }) {
                         LibraryPermissionState(
                             root = state.root,
@@ -527,7 +578,7 @@ fun LibraryRoute(
                         )
                     }
                     LibraryBody.EMPTY -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                        LibraryEmptyState(onPickZip = onPickZip, onSearchHubcap = onSearchHubcap, modifier = Modifier.animateItem())
+                        LibraryEmptyState(onPickZip = onPickZip, onSearchHubcap = onSearchHubcap, onRescan = { ctrl.refresh() }, modifier = Modifier.animateItem())
                     }
                     LibraryBody.NO_MATCHES -> item(key = "nomatch", span = { GridItemSpan(maxLineSpan) }) {
                         LibraryNoResultsState(
@@ -560,7 +611,7 @@ fun LibraryRoute(
                                     .then(card.modifier),
                                 menu = {
                                     GameMenuItems(
-                                        openLabel = openLabel(runnerNames),
+                                        openLabel = openLabel(runnerNames).takeIf { game.settled },
                                         onDetails = {
                                             menuGameId = null
                                             forceDetails(game, card)
@@ -571,7 +622,7 @@ fun LibraryRoute(
                                         onOpenFolder = { menuGameId = null; openFolder(game) },
                                         onCopyPath = { menuGameId = null; copyPath(game) },
                                         onShare = { menuGameId = null; share(game) },
-                                        onDelete = { menuGameId = null; requestDelete(game) },
+                                        onDelete = { menuGameId = null; requestDelete(game) }.takeIf { game.download == null },
                                     )
                                 },
                             )
@@ -717,80 +768,45 @@ fun LibraryRoute(
 // Header, spotlight, find bar
 // ---------------------------------------------------------------------------------------------
 
+/** What can be done with the whole Library. The dock already says where this is, and has the Companion. */
 @Composable
-private fun LibraryHeader(
-    state: LibraryUiState,
+private fun LibraryTools(
+    refreshing: Boolean,
     onRefresh: () -> Unit,
-    onOpenPalco: (() -> Unit)?,
-    companionOn: Boolean,
     updates: UpdatesUiState?,
     onOpenUpdates: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = tr("Library", "Biblioteca"),
-                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
-                    color = scheme.onSurface,
-                )
-                AnimatedContent(
-                    targetState = Triple(state.totalCount, state.totalBytes, state.root),
-                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
-                    label = "library-summary",
-                ) { (count, bytes, root) ->
-                    Text(
-                        text = listOf(
-                            formatCount(count, tr("game", "jogo"), tr("games", "jogos")),
-                            if (bytes > 0) formatBytes(bytes) else null,
-                            StoragePaths.displayPath(root).substringAfterLast('/').ifBlank { null },
-                        ).filterNotNull().joinToString(" · "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        if (updates != null) UpdatesPill(ui = updates, onClick = onOpenUpdates) else Spacer(Modifier.width(1.dp))
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            AnimatedContent(
+                targetState = refreshing,
+                transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.6f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.6f)) },
+                label = "library-refresh",
+            ) { busy ->
+                if (busy) {
+                    LoadingIndicator(modifier = Modifier.size(40.dp), color = scheme.primary)
+                } else {
+                    AccelaSmallIconButton(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = tr("Rescan library", "Reescanear biblioteca"),
+                        onClick = onRefresh,
+                        size = 48.dp,
+                        iconSize = 22.dp,
                     )
                 }
             }
-            if (onOpenPalco != null) {
-                AccelaSmallIconButton(
-                    icon = Icons.Rounded.Visibility,
-                    contentDescription = tr("Open Companion", "Abrir Companion"),
-                    onClick = onOpenPalco,
-                    container = if (companionOn) scheme.primaryContainer else scheme.surfaceContainerHigh,
-                    tint = if (companionOn) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-                    size = 48.dp,
-                    iconSize = 22.dp,
-                )
-            }
-            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                AnimatedContent(
-                    targetState = state.refreshing,
-                    transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.6f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.6f)) },
-                    label = "library-refresh",
-                ) { refreshing ->
-                    if (refreshing) {
-                        LoadingIndicator(modifier = Modifier.size(40.dp), color = scheme.primary)
-                    } else {
-                        AccelaSmallIconButton(
-                            icon = Icons.Rounded.Refresh,
-                            contentDescription = tr("Rescan library", "Reescanear biblioteca"),
-                            onClick = onRefresh,
-                            size = 48.dp,
-                            iconSize = 22.dp,
-                        )
-                    }
-                }
-            }
         }
-        if (updates != null) UpdatesPill(ui = updates, onClick = onOpenUpdates)
     }
 }
+
+private const val FIRST_SCAN_DELAY_MS = 1_200L
+private const val RETURN_SCAN_DELAY_MS = 600L
 
 private val SpotlightCorner = 32.dp
 
@@ -905,7 +921,8 @@ private fun LibraryFindBar(
         AccelaSearchField(
             value = state.query,
             onValueChange = onQuery,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { onFocusChange(it.hasFocus || it.isFocused) },
+            modifier = Modifier.fillMaxWidth(),
+            fieldModifier = Modifier.onFocusChanged { onFocusChange(it.hasFocus || it.isFocused) },
             placeholder = tr("Search the library…", "Buscar na biblioteca…"),
             bringIntoView = false,
             leadingContent = {
@@ -1066,7 +1083,10 @@ private fun LibraryCoverCard(
                         trackColor = Color.Black.copy(alpha = 0.45f),
                     )
                 }
-                if (!game.hasMeta && !game.goldberg) {
+                game.download?.let {
+                    DownloadWave(it, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp))
+                }
+                if (game.settled && !game.hasMeta && !game.goldberg) {
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
@@ -1090,24 +1110,19 @@ private fun LibraryCoverCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    val status = LibraryStatus.of(game, work)
-                    val statusColor = when (status) {
-                        LibraryStatus.APPLYING, LibraryStatus.REMOVING, LibraryStatus.DELETING -> scheme.primary
-                        LibraryStatus.NO_COMPATIBILITY -> extra.warning
-                        LibraryStatus.READY -> extra.success
-                        LibraryStatus.NOT_READY -> scheme.onSurfaceVariant
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.size(7.dp).clip(CircleShape).background(statusColor))
-                        Text(
-                            text = "${status.label} · ${game.sizeLabel}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
-                            color = scheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    CardStatusLine(game, LibraryStatus.of(game, work))
+                    if (game.settled) {
+                        CardVersionLine(view = version, buildId = game.buildId)
+                    } else {
+                        CardDetailLine(
+                            when {
+                                game.unfinished && game.download == null -> tr("Download it again", "Baixe de novo")
+                                game.download?.isUpdate == true -> version.builds ?: game.sizeLabel
+                                game.sizeBytes > 0L -> game.sizeLabel
+                                else -> tr("New game", "Jogo novo")
+                            },
                         )
                     }
-                    CardVersionLine(view = version, buildId = game.buildId)
                 }
                 Box {
                     AccelaSmallIconButton(
@@ -1129,6 +1144,68 @@ private fun LibraryCoverCard(
             }
         }
     }
+}
+
+/** What the game is up to. Another state fades in; the percentage just counts. */
+@Composable
+private fun CardStatusLine(game: LibraryGameUi, status: LibraryStatus) {
+    val scheme = MaterialTheme.colorScheme
+    val extra = LocalAccelaColors.current
+    val color by animateColorAsState(
+        when {
+            status.working -> scheme.primary
+            status == LibraryStatus.READY -> extra.success
+            status == LibraryStatus.NOT_READY -> scheme.onSurfaceVariant
+            else -> extra.warning
+        },
+        tween(300),
+        label = "card-status-dot",
+    )
+    // The first one that fits: on a narrow card the state matters more than the size.
+    val lines = if (game.settled) listOf("${status.label} · ${game.sizeLabel}", status.label) else listOf(status.labelFor(game))
+    AnimatedContent(
+        targetState = status to lines,
+        contentKey = { it.first },
+        transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(110)) },
+        label = "card-status",
+    ) { (_, options) ->
+        var fit by remember(options) { mutableIntStateOf(0) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(color))
+            CardDetailLine(options[fit]) { overflows -> if (overflows && fit < options.lastIndex) fit++ }
+        }
+    }
+}
+
+@Composable
+private fun CardDetailLine(text: String, onFit: (overflows: Boolean) -> Unit = {}) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { onFit(it.hasVisualOverflow) },
+    )
+}
+
+/** How far the download is, over the cover it is bringing. Still while nobody can see it. */
+@Composable
+private fun DownloadWave(download: LibraryDownload, modifier: Modifier = Modifier) {
+    val visible = surfaceVisible()
+    val progress = download.percent?.let { it / 100f }
+    if (progress == null && !visible) return
+    val color = MaterialTheme.colorScheme.primary
+    val track = Color.Black.copy(alpha = 0.45f)
+    AccelaProgressBar(
+        progress = progress,
+        modifier = modifier,
+        trackColor = track,
+        fillStart = color,
+        active = visible,
+        indeterminateColor = color,
+        indeterminateTrack = track,
+    )
 }
 
 @Composable
@@ -1153,7 +1230,8 @@ private fun LibraryCardSkeleton(modifier: Modifier = Modifier) {
 
 @Composable
 private fun GameMenuItems(
-    openLabel: String,
+    /** Null while the folder isn't a whole game. */
+    openLabel: String?,
     fix: CompatibilityFix?,
     onFix: (CompatibilityFix) -> Unit,
     onDetails: () -> Unit,
@@ -1161,7 +1239,7 @@ private fun GameMenuItems(
     onOpenFolder: () -> Unit,
     onCopyPath: () -> Unit,
     onShare: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: (() -> Unit)?,
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptics = LocalAccelaHaptics.current
@@ -1186,12 +1264,13 @@ private fun GameMenuItems(
             modifier = Modifier.padding(horizontal = 4.dp).clip(RoundedCornerShape(16.dp)),
         )
     }
-    Item(openLabel, Icons.Rounded.PlayArrow, onClick = onPlay)
+    if (openLabel != null) Item(openLabel, Icons.Rounded.PlayArrow, onClick = onPlay)
     if (fix == CompatibilityFix.APPLY) Item(fix.label, Icons.Rounded.Build, onClick = { onFix(fix) })
     Item(tr("View details", "Ver detalhes"), Icons.Rounded.AutoAwesome, onClick = onDetails)
     Item(tr("Open folder", "Abrir pasta"), Icons.Rounded.FolderOpen, onClick = onOpenFolder)
     Item(tr("Copy path", "Copiar caminho"), Icons.Rounded.ContentCopy, onClick = onCopyPath)
     Item(tr("Share path", "Compartilhar caminho"), Icons.Rounded.Share, onClick = onShare)
+    if (onDelete == null) return
     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = scheme.outlineVariant.copy(alpha = 0.5f))
     if (fix == CompatibilityFix.REMOVE) Item(fix.label, Icons.Rounded.Undo, onClick = { onFix(fix) })
     Item(tr("Delete game…", "Excluir jogo…"), Icons.Rounded.Delete, danger = true, onClick = onDelete)
@@ -1218,16 +1297,17 @@ private fun CoverArt(game: LibraryGameUi, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Brush.linearGradient(listOf(scheme.primaryContainer.copy(alpha = 0.8f), scheme.surfaceContainerHigh, Color.Black))),
-                contentAlignment = Alignment.Center,
             ) {
+                // The whole portrait beside the letters: cropped behind them it was neither.
                 LainGif(
                     gifRes = R.raw.downloading_lain8,
-                    contentScale = ContentScale.Crop,
-                    alpha = 0.38f,
-                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                    alpha = 0.6f,
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().aspectRatio(1f).padding(6.dp),
                 )
                 Text(
                     text = monogramFor(game.name),
+                    modifier = Modifier.align(Alignment.CenterStart).padding(start = 20.dp),
                     style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
                     color = scheme.onPrimaryContainer,
                 )
@@ -1281,6 +1361,7 @@ private fun LibraryPermissionState(root: String, onGrant: () -> Unit, onRetry: (
 private fun LibraryEmptyState(
     onPickZip: (() -> Unit)?,
     onSearchHubcap: (() -> Unit)?,
+    onRescan: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) {
@@ -1291,7 +1372,7 @@ private fun LibraryEmptyState(
                 "Games you download show up here. Open them in GameNative, GameHub or DroidDeck.",
                 "Os jogos que você baixar aparecem aqui. Abra no GameNative, no GameHub ou no DroidDeck.",
             ),
-            gifHeight = 190.dp,
+            gifHeight = 250.dp,
             action = {
                 if (onPickZip != null || onSearchHubcap != null) {
                     Column(modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1306,14 +1387,23 @@ private fun LibraryEmptyState(
                             )
                         }
                         if (onPickZip != null) {
-                            AccelaButton(
-                                text = tr("Pick a zip", "Escolher um zip"),
-                                onClick = onPickZip,
-                                icon = Icons.Rounded.FolderOpen,
-                                style = AccelaButtonStyle.TONAL,
-                                height = 56.dp,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                AccelaButton(
+                                    text = tr("Pick a zip", "Escolher um zip"),
+                                    onClick = onPickZip,
+                                    icon = Icons.Rounded.FolderOpen,
+                                    style = AccelaButtonStyle.TONAL,
+                                    height = 56.dp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                AccelaSmallIconButton(
+                                    icon = Icons.Rounded.Refresh,
+                                    contentDescription = tr("Rescan library", "Reescanear biblioteca"),
+                                    onClick = onRescan,
+                                    size = 56.dp,
+                                    iconSize = 24.dp,
+                                )
+                            }
                         }
                     }
                 } else {
@@ -1388,7 +1478,7 @@ private fun LibraryGameDetail(
     /** How the game runs on this device, according to other people. Draws nothing when off. */
     community: @Composable () -> Unit = {},
 ) {
-    val busy = work != null
+    val busy = work != null || game.download != null
     val scheme = MaterialTheme.colorScheme
     val extra = LocalAccelaColors.current
     val context = LocalContext.current
@@ -1402,14 +1492,16 @@ private fun LibraryGameDetail(
         // Same header/action language as the Hubcap focus (FocusHeadline + M3E action group).
         val gameStatus = LibraryStatus.of(game, work)
         val status = when (gameStatus) {
-            LibraryStatus.APPLYING, LibraryStatus.REMOVING, LibraryStatus.DELETING -> com.tachibanalabs.accela.ui.stage.FocusStatusView(gameStatus.detailLabel, Icons.Rounded.AutoAwesome, com.tachibanalabs.accela.ui.stage.FocusStatusView.Tone.BUSY)
+            LibraryStatus.APPLYING, LibraryStatus.REMOVING, LibraryStatus.DELETING, LibraryStatus.PREPARING, LibraryStatus.CLEANING -> com.tachibanalabs.accela.ui.stage.FocusStatusView(gameStatus.detailLabel, Icons.Rounded.AutoAwesome, com.tachibanalabs.accela.ui.stage.FocusStatusView.Tone.BUSY)
+            LibraryStatus.DOWNLOADING, LibraryStatus.UPDATING -> com.tachibanalabs.accela.ui.stage.FocusStatusView(gameStatus.detailLabel, Icons.Rounded.Download, com.tachibanalabs.accela.ui.stage.FocusStatusView.Tone.BUSY)
+            LibraryStatus.INCOMPLETE -> com.tachibanalabs.accela.ui.stage.FocusStatusView(gameStatus.detailLabel, Icons.Rounded.Warning, com.tachibanalabs.accela.ui.stage.FocusStatusView.Tone.NEUTRAL)
             LibraryStatus.NO_COMPATIBILITY -> com.tachibanalabs.accela.ui.stage.FocusStatusView(gameStatus.detailLabel, Icons.Rounded.AutoAwesome, com.tachibanalabs.accela.ui.stage.FocusStatusView.Tone.NEUTRAL)
             LibraryStatus.READY -> com.tachibanalabs.accela.ui.stage.FocusStatusView(gameStatus.detailLabel, Icons.Rounded.Check, com.tachibanalabs.accela.ui.stage.FocusStatusView.Tone.ACCENT)
             LibraryStatus.NOT_READY -> com.tachibanalabs.accela.ui.stage.FocusStatusView(gameStatus.detailLabel, Icons.Rounded.Schedule, com.tachibanalabs.accela.ui.stage.FocusStatusView.Tone.NEUTRAL)
         }
         val ctaView = com.tachibanalabs.accela.ui.stage.FocusCtaView(
-            label = if (busy) gameStatus.label else openLabel(runners),
-            icon = Icons.Rounded.PlayArrow,
+            label = if (busy || !game.settled) gameStatus.labelFor(game) else openLabel(runners),
+            icon = if (gameStatus == LibraryStatus.INCOMPLETE) Icons.Rounded.Warning else Icons.Rounded.PlayArrow,
             caption = "",
             status = status,
         )
@@ -1429,20 +1521,32 @@ private fun LibraryGameDetail(
                 // One item of the outer column: the panel takes its own gap with it when it folds away.
                 Column {
                     MissingFixPanel(visible = fix == CompatibilityFix.APPLY, onApply = { onFix(CompatibilityFix.APPLY) })
-                    GameVersionPanel(view = version, enabled = updateEnabled, onAction = onUpdateAction)
+                    UnfinishedPanel(visible = gameStatus == LibraryStatus.INCOMPLETE)
+                    // A game that isn't whole yet has no version to compare.
+                    AnimatedVisibility(
+                        visible = game.settled || game.download?.isUpdate == true,
+                        enter = fadeIn(tween(220)) + expandVertically(AccelaMotion.morph()),
+                        exit = fadeOut(tween(140)) + shrinkVertically(AccelaMotion.morph()),
+                    ) {
+                        GameVersionPanel(view = version, enabled = updateEnabled, onAction = onUpdateAction)
+                    }
                 }
                 com.tachibanalabs.accela.ui.stage.FocusActionGroup(
-                    cta = if (busy) com.tachibanalabs.accela.ui.stage.FocusCta.FETCHING else com.tachibanalabs.accela.ui.stage.FocusCta.PLAY,
+                    cta = when {
+                        busy -> com.tachibanalabs.accela.ui.stage.FocusCta.FETCHING
+                        game.settled -> com.tachibanalabs.accela.ui.stage.FocusCta.PLAY
+                        else -> com.tachibanalabs.accela.ui.stage.FocusCta.UNAVAILABLE
+                    },
                     view = ctaView,
-                    fill = null,
+                    fill = game.download?.percent?.let { it / 100f },
                     accent = scheme.primary,
                     onAccent = scheme.onPrimary,
-                    enabled = !busy,
+                    enabled = !busy && game.settled,
                     onPrimary = onPlay,
                     height = 60.dp,
                     fillWidth = true,
                     // With several runners the button itself asks; with one, this is the way to its instructions.
-                    side = com.tachibanalabs.accela.ui.stage.FocusSide.RUNNERS.takeIf { runners?.size == 1 && !busy },
+                    side = com.tachibanalabs.accela.ui.stage.FocusSide.RUNNERS.takeIf { runners?.size == 1 && !busy && game.settled },
                     onSide = { onChooseRunner() },
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1460,7 +1564,7 @@ private fun LibraryGameDetail(
                     maxItemsInEachRow = if (wide) 3 else 2,
                 ) {
                     FactTile(tr("Size", "Tamanho"), game.sizeLabel, Modifier.weight(1f))
-                    FactTile(tr("Installed", "Instalado"), game.installedAtLabel ?: "—", Modifier.weight(1f))
+                    FactTile(tr("Installed", "Instalado"), game.installedAtLabel?.takeIf { game.settled || game.hasMeta } ?: "—", Modifier.weight(1f))
                     FactTile("AppID", game.appId ?: "—", Modifier.weight(1f), mono = true)
                     FactTile("Build", game.buildId ?: "—", Modifier.weight(1f), mono = true)
                 }
@@ -1476,7 +1580,7 @@ private fun LibraryGameDetail(
                     style = AccelaButtonStyle.GHOST,
                     height = 44.dp,
                 )
-                if (!game.hasMeta) {
+                if (game.settled && !game.hasMeta) {
                     Text(
                         text = tr(
                             "ACCELA has no saved data for this folder, so some details may be missing.",
@@ -1584,6 +1688,29 @@ private fun MissingFixPanel(visible: Boolean, onApply: () -> Unit) {
                     height = 48.dp,
                 )
             }
+        }
+    }
+}
+
+/** Only on what a download left halfway: why it can't be opened and the way to finish it. */
+@Composable
+private fun UnfinishedPanel(visible: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(220)) + expandVertically(AccelaMotion.morph()),
+        exit = fadeOut(tween(140)) + shrinkVertically(AccelaMotion.morph()),
+    ) {
+        Surface(shape = RoundedCornerShape(28.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = tr(
+                    "This download stopped before the end. Download the game again from Search to finish it, or delete the folder.",
+                    "Este download parou antes do fim. Baixe o jogo de novo pela Busca para terminar, ou exclua a pasta.",
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                color = scheme.onSurface,
+                modifier = Modifier.padding(16.dp),
+            )
         }
     }
 }

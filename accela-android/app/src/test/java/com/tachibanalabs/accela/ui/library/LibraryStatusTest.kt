@@ -54,14 +54,14 @@ class LibraryStatusTest {
     @Test
     fun labelsInBothLanguages() {
         assertEquals(
-            listOf("Applying…", "Removing…", "Deleting…", "No compatibility", "Ready", "Not ready yet"),
+            listOf("Applying…", "Removing…", "Deleting…", "Downloading…", "Updating…", "Preparing…", "Cleaning up…", "Incomplete", "No compatibility", "Ready", "Not ready yet"),
             LibraryStatus.entries.map { it.label },
         )
         assertEquals(LibraryFilter.NO_GOLDBERG.label, LibraryStatus.NO_COMPATIBILITY.label)
 
         AppText.setLanguageForTest(AppLanguage.PT_BR)
         assertEquals(
-            listOf("Aplicando…", "Removendo…", "Excluindo…", "Sem compatibilidade", "Pronto", "Ainda não está pronto"),
+            listOf("Aplicando…", "Removendo…", "Excluindo…", "Baixando…", "Atualizando…", "Preparando…", "Limpando…", "Incompleto", "Sem compatibilidade", "Pronto", "Ainda não está pronto"),
             LibraryStatus.entries.map { it.label },
         )
         assertEquals(LibraryFilter.NO_GOLDBERG.label, LibraryStatus.NO_COMPATIBILITY.label)
@@ -70,13 +70,13 @@ class LibraryStatusTest {
     @Test
     fun detailLabelsInBothLanguages() {
         assertEquals(
-            listOf("Applying…", "Removing…", "Deleting…", "No compatibility", "Ready to play", "Not ready yet"),
+            listOf("Applying…", "Removing…", "Deleting…", "Downloading…", "Updating…", "Preparing…", "Cleaning up…", "Incomplete download", "No compatibility", "Ready to play", "Not ready yet"),
             LibraryStatus.entries.map { it.detailLabel },
         )
 
         AppText.setLanguageForTest(AppLanguage.PT_BR)
         assertEquals(
-            listOf("Aplicando…", "Removendo…", "Excluindo…", "Sem compatibilidade", "Pronto para jogar", "Ainda não está pronto"),
+            listOf("Aplicando…", "Removendo…", "Excluindo…", "Baixando…", "Atualizando…", "Preparando…", "Limpando…", "Download incompleto", "Sem compatibilidade", "Pronto para jogar", "Ainda não está pronto"),
             LibraryStatus.entries.map { it.detailLabel },
         )
     }
@@ -87,5 +87,29 @@ class LibraryStatusTest {
         assertEquals("No compatibility", status(compatible = false, ready = true).detailLabel)
         assertEquals("Ready to play", status(compatible = true, ready = true).detailLabel)
         assertEquals("Not ready yet", status(compatible = true, ready = false).detailLabel)
+    }
+
+    @Test
+    fun aRunningOrBrokenDownloadIsNeverReady() {
+        val game = LibraryGameUi(id = "g", name = "Game", path = "/g", goldberg = true, ready = true)
+        fun download(stage: LibraryDownload.Stage, update: Boolean = false, percent: Int? = null) =
+            game.copy(download = LibraryDownload("/g", "Game", "1", stage, percent = percent, isUpdate = update))
+
+        assertEquals(LibraryStatus.DOWNLOADING, LibraryStatus.of(download(LibraryDownload.Stage.DOWNLOADING), null))
+        assertEquals(LibraryStatus.UPDATING, LibraryStatus.of(download(LibraryDownload.Stage.DOWNLOADING, update = true), null))
+        assertEquals(LibraryStatus.PREPARING, LibraryStatus.of(download(LibraryDownload.Stage.PREPARING), null))
+        assertEquals(LibraryStatus.CLEANING, LibraryStatus.of(download(LibraryDownload.Stage.CLEANING), null))
+        assertEquals(LibraryStatus.INCOMPLETE, LibraryStatus.of(game.copy(unfinished = true), null))
+        assertEquals("compatibility can wait", LibraryStatus.INCOMPLETE, LibraryStatus.of(game.copy(unfinished = true, goldberg = false), null))
+    }
+
+    @Test
+    fun onlyADownloadShowsHowFarItIs() {
+        val game = LibraryGameUi(id = "g", name = "Game", path = "/g", download = LibraryDownload("/g", "Game", "1", LibraryDownload.Stage.DOWNLOADING, percent = 42))
+        assertEquals("Downloading… 42%", LibraryStatus.DOWNLOADING.labelFor(game))
+        assertEquals("Preparing…", LibraryStatus.PREPARING.labelFor(game))
+        assertEquals("Downloading…", LibraryStatus.DOWNLOADING.labelFor(game.copy(download = null)))
+        AppText.setLanguageForTest(AppLanguage.PT_BR)
+        assertEquals("Atualizando… 42%", LibraryStatus.UPDATING.labelFor(game))
     }
 }

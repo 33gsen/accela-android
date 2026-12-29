@@ -5,6 +5,21 @@ User-facing release notes live under [`release/notes/`](release/notes/). Each Gi
 in its body and in `latest.json` (English and Português). The app bundles the current version's notes for
 its What's New screen, so every release must include them.
 
+## 1.7.0
+
+- **SD card as the games folder.** Pick a card in the folder picker; ACCELA tests writing to it, shows its
+  free space, and explains when the card is missing, removed mid-download, full or read-only.
+- **Correct download progress.** Percentage, speed, time left and final size are right, also after resuming.
+- **Downloads in the Library.** Running, interrupted and finished games are told apart.
+- **Network.** Downloads use the device's DNS, including Private DNS, and the network's HTTP proxy.
+- **Wrong key in a zip.** The download stops and says so instead of retrying forever.
+- **Library.** No repeated title or Companion button, no flash when returning to the tab; deleting a game
+  clears it from Home and the Companion.
+- **Controller and keyboard.** Focus leaves the dock, and the keyboard opens only on confirm.
+- Fixes sizes, mixed languages in the console, and stale update and account states.
+
+Full notes: [English](release/notes/1.7.0.en.md) · [Português](release/notes/1.7.0.pt-BR.md).
+
 ## 1.6.3
 
 - **Downloads recover after a cancel.** Cancelling and retrying now stops the old run and starts the

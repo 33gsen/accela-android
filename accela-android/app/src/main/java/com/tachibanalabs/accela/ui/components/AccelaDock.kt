@@ -157,6 +157,8 @@ fun AccelaDock(
     surfaceMode: DockSurfaceMode,
     modifier: Modifier = Modifier,
     vertical: Boolean = false,
+    /** On every button: where a controller goes from here (see [TabFocus.dock]). */
+    itemFocus: Modifier = Modifier,
     showCompanion: Boolean = false,
     companionActive: Boolean = false,
     onCompanionClick: (() -> Unit)? = null,
@@ -300,7 +302,7 @@ fun AccelaDock(
                             selected = { dest == current() },
                             badge = if (dest == AppDestination.HOME && queueCount > 0) queueCount else null,
                             onClick = { onItemClick(dest) },
-                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            modifier = Modifier.fillMaxWidth().weight(1f).then(itemFocus),
                         )
                     }
                 }
@@ -314,7 +316,7 @@ fun AccelaDock(
                             selected = { dest == current() },
                             badge = if (dest == AppDestination.HOME && queueCount > 0) queueCount else null,
                             onClick = { onItemClick(dest) },
-                            modifier = Modifier.fillMaxHeight().weight(1f),
+                            modifier = Modifier.fillMaxHeight().weight(1f).then(itemFocus),
                         )
                     }
                 }
@@ -330,7 +332,7 @@ fun AccelaDock(
         ) {
             Box(Modifier.weight(1f)) { bar() }
             if (showCompanion && onCompanionClick != null) {
-                CompanionGlassButton(companionActive, hazeState, surfaceMode, onCompanionClick)
+                CompanionGlassButton(companionActive, hazeState, surfaceMode, onCompanionClick, itemFocus)
             }
         }
     } else {
@@ -341,7 +343,7 @@ fun AccelaDock(
         ) {
             Box(Modifier.weight(1f)) { bar() }
             if (showCompanion && onCompanionClick != null) {
-                CompanionGlassButton(companionActive, hazeState, surfaceMode, onCompanionClick)
+                CompanionGlassButton(companionActive, hazeState, surfaceMode, onCompanionClick, itemFocus)
             }
         }
     }
@@ -437,6 +439,7 @@ private fun CompanionGlassButton(
     hazeState: HazeState?,
     surfaceMode: DockSurfaceMode,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val palette = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
@@ -447,7 +450,7 @@ private fun CompanionGlassButton(
         label = "eye-container",
     )
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(DockDimens.CompanionSize)
             .pressScale(source, PressDefaults.Icon)
             .dockGlass(hazeState, surfaceMode, CircleShape)

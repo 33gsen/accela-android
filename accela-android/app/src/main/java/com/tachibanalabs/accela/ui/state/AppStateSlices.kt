@@ -69,6 +69,7 @@ fun AppUiState.forShell() = ShellState(
 
 /** Home: the queue, the running job and its result. */
 fun AppUiState.forHome(): AppUiState = copy(
+    closingJob = null,
     hubcap = Blank.hubcap.copy(account = hubcap.account),
     updates = Blank.updates,
     community = Blank.community,
@@ -76,12 +77,14 @@ fun AppUiState.forHome(): AppUiState = copy(
     appUpdate = Blank.appUpdate,
     engine = Blank.engine,
     permission = Blank.permission,
+    destination = Blank.destination,
     storageFreeBytes = null,
     storageTotalBytes = null,
 )
 
 /** Search: results, the open game's version line and its community data. Not the running download. */
 fun AppUiState.forSearch(): AppUiState = copy(
+    closingJob = null,
     jobs = jobs.versionJobs(),
     lastFinished = lastFinished?.takeIf { it.isUpdate },
     library = Blank.library,
@@ -91,12 +94,14 @@ fun AppUiState.forSearch(): AppUiState = copy(
     displays = Blank.displays,
     permission = Blank.permission,
     recentZip = null,
+    destination = Blank.destination,
     storageFreeBytes = null,
     storageTotalBytes = null,
 )
 
 /** Settings: the account and the device. Of the queue, only whether something is running. */
 fun AppUiState.forSettings(): AppUiState = copy(
+    closingJob = null,
     jobs = listOfNotNull(activeJob?.still()),
     lastFinished = null,
     hubcap = Blank.hubcap.copy(
@@ -109,11 +114,11 @@ fun AppUiState.forSettings(): AppUiState = copy(
     community = Blank.community,
     runners = Blank.runners,
     recentZip = null,
-    storageTotalBytes = null,
 )
 
 /** Status: everything about the device, the engine and the last job. */
 fun AppUiState.forStatus(): AppUiState = copy(
+    closingJob = null,
     hubcap = Blank.hubcap.copy(account = hubcap.account),
     updates = Blank.updates,
     community = Blank.community,

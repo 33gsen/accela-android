@@ -12,6 +12,7 @@ import java.time.format.DateTimeFormatter
  * Regras:
  *  - só diretórios de primeiro nível contam como jogos; arquivos soltos (`*.pcgame`, `*.steam`,
  *    `.gamenative`, `Read_Me_Instructions.txt`, ...) e pastas ocultas são ignorados;
+ *  - a pasta de um download que ainda não terminou ([UnfinishedDownload]) não é um jogo instalado;
  *  - lê `<jogo>/.accela/meta.json` (tolerante a aliases; inválido → ignora o meta, não falha);
  *  - detecta Goldberg por `steam_settings/`, `steam_appid.txt` e `*.dll.valve`/`*.so.valve`
  *    (procura recursiva, como `_find_steam_api_backup_dirs` do ACCELA desktop);
@@ -23,7 +24,7 @@ import java.time.format.DateTimeFormatter
  */
 object GameLibraryScanner {
 
-    private const val ACCELA_DIR = ".accela"
+    internal const val ACCELA_DIR = ".accela"
     private const val META_FILE = "meta.json"
     private const val MAX_DEPTH = 14
 
@@ -75,9 +76,8 @@ object GameLibraryScanner {
         val errors = ArrayList<String>()
         val games = ArrayList<GameItem>()
         for (entry in entries) {
-            if (!entry.isDirectory) continue
-            if (entry.name.startsWith(".")) continue
-            if (entry.name == ACCELA_DIR) continue
+            if (!GameFolders.isGame(entry, root)) continue
+            if (UnfinishedDownload.isUnfinished(entry)) continue
             val item = runCatching { scanGame(entry, root) }.getOrElse { e ->
                 errors += tr("Failed to read ${entry.name}: ${e.message ?: e::class.java.simpleName}", "Falha ao ler ${entry.name}: ${e.message ?: e::class.java.simpleName}")
                 null
@@ -97,7 +97,7 @@ object GameLibraryScanner {
     fun findGameDirs(root: File): List<File> {
         val entries = runCatching { root.listFiles() }.getOrNull() ?: return emptyList()
         return entries
-            .filter { it.isDirectory && !it.name.startsWith(".") && it.name != ACCELA_DIR }
+            .filter { GameFolders.isGame(it, root) }
             .sortedBy { it.name.lowercase() }
     }
 
@@ -228,6 +228,18 @@ object GameLibraryScanner {
 
     /** Tamanho total em bytes da pasta do jogo (ignora `.accela`). */
     fun computeSize(gameDir: File): Long = walkGameDir(gameDir).sizeBytes
+
+    /**
+     * O que já foi gravado de um download pela metade. O motor cria cada arquivo com o tamanho final
+     * antes de preenchê-lo, então o tamanho dos arquivos diria que o jogo está inteiro. [occupied] é o
+     * espaço que o arquivo ocupa, ou `null` quando o sistema não informa.
+     */
+    fun writtenSize(gameDir: File, occupied: (File) -> Long? = ::occupiedBytes): Long =
+        gameDir.walkTopDown().onEnter { it.name != ACCELA_DIR }.filter { it.isFile }
+            .sumOf { file -> minOf(file.length(), occupied(file) ?: Long.MAX_VALUE) }
+
+    private fun occupiedBytes(file: File): Long? =
+        runCatching { android.system.Os.stat(file.path).st_blocks * 512L }.getOrNull()
 
     // ---- Caminhada ----------------------------------------------------------------------------
 

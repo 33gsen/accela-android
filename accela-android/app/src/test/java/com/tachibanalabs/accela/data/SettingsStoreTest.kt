@@ -111,6 +111,15 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun `a destination on a card is kept exactly as it is`() = runBlocking {
+        val store = newStore()
+        val card = "/storage/1A2B-3C4D/Games/ACCELA"
+        store.update { it.copy(destination = "$card/") }
+        assertEquals(card, store.await { it.destination == card }.destination)
+        assertEquals(card, store.saved().destination)
+    }
+
+    @Test
     fun `setters normalize and persist values`() = runBlocking {
         val store = newStore()
         val saved = store.update { current ->

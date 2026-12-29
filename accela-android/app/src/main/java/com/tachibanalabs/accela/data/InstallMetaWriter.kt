@@ -44,11 +44,11 @@ object InstallMetaWriter {
             fresh.filter { f -> kept.none { it.text("id") == f.text("id") } }
 
         val sizes = depots.map { it.positive("size") }
-        val doneBytes = done.positive("final_bytes") ?: done.positive("total_downloaded_bytes")
+        // `final_bytes` only counts what this run downloaded: a resumed game would come out smaller.
+        val doneBytes = done.positive("total_size_bytes") ?: done.positive("final_bytes") ?: done.positive("total_downloaded_bytes")
         val size = when {
-            base == null -> doneBytes
-            sizes.all { it != null } -> sizes.sumOf { it ?: 0L }
-            else -> base.positive("size") ?: doneBytes
+            sizes.isNotEmpty() && sizes.all { it != null } -> sizes.sumOf { it ?: 0L }
+            else -> base?.positive("size") ?: doneBytes
         } ?: 0L
 
         val gids = depots.mapNotNull { it.text("manifestId") ?: it.text("manifest_id") }

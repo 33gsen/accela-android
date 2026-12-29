@@ -20,7 +20,7 @@ ENGINE = os.path.join(HERE, "..", "build", "files", "engine")
 sys.path.insert(0, ENGINE)
 sys.dont_write_bytecode = True
 
-from accela_engine import downloader, manifestinfo  # noqa: E402
+from accela_engine import config, downloader, manifestinfo  # noqa: E402
 
 FATAL = "Download failed to due to an unhandled exception: "
 TRACE = ["   at Some.Frame%d()" % i for i in range(20)]
@@ -30,7 +30,12 @@ LOCKED = [FATAL + "The process cannot access the file '/x/a' because it is being
 DENIED = [FATAL + "Access to the path '/x/www/fonts' is denied.", "Unhandled exception. System.UnauthorizedAccessException"] + TRACE
 STATE = [FATAL + "Attempted to read past the end of the stream.", "   at DepotDownloader.DepotConfigStore.LoadFromFile(String filename)"] + TRACE
 OFFLINE = ["Connection to Steam failed. Trying again (#10)...", "Could not connect to Steam after 10 tries", "Error: InitializeSteam failed"]
+TOO_LARGE = [FATAL + "Specified file length was too large for the file system. (Parameter 'value')"] + TRACE
 ABRT = -signal.SIGABRT
+
+
+def bad_chunk(n, why="Padding is invalid and cannot be removed."):
+    return "Encountered unexpected error downloading chunk %040x: %s" % (n, why)
 
 
 def varint(n):
@@ -56,7 +61,7 @@ def manifest(files, encrypted=False):
 
 class Causes(unittest.TestCase):
     def test_same_exit_code_different_reasons(self):
-        for lines, cause in ((SPACE, "space"), (SESSION, "connection"), (LOCKED, "locked"), (DENIED, "denied"), (STATE, "state")):
+        for lines, cause in ((SPACE, "space"), (SESSION, "connection"), (LOCKED, "locked"), (DENIED, "denied"), (STATE, "state"), (TOO_LARGE, "filesize")):
             found, reason = downloader.failure_cause(lines, ABRT)
             self.assertEqual(found, cause)
             # The stack trace used to push it out of the lines that were looked at.
@@ -77,8 +82,39 @@ class Causes(unittest.TestCase):
 
     def test_only_what_can_change_is_tried_again(self):
         self.assertEqual([downloader.retry_delay("connection", n) for n in (1, 2, 3)], [3, 10, None])
-        for cause in ("space", "denied", "refused", None):
+        for cause in ("space", "denied", "refused", "filesize", "key", None):
             self.assertIsNone(downloader.retry_delay(cause, 1))
+
+
+class WrongKey(unittest.TestCase):
+    """The messages are the ones SteamKit gives for each way a decrypted chunk can be garbage."""
+
+    def lines_until_hopeless(self, lines):
+        watch = downloader.ChunkWatch()
+        return next((i for i, line in enumerate(lines, 1) if watch.hopeless(line)), None)
+
+    def test_the_same_chunk_again_and_again(self):
+        self.assertEqual(self.lines_until_hopeless([bad_chunk(1)] * 100), downloader.BAD_CHUNK_TRIES)
+
+    def test_every_chunk_from_the_start(self):
+        self.assertEqual(self.lines_until_hopeless(bad_chunk(n) for n in range(100)), downloader.BAD_CHUNKS_AT_START)
+
+    def test_every_way_of_failing_counts(self):
+        reasons = ["Padding is invalid and cannot be removed.", "The input data is not a complete block.",
+                   "Unexpected depot chunk compression (first four bytes are 0A1B2C3D).", "Expecting VZstdFooter at end of stream",
+                   "CRC does not match decompressed data. VZip data may be corrupted.", "Failed to decompress Zstd (expected 9 bytes, got 0).",
+                   "Processed data checksum is incorrect! Downloaded depot chunk is corrupt or invalid/wrong depot key?"]
+        for why in reasons:
+            self.assertEqual(self.lines_until_hopeless([bad_chunk(1, why)] * 100), downloader.BAD_CHUNK_TRIES, why)
+
+    def test_a_key_that_works_survives_a_few_damaged_chunks(self):
+        lines = [" 10.00% /x/a.pak"] + [bad_chunk(n) for n in range(40)]
+        self.assertIsNone(self.lines_until_hopeless(lines))
+
+    def test_the_network_may_fail_for_as_long_as_it_wants(self):
+        for why in ("Resource temporarily unavailable (host:443)", "The SSL connection could not be established, see inner exception."):
+            self.assertIsNone(self.lines_until_hopeless([bad_chunk(1, why)] * 5000), why)
+        self.assertIsNone(self.lines_until_hopeless(["Connection timeout downloading chunk %040x" % 1] * 5000))
 
 
 class Manifest(unittest.TestCase):
@@ -108,7 +144,7 @@ class Download(unittest.TestCase):
             zf.writestr("11_77.manifest", manifest(files, encrypted))
 
     def fake(self, *runs):
-        """One (exit code, output lines) per run; the last one repeats."""
+        """One (exit code, output lines) per run; the last one repeats. A number is a pause in seconds."""
         plan = os.path.join(self.root, "plan.json")
         with open(plan, "w") as fh:
             json.dump(runs, fh)
@@ -120,8 +156,10 @@ n = len(open(%r).readlines()) if os.path.exists(%r) else 0
 with open(%r, "a") as f: f.write("%%d\\n" %% os.getpid())
 plan = json.load(open(%r))
 code, lines = plan[min(n, len(plan) - 1)]
-for line in lines: print(line, flush=True)
+for line in lines: time.sleep(line) if isinstance(line, float) else print(line, flush=True)
 if code == "hang": time.sleep(60)
+while code == "loop":
+    for line in lines: print(line, flush=True)
 if code < 0: os.kill(os.getpid(), -code)
 sys.exit(code)
 """ % (sys.executable, self.runs, self.runs, self.runs, plan))
@@ -154,6 +192,60 @@ sys.exit(code)
 
     OK = (0, ["Depot 11 - Downloaded 10 bytes (4196 bytes uncompressed)", "Total downloaded: 10 bytes (4196 bytes uncompressed) from 1 depots"])
 
+    def at(self, percent, name):
+        return "%6.2f%% %s/%s" % (percent, self.dest, name)
+
+    def progress(self, out):
+        """(bytes done, total) of every PROGRESS line."""
+        rows = [dict(t.split("=", 1) for t in ln.split()[1:]) for ln in out.splitlines() if ln.startswith("PROGRESS ")]
+        return [(int(r["bytes_done"]), int(r["bytes_total"])) for r in rows], [int(r["speed"]) for r in rows]
+
+    def test_the_percentage_is_of_the_whole_content(self):
+        """As printed by the real one: how much of everything is on disk, beside the file just touched."""
+        self.make_zip({"a.pak": 500, "b.pak": 300, "c.pak": 200})
+        self.fake((0, [self.at(20.00, "a.pak"), self.at(50.00, "a.pak"),
+                       self.at(80.00, "b.pak"), self.at(90.00, "not-in-the-list")] + self.OK[1]))
+        rows, _ = self.progress(self.run_it()[2])
+        self.assertEqual(rows, [(0, 1000), (200, 1000), (500, 1000), (800, 1000), (900, 1000), (1000, 1000), (1000, 1000)])
+
+    def test_a_new_attempt_does_not_go_back(self):
+        self.make_zip({"a.pak": 1000})
+        self.fake((ABRT, [self.at(60.00, "a.pak")] + SESSION),
+                  (0, [self.at(10.00, "a.pak"), self.at(70.00, "a.pak")] + self.OK[1]))
+        rows, _ = self.progress(self.run_it()[2])
+        done = [b for b, _ in rows]
+        self.assertEqual(done, sorted(done))
+        self.assertIn(700, done)
+
+    def test_what_was_already_there_is_not_speed_and_the_size_is_the_games(self):
+        self.make_zip({"a.pak": 1 << 30})
+        self.fake((0, [self.at(100.00, "a.pak"), "Depot 11 - Downloaded 0 bytes (0 bytes uncompressed)"]))
+        kind, payload, out = self.run_it()
+        rows, speeds = self.progress(out)
+        self.assertEqual((kind, payload["total_downloaded_bytes"], payload["total_size_bytes"]), ("DONE", 0, 1 << 30))
+        self.assertEqual((rows[-1], set(speeds)), ((1 << 30, 1 << 30), {0}))
+
+    def test_the_speed_is_the_networks_and_recent(self):
+        mb = 1 << 20
+        speed = downloader.Speed()
+        self.assertEqual([speed(300 * mb, 0.0), speed(600 * mb, 0.5)], [0, 0], "too soon to tell")
+        speed.restart()  # another file was checked: none of that was downloaded
+        self.assertEqual(speed(600 * mb, 1.0), 0)
+        self.assertEqual(speed(620 * mb, 3.0), 10 * mb)
+        for second in range(4, 31):
+            last = speed((620 + 2 * (second - 3)) * mb, float(second))
+        self.assertEqual(last, 2 * mb, "the first seconds no longer count")
+        self.assertEqual(speed(674 * mb, 60.0), 0, "a stall shows")
+
+    def test_checking_the_files_is_not_downloading(self):
+        self.make_zip({"a.pak": 1 << 30})
+        lines = []
+        for step in range(1, 8):
+            lines += ["Validating %s/%d.pak" % (self.dest, step), self.at(step * 10.0, "%d.pak" % step), 0.3]
+        self.fake((0, lines))
+        speeds = self.progress(self.run_it()[2])[1]
+        self.assertEqual(set(speeds), {0})
+
     def test_a_dropped_session_is_tried_again(self):
         self.fake((ABRT, SESSION), self.OK)
         kind, _, out = self.run_it()
@@ -167,6 +259,22 @@ sys.exit(code)
         self.assertEqual({k: payload["details"][k] for k in ("cause", "exit_code", "attempts")},
                          {"cause": "connection", "exit_code": -6, "attempts": 3})
         self.assertIn("(exit code -6): Download failed", payload["message"])
+
+    def test_a_wrong_key_stops_a_downloader_that_never_would(self):
+        """Seen with the real one: 6244 of these lines in a minute, not a byte written, no exit."""
+        self.fake(("loop", ["Downloading depot 11"] + [bad_chunk(n) for n in range(5)]))
+        kind, payload, out = self.run_it()
+        self.assertEqual((kind, payload["code"], self.count()), ("FAILED", "E_DOWNLOAD", 1), "one run, no retry")
+        self.assertEqual({k: payload["details"][k] for k in ("cause", "attempts", "depot")}, {"cause": "key", "attempts": 1, "depot": "11"})
+        self.assertLess(out.count("Padding is invalid"), 60)
+        with open(self.runs) as fh, self.assertRaises(ProcessLookupError):
+            os.kill(int(fh.readline()), 0)
+
+    def test_a_card_keeps_its_path_all_the_way(self):
+        self.dest = os.path.join(self.root, "storage", "1A2B-3C4D", "Games", "Fear & Hunger ação")
+        self.fake(self.OK)
+        kind, payload, _ = self.run_it()
+        self.assertEqual((kind, payload["destination"], os.path.isdir(self.dest)), ("DONE", self.dest, True))
 
     def test_a_full_disk_is_not_tried_again(self):
         self.fake((ABRT, SPACE))
@@ -253,6 +361,30 @@ class Space(unittest.TestCase):
             self.assertGreater(self.missing(dest, 0, [{"xx": 100}, {}], encrypted=True), 0)
             open(os.path.join(dest, "game.exe"), "w").close()
             self.assertEqual(self.missing(dest, 0, [{"xx": 100}, {}], encrypted=True), 0)
+
+
+class ProxyEnvTest(unittest.TestCase):
+    """What the .NET programs inherit from the app about the network's proxy."""
+
+    KEYS = ("http_proxy", "https_proxy", "all_proxy", "no_proxy")
+
+    def env(self, **given):
+        with mock.patch.dict(os.environ, given, clear=True):
+            got = config.child_env()
+        return {k: got[k] for k in self.KEYS if k in got}
+
+    def test_none_unless_the_app_found_one(self):
+        self.assertEqual(self.env(), {})
+        self.assertEqual(self.env(ACCELA_PROXY=""), {})
+        self.assertEqual(self.env(ACCELA_PROXY="socks5://10.0.0.1:1080"), {})
+        self.assertEqual(self.env(ACCELA_NO_PROXY=".corp"), {})
+        # Whatever the host had set isn't the app's word.
+        self.assertEqual(self.env(https_proxy="http://10.0.0.9:1"), {})
+
+    def test_every_kind_of_connection_gets_it(self):
+        proxy = "http://10.0.0.1:3128"
+        self.assertEqual(self.env(ACCELA_PROXY=proxy), {k: proxy for k in self.KEYS[:3]})
+        self.assertEqual(self.env(ACCELA_PROXY=proxy, ACCELA_NO_PROXY=".corp,intranet")["no_proxy"], ".corp,intranet")
 
 
 if __name__ == "__main__":

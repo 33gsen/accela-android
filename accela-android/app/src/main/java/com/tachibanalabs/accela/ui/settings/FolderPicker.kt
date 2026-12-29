@@ -2,12 +2,11 @@
 
 package com.tachibanalabs.accela.ui.settings
 
+import com.tachibanalabs.accela.ui.components.TypingField
 import com.tachibanalabs.accela.ui.components.expressiveClickable
 import com.tachibanalabs.accela.ui.components.accelaTopInset
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,27 +19,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -53,11 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.tachibanalabs.accela.ui.components.AccelaButton
-import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
-import com.tachibanalabs.accela.ui.components.AccelaHeaderIconButton
-import com.tachibanalabs.accela.ui.components.AccelaInputField
-import com.tachibanalabs.accela.ui.components.AccelaSmallIconButton
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
@@ -86,7 +75,6 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.text.input.ImeAction
 import com.tachibanalabs.accela.ui.components.AccelaBackHeader
 import com.tachibanalabs.accela.ui.components.PressDefaults
@@ -96,19 +84,56 @@ import com.tachibanalabs.accela.ui.theme.PillShape
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.theme.LocalAccelaColors
-import com.tachibanalabs.accela.ui.theme.WindowShape
 import com.tachibanalabs.accela.ui.theme.monoSmall
 import com.tachibanalabs.accela.util.StoragePaths
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import com.tachibanalabs.accela.ui.components.expressiveSelectable
+import com.tachibanalabs.accela.ui.state.formatBytes
+import com.tachibanalabs.accela.ui.theme.AccelaMotion
+import com.tachibanalabs.accela.util.StorageVolumes
+import com.tachibanalabs.accela.util.VolumeInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
+/** Folders of one place, read off the main thread. Null = Android didn't let us read it. */
+private data class FolderListing(val place: FolderPlace, val folders: List<FolderEntry>?)
+
+private data class FolderEntry(val name: String, val path: String, val writable: Boolean)
+
+private fun readFolders(place: FolderPlace): FolderListing = FolderListing(
+    place,
+    runCatching { File(place.path).listFiles() }.getOrNull()
+        ?.filter { it.isDirectory && !it.name.startsWith(".") }
+        ?.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+        ?.map { FolderEntry(it.name, it.absolutePath, !place.volume.isReadOnly && it.canWrite()) },
+)
+
+private fun isFolder(path: String): Boolean = File(path).isDirectory
+
 /**
- * Directory picker restricted to the primary external storage (what the embedded proot engine
- * can see). Used by Ajustes → Pasta destino and by the first-run setup.
+ * Folder picker over the volumes of the device (internal storage, SD card, USB). Used by Settings →
+ * Destination folder and by the first-run setup.
  *
- * - Navigate into folders, go up, create a new folder ("Nova pasta"), pick the current one
- *   ("Usar esta pasta") or jump to the generic default (`<primário>/Games/ACCELA`).
- * - Friendly paths are shown as `/sdcard/...` via [StoragePaths.displayPath]; picks return the
- *   real absolute path (e.g. `/storage/emulated/0/Games/ACCELA`).
+ * - One chip per volume; folders, breadcrumb and "up" stay inside the open one ([FolderNavigation]).
+ * - "Use this folder" returns only after a real write in it ([DestinationGate]); picks are the real
+ *   absolute path (e.g. `/storage/1A2B-3C4D/Games/ACCELA`).
+ * - "Use default" is always the internal `<primary>/Games/ACCELA`.
  */
 @Composable
 fun FolderPickerDialog(
@@ -116,32 +141,54 @@ fun FolderPickerDialog(
     onDismiss: () -> Unit,
     onPick: (String) -> Unit,
 ) {
+    val context = LocalContext.current
     val palette = MaterialTheme.colorScheme
     val extra = LocalAccelaColors.current
-    val primaryRoot = remember { StoragePaths.primaryExternal() }
-    val startDir = remember(initialPath) { resolveStartDir(initialPath, primaryRoot) }
-    var current by remember { mutableStateOf(startDir) }
-    var refreshTick by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val haptics = LocalAccelaHaptics.current
+    val reduced = rememberReducedMotion()
+    val gate = rememberDestinationGate()
+
+    var volumes by remember { mutableStateOf<List<VolumeInfo>>(emptyList()) }
+    var place by remember { mutableStateOf<FolderPlace?>(null) }
+    var listing by remember { mutableStateOf<FolderListing?>(null) }
+    var cardRemoved by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     var newFolderName by remember { mutableStateOf("") }
     var createError by remember { mutableStateOf<String?>(null) }
 
-    val children = remember(current.absolutePath, refreshTick) {
-        runCatching {
-            current.listFiles()
-                ?.filter { it.isDirectory && !it.name.startsWith(".") }
-                ?.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-                ?: emptyList()
-        }.getOrDefault(emptyList())
+    // The volumes now and every time a card comes or goes.
+    LaunchedEffect(context) {
+        StorageVolumes.changes(context).onStart { emit(Unit) }.collect {
+            val found = withContext(Dispatchers.IO) { StorageVolumes.list(context) }
+            val open = place
+            val followed = open?.let { FolderNavigation.follow(it, found) }
+            volumes = found
+            if (open != null && followed == null) {
+                cardRemoved = true
+                gate.clear()
+                creating = false
+            }
+            place = followed ?: withContext(Dispatchers.IO) { FolderNavigation.start(initialPath.takeIf { open == null }, found, ::isFolder) }
+        }
     }
-    val canGoUp = current.absolutePath != primaryRoot.absolutePath && current.absolutePath.startsWith(primaryRoot.absolutePath)
+    LaunchedEffect(place, gate.returns) {
+        place?.let { listing = withContext(Dispatchers.IO) { readFolders(it) } }
+    }
+
+    fun go(to: FolderPlace) {
+        place = to
+        creating = false
+        createError = null
+        cardRemoved = false
+        gate.clear()
+    }
+
+    val here = place
+    val canGoUp = here != null && !here.atRoot
 
     fun goUp() {
-        if (canGoUp) {
-            current = current.parentFile?.takeIf { it.absolutePath.startsWith(primaryRoot.absolutePath) } ?: primaryRoot
-            creating = false
-            createError = null
-        }
+        if (here != null) go(FolderNavigation.up(here))
     }
 
     BackHandler {
@@ -155,40 +202,24 @@ fun FolderPickerDialog(
         }
     }
 
-    val haptics = LocalAccelaHaptics.current
-    val reduced = rememberReducedMotion()
-    val primaryPath = primaryRoot.absolutePath
-    // Breadcrumb: /sdcard › Games › ACCELA — every crumb is a jump target.
-    val crumbs = remember(current.absolutePath) {
-        buildList {
-            var f: File? = current
-            while (f != null && f.absolutePath.startsWith(primaryPath)) {
-                add(0, f)
-                if (f.absolutePath == primaryPath) break
-                f = f.parentFile
-            }
-        }
-    }
+    // Breadcrumb: SD card › Games › ACCELA — every crumb is a jump target.
+    val crumbs = remember(here) { here?.let(FolderNavigation::crumbs).orEmpty() }
     val createFolder: () -> Unit = {
         val name = newFolderName.trim()
         when {
+            here == null -> Unit
             name.isEmpty() -> createError = tr("Type a folder name.", "Digite um nome para a pasta.")
             name.contains('/') || name == "." || name == ".." -> createError = tr("Invalid name: don't use \"/\".", "Nome inválido: não use \"/\".")
-            else -> {
-                val target = File(current, name)
-                val ok = runCatching {
-                    if (target.exists()) target.isDirectory else target.mkdirs() || target.isDirectory
-                }.getOrDefault(false)
+            else -> scope.launch {
+                val target = File(here.path, name)
+                val ok = withContext(Dispatchers.IO) { runCatching { target.isDirectory || target.mkdirs() || target.isDirectory }.getOrDefault(false) }
                 if (ok) {
                     haptics.perform(AccelaHaptic.Confirm)
-                    refreshTick++
-                    current = target
-                    creating = false
                     newFolderName = ""
-                    createError = null
+                    go(here.copy(path = target.absolutePath))
                 } else {
-                    haptics.perform(AccelaHaptic.Reject)
-                    createError = tr("Could not create the folder here.", "Não foi possível criar a pasta aqui.")
+                    // The card knows better why: no permission, read-only, full.
+                    gate.explain(here.path) { createError = tr("Couldn't create this folder. Try another name.", "Não foi possível criar esta pasta. Tente outro nome.") }
                 }
             }
         }
@@ -237,6 +268,29 @@ fun FolderPickerDialog(
                 )
                 Spacer(Modifier.height(14.dp))
 
+                VolumeChips(
+                    volumes = volumes,
+                    selectedRoot = here?.volume?.root,
+                    onSelect = { volume ->
+                        if (volume.root != here?.volume?.root) {
+                            scope.launch { go(withContext(Dispatchers.IO) { FolderNavigation.open(volume, ::isFolder) }) }
+                        }
+                    },
+                )
+                AnimatedVisibility(
+                    visible = cardRemoved,
+                    enter = expandVertically(AccelaMotion.morph()) + fadeIn(),
+                    exit = shrinkVertically(AccelaMotion.morph()) + fadeOut(),
+                ) {
+                    Text(
+                        tr("The card was removed. This is the internal storage.", "O cartão foi removido. Este é o armazenamento interno."),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = extra.warning,
+                        modifier = Modifier.padding(start = 4.dp, top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+
                 // Breadcrumb chips + up.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalIconButton(
@@ -257,17 +311,14 @@ fun FolderPickerDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        crumbs.forEachIndexed { i, dir ->
+                        crumbs.forEachIndexed { i, crumb ->
                             val last = i == crumbs.lastIndex
-                            val label = if (dir.absolutePath == primaryPath) "sdcard" else dir.name
                             Surface(
                                 shape = PillShape,
                                 color = if (last) palette.primaryContainer else palette.surfaceContainerHigh,
                                 contentColor = if (last) palette.onPrimaryContainer else palette.onSurfaceVariant,
                                 modifier = Modifier.clip(PillShape).expressiveClickable(enabled = !last, pressedScale = PressDefaults.Chip) {
-                                    current = dir
-                                    creating = false
-                                    createError = null
+                                    if (here != null) go(here.copy(path = crumb.path))
                                 },
                             ) {
                                 Row(
@@ -275,8 +326,8 @@ fun FolderPickerDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    if (i == 0) Icon(Icons.Outlined.SdStorage, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                    if (i == 0 && here != null) Icon(volumeIcon(here.volume), contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Text(crumb.label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                                 }
                             }
                             if (!last) Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.onSurfaceVariant, modifier = Modifier.size(16.dp))
@@ -296,23 +347,25 @@ fun FolderPickerDialog(
                         color = palette.surfaceContainerLow,
                     ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedTextField(
-                                value = newFolderName,
-                                onValueChange = {
-                                    newFolderName = it
-                                    createError = null
-                                },
-                                label = { Text(tr("New folder name", "Nome da nova pasta")) },
-                                placeholder = { Text(tr("e.g. MyGames", "ex.: MeusJogos")) },
-                                leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null) },
-                                isError = createError != null,
-                                supportingText = createError?.let { e -> { Text(e) } },
-                                singleLine = true,
-                                shape = RoundedCornerShape(18.dp),
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(onDone = { createFolder() }),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                            TypingField { typing ->
+                                OutlinedTextField(
+                                    value = newFolderName,
+                                    onValueChange = {
+                                        newFolderName = it
+                                        createError = null
+                                    },
+                                    label = { Text(tr("New folder name", "Nome da nova pasta")) },
+                                    placeholder = { Text(tr("e.g. MyGames", "ex.: MeusJogos")) },
+                                    leadingIcon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null) },
+                                    isError = createError != null,
+                                    supportingText = createError?.let { e -> { Text(e) } },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(18.dp),
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { createFolder() }),
+                                    modifier = typing.fillMaxWidth(),
+                                )
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                                 FilledTonalButton(
                                     onClick = {
@@ -339,30 +392,33 @@ fun FolderPickerDialog(
                 }
 
                 Spacer(Modifier.height(12.dp))
-                // Folder list: shared-axis morph — deeper slides in from the end, up from the start.
-                var lastDepth by remember { mutableIntStateOf(crumbs.size) }
-                val forward = crumbs.size >= lastDepth
-                SideEffect { lastDepth = crumbs.size }
+                // Folder list: shared-axis morph — deeper folders and later volumes slide in from the
+                // end, the way back from the start.
                 Surface(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     shape = RoundedCornerShape(28.dp),
                     color = palette.surfaceContainerLow,
                 ) {
                     AnimatedContent(
-                        targetState = current.absolutePath to children,
-                        contentKey = { it.first },
+                        targetState = listing,
+                        contentKey = { it?.place?.path },
                         transitionSpec = {
                             if (reduced) {
                                 fadeIn(tween(90)) togetherWith fadeOut(tween(60))
                             } else {
-                                val dir = if (forward) 1 else -1
+                                val from = initialState?.place
+                                val to = targetState?.place
+                                val dir = if (from == null || to == null || FolderNavigation.forward(from, to, volumes)) 1 else -1
                                 (slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f)) { dir * it / 5 } + fadeIn(tween(200, delayMillis = 40))) togetherWith
                                     (slideOutHorizontally(spring(dampingRatio = 0.95f, stiffness = 520f)) { -dir * it / 6 } + fadeOut(tween(120)))
                             }
                         },
                         label = "folder-list",
-                    ) { (_, dirs) ->
-                        if (dirs.isEmpty()) {
+                    ) { shown ->
+                        val folders = shown?.folders
+                        if (shown == null) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                        } else if (folders.isNullOrEmpty()) {
                             Column(
                                 modifier = Modifier.fillMaxSize().padding(24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -372,9 +428,10 @@ fun FolderPickerDialog(
                                     Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = palette.onSecondaryContainer, modifier = Modifier.size(32.dp))
                                 }
                                 Spacer(Modifier.height(12.dp))
-                                Text(tr("No subfolders here", "Nenhuma subpasta aqui"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = palette.onSurface)
+                                Text(if (folders == null) tr("Can't open this folder", "Não dá para abrir esta pasta") else tr("No subfolders here", "Nenhuma subpasta aqui"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = palette.onSurface)
                                 Text(
-                                    tr("Use this folder or create a new one.", "Use esta pasta ou crie uma nova."),
+                                    if (folders == null) tr("Android didn't let ACCELA read it.", "O Android não deixou o ACCELA ler.")
+                                    else tr("Use this folder or create a new one.", "Use esta pasta ou crie uma nova."),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = palette.onSurfaceVariant,
                                 )
@@ -385,16 +442,13 @@ fun FolderPickerDialog(
                                 contentPadding = PaddingValues(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp),
                             ) {
-                                items(dirs, key = { it.absolutePath }) { dir ->
-                                    val writable = remember(dir) { dir.canWrite() }
+                                items(folders, key = { it.path }) { dir ->
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(20.dp))
                                             .expressiveClickable(pressedScale = PressDefaults.Row) {
-                                                current = dir
-                                                creating = false
-                                                createError = null
+                                                go(FolderPlace(shown.place.volume, dir.path))
                                             }
                                             .padding(horizontal = 10.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -409,9 +463,9 @@ fun FolderPickerDialog(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(dir.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = palette.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             Text(
-                                                if (writable) tr("Writable", "Gravável") else tr("Read-only", "Somente leitura"),
+                                                if (dir.writable) tr("Writable", "Gravável") else tr("Read-only", "Somente leitura"),
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = if (writable) palette.onSurfaceVariant else palette.error,
+                                                color = if (dir.writable) palette.onSurfaceVariant else palette.error,
                                             )
                                         }
                                         Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.onSurfaceVariant, modifier = Modifier.size(20.dp))
@@ -422,6 +476,7 @@ fun FolderPickerDialog(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                DestinationIssueCard(gate, Modifier.padding(bottom = 12.dp))
                 // Where the games will land (raw path = technical data → monospace).
                 Surface(shape = RoundedCornerShape(20.dp), color = palette.surfaceContainerHigh.copy(alpha = 0.6f), modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -429,7 +484,7 @@ fun FolderPickerDialog(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(tr("Games will be saved in", "Os jogos serão salvos em"), style = MaterialTheme.typography.labelMedium, color = palette.onSurfaceVariant)
                             Text(
-                                "${StoragePaths.displayPath(current.absolutePath)}/<${tr("Game", "Jogo")}>",
+                                "${here?.let { StoragePaths.displayPath(it.path) }.orEmpty()}/<${tr("Game", "Jogo")}>",
                                 style = MaterialTheme.typography.monoSmall.copy(fontSize = 12.5.sp),
                                 color = palette.onSurface,
                                 maxLines = 2,
@@ -454,17 +509,15 @@ fun FolderPickerDialog(
                         Text(tr("Use default", "Usar padrão"), maxLines = 1)
                     }
                     Button(
-                        onClick = {
-                            haptics.perform(AccelaHaptic.Confirm)
-                            onPick(current.absolutePath)
-                        },
+                        onClick = { here?.let { gate.submit(it.path, onPick) } },
+                        enabled = here != null && !gate.checking,
                         shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 28.dp, bottomEnd = 28.dp),
                         modifier = Modifier.weight(1.14f).height(56.dp),
                         contentPadding = PaddingValues(horizontal = 10.dp),
                     ) {
                         Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text(tr("Use this folder", "Usar esta pasta"), fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(if (gate.checking) tr("Checking…", "Verificando…") else tr("Use this folder", "Usar esta pasta"), fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -473,18 +526,46 @@ fun FolderPickerDialog(
     }
 }
 
-/** Resolves the initial directory: existing path under primary → nearest existing ancestor → primary. */
-private fun resolveStartDir(initialPath: String?, primaryRoot: File): File {
-    val root = primaryRoot.absoluteFile
-    if (initialPath.isNullOrBlank()) return root
-    val resolved = runCatching { File(StoragePaths.resolvePrimaryAlias(initialPath)).absoluteFile }.getOrNull() ?: return root
-    if (!StoragePaths.isUnderPrimary(resolved.absolutePath)) return root
-    var cursor: File? = resolved
-    while (cursor != null && cursor.absolutePath.startsWith(root.absolutePath)) {
-        if (cursor.exists() && cursor.isDirectory) return cursor
-        if (cursor.absolutePath == root.absolutePath) break
-        cursor = cursor.parentFile
-    }
-    return root
-}
+private fun volumeIcon(volume: VolumeInfo): ImageVector =
+    if (volume.isPrimary) Icons.Outlined.PhoneAndroid else Icons.Outlined.SdStorage
 
+/** One M3E pill per volume; the open one grows to show its free space. */
+@Composable
+private fun VolumeChips(volumes: List<VolumeInfo>, selectedRoot: String?, onSelect: (VolumeInfo) -> Unit) {
+    val palette = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        volumes.forEach { volume ->
+            val selected = volume.root == selectedRoot
+            val container by animateColorAsState(if (selected) palette.primaryContainer else palette.surfaceContainerHigh, AccelaMotion.morph(), label = "volume-container")
+            val content by animateColorAsState(if (selected) palette.onPrimaryContainer else palette.onSurfaceVariant, AccelaMotion.morph(), label = "volume-content")
+            val corner by animateDpAsState(if (selected) 20.dp else 28.dp, AccelaMotion.morph(), label = "volume-corner")
+            val shape = RoundedCornerShape(corner)
+            Surface(
+                shape = shape,
+                color = container,
+                contentColor = content,
+                modifier = Modifier.clip(shape).expressiveSelectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(volume) }),
+            ) {
+                Row(
+                    modifier = Modifier.heightIn(min = 56.dp).animateContentSize(AccelaMotion.morph()).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(volumeIcon(volume), contentDescription = null, modifier = Modifier.size(22.dp))
+                    Column {
+                        Text(volume.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        val detail = when {
+                            volume.isReadOnly -> tr("Read-only", "Somente leitura")
+                            selected -> volume.freeBytes?.let { tr("${formatBytes(it)} free", "${formatBytes(it)} livres") }
+                            else -> null
+                        }
+                        if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}

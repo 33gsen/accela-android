@@ -4,9 +4,9 @@ package com.tachibanalabs.accela.ui.library
  * Pure decisions behind the Library composition (JVM-tested).
  */
 object LibraryLayout {
-    /** The game the spotlight features: the most recently installed one (ties → name). */
+    /** The game the spotlight features: the most recently installed one (ties → name), never half a game. */
     fun spotlight(games: List<LibraryGameUi>): LibraryGameUi? =
-        games.maxWithOrNull(compareBy<LibraryGameUi> { it.installedAtMillis }.thenByDescending { it.name.lowercase() })
+        games.filter { it.settled }.maxWithOrNull(compareBy<LibraryGameUi> { it.installedAtMillis }.thenByDescending { it.name.lowercase() })
 
     /**
      * The user is *finding* something (typing, has a query, or narrowed the filter): the spotlight
@@ -18,6 +18,7 @@ object LibraryLayout {
     /** Which body the grid shows (drives the state morph). */
     fun body(state: LibraryUiState): LibraryBody = when {
         state.loading -> LibraryBody.SCANNING
+        state.cardMissing -> LibraryBody.CARD_MISSING
         !state.accessible -> LibraryBody.PERMISSION
         state.error != null -> LibraryBody.ERROR
         state.isEmpty -> LibraryBody.EMPTY
@@ -32,4 +33,4 @@ object LibraryLayout {
         !loading && nowMs - lastScanAtMs > RESCAN_AFTER_MS
 }
 
-enum class LibraryBody { SCANNING, PERMISSION, ERROR, EMPTY, NO_MATCHES, GRID }
+enum class LibraryBody { SCANNING, CARD_MISSING, PERMISSION, ERROR, EMPTY, NO_MATCHES, GRID }

@@ -112,8 +112,15 @@ import com.tachibanalabs.accela.ui.theme.StatusTone
 import com.tachibanalabs.accela.ui.theme.monoSmall
 import com.tachibanalabs.accela.util.StoragePaths
 import com.tachibanalabs.accela.util.StorageProbe
+import com.tachibanalabs.accela.util.StorageVolumes
+import com.tachibanalabs.accela.util.VolumeInfo
+import com.tachibanalabs.accela.util.DestinationIssue
+import com.tachibanalabs.accela.ui.state.StorageCopy
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.tachibanalabs.accela.ui.state.formatBytes
 
 // ---------------------------------------------------------------------------------------------
 // Onboarding flag + battery helpers (shared with Ajustes / Status)
@@ -227,6 +234,14 @@ fun FirstRunSetup(
     LaunchedEffect(state.settings.destination) {
         val saved = state.settings.destination
         if (!destTouched && saved.isNotBlank() && saved != dest) dest = saved
+    }
+    // The volume of the folder shown here, which may not be the saved one yet.
+    var destVolume by remember { mutableStateOf<VolumeInfo?>(null) }
+    var destMissing by remember { mutableStateOf(false) }
+    LaunchedEffect(dest, state.destination) {
+        val (volume, missing) = withContext(Dispatchers.IO) { StorageVolumes.of(context, dest) to StoragePaths.isVolumeMissing(dest) }
+        destVolume = volume
+        destMissing = missing
     }
     var showPicker by remember { mutableStateOf(false) }
     var notifTried by remember { mutableStateOf(false) }
@@ -531,7 +546,11 @@ fun FirstRunSetup(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                if (dest == defaultDestination) tr("Default folder", "Pasta padrão") else tr("Custom folder", "Pasta personalizada"),
+                                when {
+                                    destMissing -> StorageCopy.title(DestinationIssue.VOLUME_MISSING)
+                                    dest == defaultDestination -> tr("Default folder", "Pasta padrão")
+                                    else -> destVolume?.takeIf { !it.isPrimary }?.label ?: tr("Custom folder", "Pasta personalizada")
+                                },
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.onSurface,
@@ -548,6 +567,13 @@ fun FirstRunSetup(
                                     color = palette.onSurfaceVariant,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            destVolume?.freeBytes?.let { free ->
+                                Text(
+                                    tr("${formatBytes(free)} free", "${formatBytes(free)} livres"),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.onSurfaceVariant,
                                 )
                             }
                         }

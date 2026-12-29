@@ -5,11 +5,15 @@
 # Android does not isolate mount namespaces for regular processes (toybox
 # `unshare -m` is not available/effective here) -- mounts leak globally otherwise.
 #
-# Usage: run-root.sh <engine_dir> <app_files_dir> <args_file_name> <root_helper>
+# Usage: run-root.sh <engine_dir> <app_files_dir> <args_file_name> <root_helper> [volume...]
+#   volume: name of a removable volume (/storage/<volume>) to bind at the same path.
+#   Any mount that fails ends in exit 90 and the launcher falls back to proot.
 ENGINE_DIR="${1:-}"
 APP_FILES_DIR="${2:-}"
 ARGS_NAME="${3:-}"
 ROOT_HELPER="${4:-}"
+if [ $# -gt 4 ]; then shift 4; else set --; fi
+STORAGE_ROOT="${ACCELA_STORAGE_ROOT:-/storage}"
 PATH="/system/bin:/system/xbin:/vendor/bin:/product/bin:$PATH"
 export PATH
 ROOT="$ENGINE_DIR/rootfs"
@@ -17,6 +21,9 @@ ROOT="$ENGINE_DIR/rootfs"
 cleanup() {
   for p in app sdcard sys dev proc tmp etc/resolv.conf; do
     umount "$ROOT/$p" 2>/dev/null
+  done
+  for m in "$ROOT$STORAGE_ROOT"/*; do
+    [ -d "$m" ] && umount "$m" 2>/dev/null
   done
 }
 
@@ -35,6 +42,10 @@ mount -t proc proc "$ROOT/proc" 2>/dev/null || FAIL=1
 mount --bind /dev "$ROOT/dev" 2>/dev/null || FAIL=1
 mount --bind /sys "$ROOT/sys" 2>/dev/null || FAIL=1
 mount --bind /storage/emulated/0 "$ROOT/sdcard" 2>/dev/null || FAIL=1
+for v in "$@"; do
+  mkdir -p "$ROOT$STORAGE_ROOT/$v" 2>/dev/null
+  mount --bind "$STORAGE_ROOT/$v" "$ROOT$STORAGE_ROOT/$v" 2>/dev/null || FAIL=1
+done
 if [ -n "$APP_FILES_DIR" ] && [ -d "$APP_FILES_DIR" ]; then
   mount --bind "$APP_FILES_DIR" "$ROOT/app" 2>/dev/null || true
 fi

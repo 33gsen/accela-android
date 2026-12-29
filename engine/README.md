@@ -1,9 +1,9 @@
-# ACCELA Android — Embedded Engine (`accela-engine 1.1.1`)
+# ACCELA Android — Embedded Engine (`accela-engine 1.1.5`)
 
 Motor embutido do ACCELA para o AYN Thor: recebe o zip do Hubcap (LUA + manifests), lista depots,
 baixa via **DepotDownloaderMod 3.4.0** (.NET 9 ARM64), roda **Steamless** e aplica/remove
-**Goldberg**, gravando em `/sdcard/Games/Pc/<Jogo>`. **Sem Termux, sem PC, sem root** no caminho
-padrão (proot); root+chroot é opt-in.
+**Goldberg**, gravando em `/sdcard/Games/Pc/<Jogo>` ou em um cartão SD (`/storage/<volume>/...`).
+**Sem Termux, sem PC, sem root** no caminho padrão (proot); root+chroot é opt-in.
 
 > **Contrato para o app:** [`INTEGRATION.md`](INTEGRATION.md) (comandos, eventos, JSON, códigos de
 > erro, extração/execução no Android, `meta.json`). Leia primeiro.
@@ -12,9 +12,9 @@ padrão (proot); root+chroot é opt-in.
 
 ## 1. O que está pronto
 
-- **Payload final**: [`dist/engine-payload.tar.gz`](dist/engine-payload.tar.gz) — **86.83 MiB**
-  (`sha256 6b783a02c34d975c1fddb1c6debbb1eb1bf74a9eb02e4c1b9021c605d3eda746`), extrai para
-  **240.91 MiB** (2 155 arquivos + 323 symlinks). Metadados/hashes em
+- **Payload final**: [`dist/engine-payload.tar.gz`](dist/engine-payload.tar.gz) — **86.84 MiB**
+  (`sha256 1335ec86e355f46c7c584ccd150a5abb40da0c7d7415ce6899d4fb8a07f0883a`), extrai para
+  **240.92 MiB** (2 155 arquivos + 323 symlinks). Metadados/hashes em
   [`dist/engine-manifest.json`](dist/engine-manifest.json) e [`dist/SHA256SUMS`](dist/SHA256SUMS).
   Fallback `targetSdk≥29` em [`dist/proot-jni/`](dist/proot-jni/).
   **No APK**: copiar como `assets/engine/engine-payload.tgz` (o `mergeAssets` do AGP gunzipa
@@ -33,6 +33,11 @@ padrão (proot); root+chroot é opt-in.
 - **Port genints**: `generate_interfaces` em Python reproduz **exatamente** o
   `generate_interfaces_x64` (36 padrões, ordem, duplicatas) — validado em 3 DLLs reais e usado no
   Goldberg no lugar do binário x86.
+- **Desde a 1.1.1:** bind de volume removível (cartão SD/USB) no mesmo caminho do host, com
+  fail-fast se o volume não estiver montado; progresso, velocidade, tempo restante e retomada
+  corretos (incluindo arquivos grandes no FAT32 e `cause:key` do zip com chave errada); DNS do
+  aparelho/DNS privado via serviço de nomes local do app (`nscd` socket) e proxy HTTP
+  (`ACCELA_PROXY`). Detalhes em [`INTEGRATION.md`](INTEGRATION.md) §4.2.1/§4.4.
 
 ## 2. Estrutura do repositório
 
@@ -40,7 +45,7 @@ padrão (proot); root+chroot é opt-in.
 engine/
   README.md            este arquivo
   INTEGRATION.md       contrato do app (fonte de verdade da integração)
-  VERSION              versão do engine (1.1.1)
+  VERSION              versão do engine (1.1.5)
   dist/                artefatos prontos para o APK (payload, manifest, SHA256SUMS, proot-jni)
   build/
     build_engine.sh    build reproduzível (fetch + rootfs + payload + dist)
@@ -108,9 +113,14 @@ muda a cada build.
 | E2E rootfs ARM64 via qemu: `--health`, `list 1002300.zip`, download+Goldberg | PC (qemu) | `ok=true`; 4 depots; VHOLUME ok |
 | Payload extraído + launcher (stub proot): tradução `/app`,`/sdcard`, binds, `cleanup` | PC | OK; `--health` ok a partir do payload extraído |
 | `python3 engine/tests/test_pics.py` (offline, fixtures reais) | PC | 15 testes OK |
+| `python3 engine/tests/test_download.py` (downloader falso) | PC | 30 testes OK |
+| `python3 engine/tests/test_launcher.py` (volumes removíveis, proot falso) | PC | 13 testes OK |
+| Payload 1.1.5 ARM64 em aparelho: `--health`, `info 1002300`, download real de 978 MB | Thor (Android 13) + S25 (Android 17) | OK; ~102 s / ~107 s, arquivos e `meta.json` conferidos |
+| Launcher com volume removível, proot x86 real | PC | grava no volume; o launcher anterior gravava no rootfs |
 | Payload 1.1.1 ARM64 via qemu: `--health`, `info 367520 1002300 999999999` ao vivo | PC (qemu) | OK; build 22529139 / 6749053; app inexistente em `errors` |
 
-Testes offline: `python3 engine/tests/test_pics.py`. Reprodução rápida no PC:
+Testes offline: `python3 engine/tests/test_pics.py`, `test_download.py` e `test_launcher.py` (58 testes).
+Reprodução rápida no PC:
 [`tests/smoke_host.sh`](tests/smoke_host.sh) (precisa de `ACCELA_HOME` x64 preparado; ver script).
 
 ## 5. Decisões e limites (resumo)

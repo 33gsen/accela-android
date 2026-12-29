@@ -373,7 +373,8 @@ private fun SearchFieldMorph(
                                 cornerRadius = CornerRadius(size.height / 2 + spread),
                             )
                         }
-                    }
+                    },
+                fieldModifier = Modifier
                     .focusRequester(fieldState.focus)
                     .onFocusChanged { onFocusChange(it.hasFocus || it.isFocused) },
                 leadingContent = {

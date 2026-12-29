@@ -9,6 +9,7 @@ import com.tachibanalabs.accela.data.InstallRecord
 import com.tachibanalabs.accela.data.SteamAppInfoCodec
 import com.tachibanalabs.accela.data.SteamInfoBatch
 import com.tachibanalabs.accela.data.SteamInfoException
+import com.tachibanalabs.accela.data.UnfinishedDownload
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.state.AppSettings
 import com.tachibanalabs.accela.ui.state.EngineBridge
@@ -19,7 +20,10 @@ import com.tachibanalabs.accela.ui.state.EngineInfo
 import com.tachibanalabs.accela.ui.state.JobPhase
 import com.tachibanalabs.accela.ui.state.LogLevel
 import com.tachibanalabs.accela.ui.state.QueueJob
+import com.tachibanalabs.accela.ui.state.StorageCopy
 import com.tachibanalabs.accela.ui.theme.StatusTone
+import com.tachibanalabs.accela.util.DestinationAccess
+import com.tachibanalabs.accela.util.StoragePaths
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -240,7 +244,8 @@ class RealEngineBridge(
             // cancel): otherwise the Library lists a half game and Hubcap would say "In library".
             // Pre-existing folders ("Download again"/updates) are never touched.
             val destDir = File(dest)
-            val destExisted = destDir.exists()
+            // What an earlier download left unfinished there is nobody's game: it counts as this job's.
+            val destExisted = destDir.exists() && !UnfinishedDownload.isMarked(destDir)
             var succeeded = false
             if (job.isUpdate && !destDir.isDirectory) {
                 // Only the changed depots are selected: they are not a playable game on their own.
@@ -254,6 +259,17 @@ class RealEngineBridge(
                 )
                 return@flow
             }
+
+            // The engine creates whatever folder it is given: a card that is out or a folder it can't
+            // see has to stop here, not end up written somewhere inside the app.
+            val access = DestinationAccess.check(appContext, dest)
+            access.issue?.let { issue ->
+                val failure = StorageCopy.failure(issue)
+                emit(EngineEvent.Failed(title = failure.title, message = failure.message, code = failure.code, elapsedMs = System.currentTimeMillis() - startedAt))
+                return@flow
+            }
+
+            emit(EngineEvent.Destination(path = dest, isNew = !destExisted))
 
             val args = ArrayList<String>().apply {
                 add("download")
@@ -287,13 +303,13 @@ class RealEngineBridge(
             )
 
             EngineProcesses.stopLeftovers()
-            EngineDns.refresh(appContext, eng)
             val proc = ProcessBuilder(listOf(File(eng, "accela").absolutePath) + args)
                 .directory(eng)
                 .apply {
                     environment()["ACCELA_APP_FILES_DIR"] = appContext.filesDir.absolutePath
                     environment()["ACCELA_MODE"] = "proot"
                     environment()["ACCELA_ROOT_HELPER"] = ""
+                    EngineNetwork.prepare(appContext, eng, environment())
                 }
                 .redirectErrorStream(true)
                 .start()
@@ -301,12 +317,11 @@ class RealEngineBridge(
             processes[job.id] = proc
 
             var lastProgress: Float? = null
-            var preallocCount = 0
-            var lastPreallocEmit = 0L
+            var fileCount = 0
+            var checkingFiles = false
+            var connectAttempt = 0
+            var lastFileEmit = 0L
             var downloadStartedAt = 0L
-            var lastSpeedBytes = 0L
-            var lastSpeedAt = 0L
-            var computedSpeed = 0L
             var done = false
 
             suspend fun emitSubPhase(detail: String, indeterminate: Boolean = true) {
@@ -320,6 +335,7 @@ class RealEngineBridge(
             }
 
             try {
+                if (!destExisted) UnfinishedDownload.mark(destDir)
                 proc.inputStream.bufferedReader().use { reader ->
                     while (true) {
                         val line = reader.readLine() ?: break
@@ -349,7 +365,8 @@ class RealEngineBridge(
                                 val kv = parseKv(line.removePrefix("PROGRESS "))
                                 val bytesDone = kv["bytes_done"]?.toLongOrNull() ?: 0L
                                 val bytesTotal = kv["bytes_total"]?.toLongOrNull() ?: 0L
-                                val engineSpeed = kv["speed"]?.toLongOrNull() ?: 0L
+                                // The engine's own: it knows which bytes were only checked, and says 0 for those.
+                                val speed = kv["speed"]?.toLongOrNull() ?: 0L
                                 val rawDetail = kv["detail"]
                                 val depotsDone = kv["depots_done"]?.toIntOrNull()
                                 val depotsTotal = kv["depots_total"]?.toIntOrNull()
@@ -357,30 +374,18 @@ class RealEngineBridge(
                                 // mantém a UI em estado indeterminado ("Preparando arquivos N…") até o
                                 // primeiro byte real chegar.
                                 if (bytesDone > 0L && bytesTotal > 0L) {
-                                    val now = System.currentTimeMillis()
-                                    if (downloadStartedAt == 0L) {
-                                        downloadStartedAt = now
-                                        lastSpeedBytes = bytesDone
-                                        lastSpeedAt = now
-                                    }
-                                    val dt = now - lastSpeedAt
-                                    if (dt >= 250L) {
-                                        val inst = ((bytesDone - lastSpeedBytes).coerceAtLeast(0L) * 1000L) / dt
-                                        computedSpeed = if (computedSpeed <= 0L) inst else ((computedSpeed * 2 + inst) / 3)
-                                        lastSpeedBytes = bytesDone
-                                        lastSpeedAt = now
-                                    }
-                                    val speedOut = if (computedSpeed > 0L) computedSpeed else engineSpeed
+                                    if (downloadStartedAt == 0L) downloadStartedAt = System.currentTimeMillis()
                                     lastProgress = (bytesDone.toFloat() / bytesTotal).coerceIn(0f, 1f)
                                     val niceDetail = when {
                                         rawDetail == "download_complete" -> tr("Download complete", "Download completo")
+                                        checkingFiles && speed == 0L -> EngineCopy.preparingFiles(fileCount, checking = true)
                                         else -> EngineCopy.contentProgress(depotsDone?.plus(1), depotsTotal)
                                     }
                                     emit(
                                         EngineEvent.Progress(
                                             bytesDone = bytesDone,
                                             bytesTotal = bytesTotal,
-                                            speedBps = speedOut,
+                                            speedBps = speed,
                                             detail = niceDetail,
                                             depotsDone = depotsDone,
                                             depotsTotal = depotsTotal,
@@ -397,18 +402,24 @@ class RealEngineBridge(
                                     if (log != null) emit(log)
                                 }
                                 when {
-                                    msg.startsWith("Pre-allocating ") -> {
-                                        // 5.000+ linhas de pré-alocação no depot grande: agrega em
-                                        // subfase "Preparando arquivos N…" e não inunda o console.
-                                        preallocCount++
+                                    msg.startsWith("Pre-allocating ") || msg.startsWith("Validating ") -> {
+                                        // One line per file, thousands of them: a count on screen, nothing in the console.
+                                        fileCount++
+                                        if (msg.startsWith("Validating ")) checkingFiles = true
                                         val now = System.currentTimeMillis()
-                                        if (preallocCount == 1 || preallocCount % 25 == 0 || now - lastPreallocEmit >= 250L) {
-                                            lastPreallocEmit = now
-                                            emitSubPhase(tr("Preparing files $preallocCount…", "Preparando arquivos $preallocCount…"))
+                                        if (fileCount == 1 || fileCount % 25 == 0 || now - lastFileEmit >= 250L) {
+                                            lastFileEmit = now
+                                            // Files that are already whole move the percentage: it stays on screen.
+                                            emitSubPhase(EngineCopy.preparingFiles(fileCount, checkingFiles), indeterminate = downloadStartedAt == 0L)
                                         }
                                     }
+                                    msg.startsWith("Connection to Steam3 failed") -> {
+                                        // Ten attempts take about a minute: say that something is happening.
+                                        connectAttempt = RETRY_NUMBER.find(msg)?.groupValues?.get(1)?.toIntOrNull() ?: (connectAttempt + 1)
+                                        emitSubPhase(EngineCopy.connecting(connectAttempt)); emitLog()
+                                    }
                                     msg.contains("Connecting to Steam3") -> {
-                                        emitSubPhase(tr("Connecting to the server…", "Conectando ao servidor…")); emitLog()
+                                        emitSubPhase(EngineCopy.connecting(connectAttempt)); emitLog()
                                     }
                                     msg.contains("Logging anonymously") -> {
                                         emitSubPhase(tr("Starting the session…", "Iniciando a sessão…")); emitLog()
@@ -434,7 +445,8 @@ class RealEngineBridge(
                                     val meta = runCatching { writeMeta(dest, payload, job, zip, availableIds) }
                                         .onFailure { emit(EngineEvent.Log("core.process", LogLevel.WARN, tr("Couldn't save the game's data", "Não consegui salvar os dados do jogo") + ": ${EngineCopy.scrub(it.message ?: it.javaClass.simpleName)}")) }
                                         .getOrNull()
-                                    val finalBytes = payload.longOf("final_bytes") ?: payload.longOf("total_downloaded_bytes") ?: 0L
+                                    UnfinishedDownload.clear(destDir)
+                                    val finalBytes = listOf("total_size_bytes", "final_bytes", "total_downloaded_bytes").firstNotNullOfOrNull { key -> payload.longOf(key)?.takeIf { it > 0L } } ?: 0L
                                     val elapsed = payload.longOf("elapsed_ms") ?: (System.currentTimeMillis() - startedAt)
                                     val gold = payload.boolOf("goldberg_applied") ?: false
                                     val steamless = payload.boolOf("steamless_applied") ?: false
@@ -469,11 +481,13 @@ class RealEngineBridge(
                                 val payload = runCatching {
                                     json.parseToJsonElement(line.removePrefix("FAILED ").trim()) as? JsonObject
                                 }.getOrNull()
-                                val failure = EngineCopy.failure(
+                                val details = payload?.get("details") as? JsonObject
+                                // Whatever the engine saw, a card that is gone explains it.
+                                val failure = if (CardRemoval.explains(dest, details?.stringOf("cause"))) StorageCopy.cardRemoved() else EngineCopy.failure(
                                     code = payload?.stringOf("code"),
                                     title = payload?.stringOf("title"),
                                     message = payload?.stringOf("message") ?: line.takeLast(300),
-                                    details = payload?.get("details") as? JsonObject,
+                                    details = details,
                                 )
                                 emit(
                                     EngineEvent.Failed(
@@ -495,11 +509,12 @@ class RealEngineBridge(
                 }
                 val rc = proc.waitFor()
                 if (!done) {
+                    val removed = StorageCopy.cardRemoved().takeIf { CardRemoval.explains(dest, cause = null) }
                     emit(
                         EngineEvent.Failed(
-                            title = tr("The engine exited without finishing", "O motor encerrou sem concluir"),
-                            message = tr("Exit code $rc. Check the console for details.", "Código de saída $rc. Veja o console para detalhes."),
-                            code = "E_EXIT",
+                            title = removed?.title ?: tr("The engine exited without finishing", "O motor encerrou sem concluir"),
+                            message = removed?.message ?: tr("Exit code $rc. Check the console for details.", "Código de saída $rc. Veja o console para detalhes."),
+                            code = removed?.code ?: "E_EXIT",
                             elapsedMs = System.currentTimeMillis() - startedAt,
                         ),
                     )
@@ -557,13 +572,13 @@ class RealEngineBridge(
 
     private fun runCapture(engineDir: File, args: List<String>, timeoutSeconds: Long = 120): CaptureResult {
         val t0 = System.currentTimeMillis()
-        EngineDns.refresh(appContext, engineDir)
         val proc = ProcessBuilder(listOf(File(engineDir, "accela").absolutePath) + args)
             .directory(engineDir)
             .apply {
                 environment()["ACCELA_APP_FILES_DIR"] = appContext.filesDir.absolutePath
                 environment()["ACCELA_MODE"] = "proot"
                 environment()["ACCELA_ROOT_HELPER"] = ""
+                EngineNetwork.prepare(appContext, engineDir, environment(), connects = args.first() == "info")
             }
             .redirectErrorStream(false)
             .start()
@@ -694,6 +709,7 @@ class RealEngineBridge(
     private fun JsonObject.boolOf(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull
 
     private companion object {
+        val RETRY_NUMBER = Regex("\\(#?(\\d+)\\)")
         /** `info` may try Steam twice (45 s each) on top of the proot/.NET startup. */
         const val INFO_TIMEOUT_S = 130L
     }

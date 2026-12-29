@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.toShape
 import androidx.compose.ui.graphics.graphicsLayer
+import com.tachibanalabs.accela.ui.components.TypingField
 import com.tachibanalabs.accela.ui.components.PressDefaults
 import com.tachibanalabs.accela.ui.components.pressScale
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
@@ -33,6 +34,7 @@ import com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import com.tachibanalabs.accela.ui.theme.AccelaBody
 import com.tachibanalabs.accela.ui.components.accelaTopInset
+import com.tachibanalabs.accela.ui.state.DestinationState
 import com.tachibanalabs.accela.util.StoragePaths
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -178,6 +180,7 @@ fun DepotSelectionRoute(
     snackbarHostState: SnackbarHostState? = null,
     contentInsets: Boolean = false,
     destinationRoot: String = StoragePaths.defaultDestination(),
+    destination: DestinationState = DestinationState(),
     freeBytes: Long? = null,
 ) {
     val context = LocalContext.current
@@ -200,6 +203,9 @@ fun DepotSelectionRoute(
     var showEditDestination by remember { mutableStateOf(false) }
     var confirmedResult by remember { mutableStateOf<DepotSelectionResult?>(null) }
 
+    LaunchedEffect(ctrl, destinationRoot, destination, freeBytes) {
+        if (ownsController) ctrl.setDestination(destinationRoot, destination, freeBytes)
+    }
     LaunchedEffect(ctrl, jobId) {
         if (ownsController || state.job == null) ctrl.load(jobId)
     }
@@ -1078,7 +1084,10 @@ private fun DestinationRow(
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = tr("Saving to", "Salvando em"),
+                text = state.destination.label?.takeIf { state.destination.removable }
+                    ?.let { tr("Saving to $it", "Salvando em $it") } ?: tr("Saving to", "Salvando em"),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelMedium,
                 color = scheme.onSurfaceVariant,
             )
@@ -1352,30 +1361,32 @@ private fun DestinationEditDialog(
         dismissLabel = tr("Cancel", "Cancelar"),
         onDismiss = onDismiss,
         extraContent = {
-            androidx.compose.material3.OutlinedTextField(
-                value = draft,
-                onValueChange = { draft = it.take(80) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text(tr("Game folder", "Pasta do jogo")) },
-                supportingText = {
-                    Text(
-                        text = "${root.trimEnd('/')}/${sanitizeGameFolder(draft, fallbackId)}",
-                        style = TextStyle(fontFamily = AccelaMono, fontSize = 12.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.MiddleEllipsis,
-                    )
-                },
-                shape = RoundedCornerShape(18.dp),
-                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                    focusedLabelColor = MaterialTheme.colorScheme.primary,
-                    cursorColor = MaterialTheme.colorScheme.primary,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-            )
+            TypingField { typing ->
+                androidx.compose.material3.OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.take(80) },
+                    modifier = typing.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(tr("Game folder", "Pasta do jogo")) },
+                    supportingText = {
+                        Text(
+                            text = "${root.trimEnd('/')}/${sanitizeGameFolder(draft, fallbackId)}",
+                            style = TextStyle(fontFamily = AccelaMono, fontSize = 12.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.MiddleEllipsis,
+                        )
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        cursorColor = MaterialTheme.colorScheme.primary,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                )
+            }
         },
     )
 }

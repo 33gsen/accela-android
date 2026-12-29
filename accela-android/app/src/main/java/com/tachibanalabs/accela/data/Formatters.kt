@@ -15,21 +15,31 @@ private val BR_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy
 private val numberLocale: Locale
     get() = if (AppText.language == AppLanguage.PT_BR) PT_BR else EN_US
 
-/** "0,95 GB" / "18,4 MB" / "512 KB" — mesmo formato usado pela UI (Palco/Biblioteca). */
-fun formatBytes(bytes: Long): String {
+/**
+ * "0.95 GB" / "18.40 MB" / "512 KB", or "0,95 GB" in Portuguese. The only place that turns bytes into
+ * text: the same game must have the same size on every screen. [decimals] only for what isn't exact.
+ */
+fun formatBytes(bytes: Long, decimals: Int = 2): String {
     if (bytes <= 0L) return "0 B"
     val units = arrayOf("B", "KB", "MB", "GB", "TB")
     var value = bytes.toDouble()
     var unit = 0
-    while (value >= 1024.0 && unit < units.lastIndex) {
+    // 1000, not 1024: "0.98 GB" instead of a four-digit "1004 MB".
+    while (value >= 1000.0 && unit < units.lastIndex) {
         value /= 1024.0
         unit++
     }
     return when {
         unit == 0 -> "${value.toLong()} B"
         value >= 100.0 -> String.format(numberLocale, "%.0f %s", value, units[unit])
-        else -> String.format(numberLocale, "%.2f %s", value, units[unit])
+        else -> String.format(numberLocale, "%.${decimals}f %s", value, units[unit])
     }
+}
+
+/** One decimal is plenty for something that changes every second ("18.4 MB/s"). */
+fun formatSpeed(bytesPerSecond: Long): String {
+    if (bytesPerSecond <= 0L) return "— MB/s"
+    return "${formatBytes(bytesPerSecond, decimals = 1)}/s"
 }
 
 /**

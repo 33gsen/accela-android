@@ -123,6 +123,7 @@ import com.tachibanalabs.accela.ui.theme.monoMeta
 import com.tachibanalabs.accela.ui.theme.monoSmall
 import com.tachibanalabs.accela.util.RootProbe
 import com.tachibanalabs.accela.util.RootProbeResult
+import com.tachibanalabs.accela.ui.state.StorageCopy
 import com.tachibanalabs.accela.util.StoragePaths
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -181,7 +182,7 @@ fun StatusScreen(
         state.displays.forEach { d ->
             appendLine("  ${if (d.isDefault) tr("screen 1", "tela 1") else tr("screen ${d.displayId} (${d.name})", "tela ${d.displayId} (${d.name})")}: ${d.widthPx}×${d.heightPx} × ${d.densityDpi}dpi · ${if (d.isPresentation) "PRESENTATION" else "flags ${d.flags}"} · ${d.stateText}")
         }
-        appendLine(tr("  storage: ${state.storageFreeBytes?.let { formatBytes(it) } ?: "—"} free of ${state.storageTotalBytes?.let { formatBytes(it) } ?: "—"}", "  armazenamento: ${state.storageFreeBytes?.let { formatBytes(it) } ?: "—"} livres de ${state.storageTotalBytes?.let { formatBytes(it) } ?: "—"}"))
+        appendLine(tr("  storage: ", "  armazenamento: ") + StorageCopy.space(state))
         appendLine(tr("  destination: ${StoragePaths.displayPath(state.settings.destination)}", "  destino: ${StoragePaths.displayPath(state.settings.destination)}"))
         appendLine(tr("  permissions: files=${state.permission.storage || state.permission.allFiles} (allFiles=${state.permission.allFiles}) · notifications=${state.permission.notifications} · battery=${if (batteryOk) "unrestricted" else "optimized"}", "  permissões: arquivos=${state.permission.storage || state.permission.allFiles} (allFiles=${state.permission.allFiles}) · notificações=${state.permission.notifications} · bateria=${if (batteryOk) "sem otimização" else "otimizada"}"))
         appendLine()
@@ -273,8 +274,8 @@ fun StatusScreen(
                     icon = Icons.Outlined.SdStorage,
                     shape = MaterialShapes.Sunny,
                     label = tr("Free space", "Espaço livre"),
-                    value = state.storageFreeBytes?.let { formatBytes(it) } ?: "—",
-                    tone = if ((state.storageFreeBytes ?: Long.MAX_VALUE) < 4L * 1024 * 1024 * 1024) StatusTone.WARNING else StatusTone.ROSE,
+                    value = if (state.destination.missing) tr("No card", "Sem cartão") else state.storageFreeBytes?.let { formatBytes(it) } ?: "—",
+                    tone = if (state.destination.missing) StatusTone.ERROR else if ((state.storageFreeBytes ?: Long.MAX_VALUE) < 4L * 1024 * 1024 * 1024) StatusTone.WARNING else StatusTone.ROSE,
                 ),
                 HealthTileSpec(
                     icon = Icons.Outlined.Security,
@@ -356,7 +357,7 @@ fun StatusScreen(
             DetailRow(
                 Icons.Outlined.SdStorage,
                 tr("Storage", "Armazenamento"),
-                tr("${state.storageFreeBytes?.let { formatBytes(it) } ?: "—"} free of ${state.storageTotalBytes?.let { formatBytes(it) } ?: "—"}", "${state.storageFreeBytes?.let { formatBytes(it) } ?: "—"} livres de ${state.storageTotalBytes?.let { formatBytes(it) } ?: "—"}"),
+                StorageCopy.space(state),
             )
             DetailRow(Icons.Outlined.FolderOpen, tr("Destination", "Destino"), StoragePaths.displayPath(state.settings.destination), mono = true)
             PermissionRow(

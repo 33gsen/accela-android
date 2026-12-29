@@ -7,6 +7,9 @@ import com.tachibanalabs.accela.ui.library.GoldbergBridge
 import com.tachibanalabs.accela.ui.library.LibraryGameUi
 import com.tachibanalabs.accela.ui.library.LibraryOpResult
 import com.tachibanalabs.accela.ui.state.EngineCopy
+import com.tachibanalabs.accela.ui.state.StorageCopy
+import com.tachibanalabs.accela.util.DestinationAccess
+import com.tachibanalabs.accela.util.DestinationIssue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -35,6 +38,11 @@ class EngineGoldbergBridge(
         }
         try {
             val dir = File(game.path)
+            // The card first: without it the folder is missing too, and that isn't the news.
+            DestinationAccess.check(appContext, game.path).issue?.takeIf { it != DestinationIssue.FULL }?.let { issue ->
+                val failure = StorageCopy.failure(issue)
+                return@withContext LibraryOpResult.Failed("${failure.title}. ${failure.message}")
+            }
             if (!dir.isDirectory) {
                 return@withContext LibraryOpResult.Failed(tr("Game folder not found: ${game.path}", "Pasta do jogo não encontrada: ${game.path}"))
             }

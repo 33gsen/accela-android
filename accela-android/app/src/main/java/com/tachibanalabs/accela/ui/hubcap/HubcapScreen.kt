@@ -320,7 +320,7 @@ fun HubcapScreen(
             }
             ConnectOutcome.REJECTED -> haptics.perform(AccelaHaptic.Reject)
             // Saved all the same: the search shows the reason again with its own way out.
-            ConnectOutcome.SAVED_UNTESTED -> onSnackbar(HubcapCopy.savedUntested(done.account.errorTitle))
+            ConnectOutcome.SAVED_UNTESTED -> onSnackbar(HubcapCopy.savedUntested(done.account.failure?.title))
             ConnectOutcome.NONE -> Unit
         }
     }
@@ -471,7 +471,7 @@ fun HubcapScreen(
                     testing = connecting || hubcap.testState == TestState.TESTING,
                     error = when {
                         keyRejected -> HubcapCopy.rejected()
-                        hubcap.testState == TestState.ERROR -> hubcap.testMessage?.takeIf { it.isNotBlank() }
+                        hubcap.testState == TestState.ERROR -> hubcap.testMessage?.text?.takeIf { it.isNotBlank() }
                         else -> null
                     },
                     gifAnimated = settings.gifEnabled,

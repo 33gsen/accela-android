@@ -170,7 +170,7 @@ fun AppUiState.toPalcoUiState(
 
     val error: PalcoError? = last?.takeIf { it.status == JobStatus.FAILED }?.let { job ->
         PalcoError(
-            title = tr("Something left the Wired", "Algo saiu do Wired"),
+            title = job.errorTitle?.takeIf { it.isNotBlank() } ?: tr("Something left the Wired", "Algo saiu do Wired"),
             message = job.errorMessage?.takeIf { it.isNotBlank() }
                 ?: tr(
                     "The job ${job.fileName} did not finish. Check the console on the main screen.",

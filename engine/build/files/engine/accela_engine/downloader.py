@@ -5,11 +5,13 @@ For each selected depot (sequentially, like ACCELA desktop):
       -manifestfile <file> -depotkeys <file> -max-downloads <N> -dir <dest>
       [-validate] [-filelist <file>]
 
-Progress is computed from the per-file percentage lines printed by
-DepotDownloader, weighted by each file's uncompressed size from the manifest
-(so overall % is real byte progress, not file count). Sizes come from the
-manifest; the LUA setManifestid size is used for display/aggregation.
+Every "NN.NN% <file>" line of DepotDownloader carries how much of the whole
+depot is on disk (sizeDownloaded / completeDownloadSize), next to the file it has
+just touched: it is not the progress of that file. The overall % weighs each depot
+by its uncompressed size from the manifest; the LUA setManifestid size is used for
+display/aggregation.
 """
+import collections
 import os
 import re
 import select
@@ -22,6 +24,10 @@ import zipfile
 
 from .errors import EngineError, Cancelled
 from . import cancel, config, hubcap, manifestinfo
+
+# One per file, before its content is downloaded: it is being created, or what is there is checked.
+CHECK_LINES = ("Pre-allocating ", "Validating ")
+SPEED_WINDOW = 10.0
 
 PCT_RE = re.compile(r"^\s*(\d{1,3}(?:\.\d+)?)%\s+(.+?)\s*$")
 DEPOT_DONE_RE = re.compile(
@@ -39,6 +45,8 @@ ERROR_HINTS = (
 # .NET aborts, so very different problems all end as exit code -6 (SIGABRT). First match wins.
 CAUSES = (
     ("space", re.compile(r"no space left on device|not enough space|disk full", re.I)),
+    # FAT32 cards stop at 4 GB per file.
+    ("filesize", re.compile(r"file length was too large|file too large", re.I)),
     ("locked", re.compile(r"being used by another process", re.I)),
     ("denied", re.compile(r"access to the path .* is denied|permission denied|read-only file system", re.I)),
     # .DepotDownloader/depot.config was cut short (killed or disk full while saving it).
@@ -52,6 +60,17 @@ CAUSES = (
         r"|SocketException|HttpRequestException|WebSocketException", re.I)),
 )
 UNHANDLED_RE = re.compile(r"unhandled exception", re.I)
+# DepotDownloader asks for the same chunk again after any error, for ever: right for a network that
+# comes back, endless when the chunk arrives and can't be opened. That is what a wrong depot key looks
+# like (bad AES padding, or by chance good padding and then garbage), so it is stopped from here.
+BAD_CHUNK_RE = re.compile(
+    r"error downloading chunk ([0-9a-f]+): .*(?:padding is invalid|not a complete block"
+    r"|not enough data in the decrypted|unexpected depot chunk compression|expecting vz(?:ip|std)"
+    r"|crc does not match|checksum|failed to decompress|destination buffer is smaller)", re.I)
+# One damaged copy on a server is possible, the same chunk from this many is not.
+BAD_CHUNK_TRIES = 5
+# Nor this many different chunks before a single good one.
+BAD_CHUNKS_AT_START = 8
 # Seconds to wait before each new try. What is already on disk is validated and kept.
 RETRY_DELAYS = {"connection": (3, 10), "locked": (3, 6), "state": (0,), "crash": (2,)}
 SPACE_MARGIN = 64 * 1024 * 1024
@@ -74,6 +93,26 @@ def failure_cause(output, rc):
         if any(h in line.lower() for h in ERROR_HINTS):
             return None, line.strip()
     return None, None
+
+
+class ChunkWatch:
+    """Tells when the chunks of a depot can't be opened with the key of the zip."""
+
+    def __init__(self):
+        self.bad = {}
+        self.any_good = False
+
+    def hopeless(self, line):
+        """Feed every output line; True once trying again can't help."""
+        if PCT_RE.match(line):
+            self.any_good = True
+            return False
+        m = BAD_CHUNK_RE.search(line)
+        if not m:
+            return False
+        chunk = m.group(1).lower()
+        self.bad[chunk] = self.bad.get(chunk, 0) + 1
+        return self.bad[chunk] >= BAD_CHUNK_TRIES or (not self.any_good and len(self.bad) >= BAD_CHUNKS_AT_START)
 
 
 def retry_delay(cause, attempt):
@@ -327,6 +366,27 @@ def _pause(seconds, sink):
         time.sleep(0.2)
 
 
+class Speed:
+    """Bytes per second over the last SPEED_WINDOW seconds; 0 until there is a second to measure.
+
+    The files already on disk are checked before anything is downloaded, and move the percentage too:
+    `restart` at every line of that check keeps its pace from being taken for the network's.
+    """
+
+    def __init__(self):
+        self.recent = collections.deque()  # (bytes, time)
+
+    def restart(self):
+        self.recent.clear()
+
+    def __call__(self, bytes_done, now):
+        while len(self.recent) > 1 and now - self.recent[0][1] > SPEED_WINDOW:
+            self.recent.popleft()
+        self.recent.append((bytes_done, now))
+        first, since = self.recent[0]
+        return int(max(0, bytes_done - first) / (now - since)) if now - since >= 1.0 else 0
+
+
 def run_download(plan, info, sink, args):
     """Run all depot downloads. Returns result dict (raises EngineError/Cancelled)."""
     t0 = time.monotonic()
@@ -350,7 +410,7 @@ def run_download(plan, info, sink, args):
     results = []
     done_prev = 0
     last_emit = 0.0
-    started = time.monotonic()
+    speed_of = Speed()
 
     try:
         missing = missing_space(dest, plan, depot_data)
@@ -386,12 +446,12 @@ def run_download(plan, info, sink, args):
                 speed=0, detail="depot_%s" % did, depots_done=idx, depots_total=n_depots,
             )
 
-            file_pct = {}
             depot_done = 0.0
             last_depot_pct = 0.0
             output_tail = []
             downloaded_compressed = None
             downloaded_uncompressed = None
+            chunks = ChunkWatch()
 
             def handle_line(line):
                 nonlocal depot_done, last_depot_pct, downloaded_compressed, downloaded_uncompressed, last_emit
@@ -401,43 +461,34 @@ def run_download(plan, info, sink, args):
                 if len(output_tail) >= 200:
                     output_tail.pop(0)
                 output_tail.append(line)
+                if chunks.hopeless(line):
+                    # Raising from here ends the downloader too (see _run_process).
+                    raise EngineError(
+                        "E_DOWNLOAD",
+                        "The key in the zip doesn't open the content of depot %s: %s" % (did, line.strip()),
+                        {"depot": did, "exit_code": None, "cause": "key", "attempts": attempt,
+                         "output_tail": output_tail[-15:], "dest": dest},
+                    )
+                if line.startswith(CHECK_LINES):
+                    speed_of.restart()
                 m = PCT_RE.match(line)
                 if m:
                     pct = float(m.group(1))
-                    raw_path = m.group(2).strip()
-                    rel = raw_path
-                    prefix = dest.rstrip("/") + "/"
-                    if rel.startswith(prefix):
-                        rel = rel[len(prefix):]
-                    else:
-                        rel = rel.lstrip("/")
-                    key = _norm_path(rel)
-                    if key in dd["sizes"]:
-                        old = file_pct.get(key, 0.0)
-                        if pct > old:
-                            file_pct[key] = pct
-                        if dd["total"] > 0:
-                            depot_done = sum(
-                                dd["sizes"][k] * (p / 100.0) for k, p in file_pct.items()
-                            )
-                            depot_done = min(depot_done, dd["total"])
-                            last_depot_pct = depot_done / dd["total"] * 100.0
-                    else:
-                        # unknown path (e.g. manifest mismatch): fall back to max pct seen
-                        last_depot_pct = max(last_depot_pct, pct)
+                    last_depot_pct = max(last_depot_pct, min(100.0, pct))
+                    depot_done = depot_total * last_depot_pct / 100.0
                     if total_all > 0:
                         overall = (done_prev + depot_done) / total_all * 100.0
                     else:
                         overall = (idx + last_depot_pct / 100.0) / max(1, n_depots) * 100.0
                     now = time.monotonic()
-                    elapsed = max(0.05, now - started)
                     bytes_done = done_prev + depot_done
-                    speed = int(bytes_done / elapsed) if bytes_done else 0
+                    speed = speed_of(bytes_done, now)
                     overall = min(99.0, overall)
                     if int(overall) > sink.last_progress_pct or (now - last_emit) > 0.75:
                         last_emit = now
+                        # Forced: 1% of a big game is a long time without news.
                         sink.progress(
-                            overall, bytes_done=int(bytes_done), bytes_total=int(total_all),
+                            overall, force=True, bytes_done=int(bytes_done), bytes_total=int(total_all),
                             speed=speed, detail="depot_%s" % did,
                             depots_done=idx, depots_total=n_depots,
                         )
@@ -456,7 +507,7 @@ def run_download(plan, info, sink, args):
                 low = line.lower()
                 if any(h in low for h in ERROR_HINTS) or line.startswith("Error"):
                     sink.log(line.strip(), module="core.depot", level="ERROR")
-                elif re.match(r"^\s*(Connecting|Logging|Using|Got |Processing|Manifest|Downloading|Pre-allocating|Disconnected|Already)", line):
+                elif re.match(r"^\s*(Connecting|Logging|Using|Got |Processing|Manifest|Downloading|Pre-allocating|Validating|Disconnected|Already)", line):
                     sink.log(line.strip(), module="core.depot", level="INFO")
                 elif args.verbose:
                     sink.log(line.strip(), module="core.depot", level="DEBUG")
@@ -485,9 +536,8 @@ def run_download(plan, info, sink, args):
                 if cause == "state":
                     _drop_downloader_state(dest)
                 _pause(delay, sink)
+                # What it had downloaded is still on disk: the progress stays where it was.
                 output_tail.clear()
-                file_pct.clear()
-                depot_done = 0.0
 
             # done with this depot
             if downloaded_uncompressed is None:
@@ -501,7 +551,7 @@ def run_download(plan, info, sink, args):
             )
             sink.progress(
                 overall, force=True, bytes_done=int(done_prev), bytes_total=int(total_all),
-                speed=int(done_prev / max(0.05, time.monotonic() - started)),
+                speed=speed_of(done_prev, time.monotonic()),
                 detail="depot_%s" % did, depots_done=idx + 1, depots_total=n_depots,
             )
             results.append(
@@ -528,8 +578,8 @@ def run_download(plan, info, sink, args):
         total_downloaded = sum(r["downloaded_bytes"] for r in results)
         total_download_bytes = sum(r["download_bytes"] for r in results)
         sink.progress(
-            100, force=True, bytes_done=int(total_downloaded), bytes_total=int(total_downloaded),
-            speed=int(total_downloaded / max(0.05, time.monotonic() - started)),
+            100, force=True, bytes_done=int(done_prev), bytes_total=int(done_prev),
+            speed=speed_of(done_prev, time.monotonic()),
             detail="download_complete", depots_done=len(results), depots_total=len(results),
         )
 

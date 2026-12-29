@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Environment
 import com.tachibanalabs.accela.R
-import com.tachibanalabs.accela.ui.i18n.tr
+import com.tachibanalabs.accela.ui.i18n.Phrase
 import com.tachibanalabs.accela.ui.theme.AccentPreset
 import com.tachibanalabs.accela.ui.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -171,7 +171,7 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
     // Hubcap
     // -----------------------------------------------------------------------------------------
 
-    private fun failure(kind: HubcapErrorKind, title: String, body: String, technical: String? = null) =
+    private fun failure(kind: HubcapErrorKind, title: Phrase, body: Phrase, technical: String? = null) =
         HubcapFailure(kind, title, body, technical)
 
     private fun validateKey(apiKey: String): HubcapFailure? {
@@ -179,46 +179,46 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
         if (k.isEmpty()) {
             return failure(
                 HubcapErrorKind.MISSING_KEY,
-                tr("Connect your Hubcap key", "Conecte sua chave do Hubcap"),
-                tr("Search and downloads use your Hubcap key. Paste it in Settings → Account.", "A busca e os downloads usam a sua chave do Hubcap. Cole em Ajustes → Conta."),
+                Phrase("Connect your Hubcap key", "Conecte sua chave do Hubcap"),
+                Phrase("Search and downloads use your Hubcap key. Paste it in Settings → Account.", "A busca e os downloads usam a sua chave do Hubcap. Cole em Ajustes → Conta."),
             )
         }
         val l = k.lowercase(Locale.ROOT)
         return when {
             l.length < 8 || "invalid" in l || "401" in l -> failure(
                 HubcapErrorKind.UNAUTHORIZED,
-                tr("Invalid or missing Hubcap key", "Chave do Hubcap inválida ou ausente"),
-                tr("Check the key in Settings → Account.", "Confira a chave em Ajustes → Conta."),
+                Phrase("Invalid or missing Hubcap key", "Chave do Hubcap inválida ou ausente"),
+                Phrase("Check the key in Settings → Account.", "Confira a chave em Ajustes → Conta."),
                 "HTTP 401 · Unauthorized",
             )
             "forbidden" in l || "403" in l -> failure(
                 HubcapErrorKind.FORBIDDEN,
-                tr("Access denied", "Acesso negado"),
-                tr("Your account may be blocked, or the AppID is not accessible.", "Sua conta pode estar bloqueada ou o AppID não está acessível."),
+                Phrase("Access denied", "Acesso negado"),
+                Phrase("Your account may be blocked, or the AppID is not accessible.", "Sua conta pode estar bloqueada ou o AppID não está acessível."),
                 "HTTP 403 · Forbidden",
             )
             "limit" in l || "429" in l -> failure(
                 HubcapErrorKind.RATE_LIMITED,
-                tr("Daily limit exceeded", "Limite diário excedido"),
-                tr("You used 100/100 requests today. Come back tomorrow or upgrade your plan.", "Você usou 100/100 requisições hoje. Volte amanhã ou aumente o plano."),
+                Phrase("Daily limit exceeded", "Limite diário excedido"),
+                Phrase("You used 100/100 requests today. Come back tomorrow or upgrade your plan.", "Você usou 100/100 requisições hoje. Volte amanhã ou aumente o plano."),
                 "HTTP 429 · Too Many Requests",
             )
             "cloudflare" in l || "cf-" in l -> failure(
                 HubcapErrorKind.CLOUDFLARE,
-                tr("Hubcap asked for verification", "O Hubcap pediu verificação"),
-                tr("The site blocked the request with a Cloudflare challenge. Your Hubcap key is not the problem.", "O site bloqueou a requisição com um desafio Cloudflare. O problema não é a sua chave do Hubcap."),
+                Phrase("Hubcap asked for verification", "O Hubcap pediu verificação"),
+                Phrase("The site blocked the request with a Cloudflare challenge. Your Hubcap key is not the problem.", "O site bloqueou a requisição com um desafio Cloudflare. O problema não é a sua chave do Hubcap."),
                 "cf-mitigated: challenge · HTTP 403",
             )
             "500" in l || "server" in l -> failure(
                 HubcapErrorKind.SERVER,
-                tr("Hubcap server error", "Erro no servidor do Hubcap"),
-                tr("Try again in a moment.", "Tente novamente em instantes."),
+                Phrase("Hubcap server error", "Erro no servidor do Hubcap"),
+                Phrase("Try again in a moment.", "Tente novamente em instantes."),
                 "HTTP 500 · Internal Server Error",
             )
             "offline" in l || "net" in l -> failure(
                 HubcapErrorKind.NETWORK,
-                tr("No connection to Hubcap", "Sem conexão com o Hubcap"),
-                tr("Check your internet connection.", "Verifique sua internet."),
+                Phrase("No connection to Hubcap", "Sem conexão com o Hubcap"),
+                Phrase("Check your internet connection.", "Verifique sua internet."),
                 "java.net.UnknownHostException: hubcapmanifest.com",
             )
             else -> null
@@ -266,15 +266,15 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
             "cloudflare" in q -> throw HubcapCallException(
                 failure(
                     HubcapErrorKind.CLOUDFLARE,
-                    tr("Hubcap asked for verification", "O Hubcap pediu verificação"),
-                    tr("The site blocked the request with a Cloudflare challenge. Your Hubcap key is not the problem.", "O site bloqueou a requisição com um desafio Cloudflare. O problema não é a sua chave do Hubcap."),
+                    Phrase("Hubcap asked for verification", "O Hubcap pediu verificação"),
+                    Phrase("The site blocked the request with a Cloudflare challenge. Your Hubcap key is not the problem.", "O site bloqueou a requisição com um desafio Cloudflare. O problema não é a sua chave do Hubcap."),
                     "cf-mitigated: challenge · HTTP 403",
                 ),
             )
-            "erro500" in q -> throw HubcapCallException(failure(HubcapErrorKind.SERVER, tr("Hubcap server error", "Erro no servidor do Hubcap"), tr("Try again in a moment.", "Tente novamente em instantes."), "HTTP 500 · Internal Server Error"))
-            "limited" in q -> throw HubcapCallException(failure(HubcapErrorKind.RATE_LIMITED, tr("Daily limit exceeded", "Limite diário excedido"), tr("You used 100/100 requests today. Come back tomorrow or upgrade your plan.", "Você usou 100/100 requisições hoje. Volte amanhã ou aumente o plano."), "HTTP 429 · Too Many Requests"))
-            "forbidden" in q -> throw HubcapCallException(failure(HubcapErrorKind.FORBIDDEN, tr("Access denied", "Acesso negado"), tr("Your account may be blocked, or the AppID is not accessible.", "Sua conta pode estar bloqueada ou o AppID não está acessível."), "HTTP 403 · Forbidden"))
-            "notfound" in q -> throw HubcapCallException(failure(HubcapErrorKind.NOT_FOUND, tr("Game not found", "Jogo não encontrado"), tr("Hubcap does not have this AppID.", "O Hubcap não tem esse AppID."), "HTTP 404 · Not Found"))
+            "erro500" in q -> throw HubcapCallException(failure(HubcapErrorKind.SERVER, Phrase("Hubcap server error", "Erro no servidor do Hubcap"), Phrase("Try again in a moment.", "Tente novamente em instantes."), "HTTP 500 · Internal Server Error"))
+            "limited" in q -> throw HubcapCallException(failure(HubcapErrorKind.RATE_LIMITED, Phrase("Daily limit exceeded", "Limite diário excedido"), Phrase("You used 100/100 requests today. Come back tomorrow or upgrade your plan.", "Você usou 100/100 requisições hoje. Volte amanhã ou aumente o plano."), "HTTP 429 · Too Many Requests"))
+            "forbidden" in q -> throw HubcapCallException(failure(HubcapErrorKind.FORBIDDEN, Phrase("Access denied", "Acesso negado"), Phrase("Your account may be blocked, or the AppID is not accessible.", "Sua conta pode estar bloqueada ou o AppID não está acessível."), "HTTP 403 · Forbidden"))
+            "notfound" in q -> throw HubcapCallException(failure(HubcapErrorKind.NOT_FOUND, Phrase("Game not found", "Jogo não encontrado"), Phrase("Hubcap does not have this AppID.", "O Hubcap não tem esse AppID."), "HTTP 404 · Not Found"))
         }
 
         val normalizedQuery = normalize(q)

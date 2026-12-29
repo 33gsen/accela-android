@@ -1,5 +1,6 @@
 package com.tachibanalabs.accela.ui.stage
 
+import com.tachibanalabs.accela.ui.i18n.Phrase
 import com.tachibanalabs.accela.ui.state.AppSettings
 import com.tachibanalabs.accela.ui.state.AppUiState
 import com.tachibanalabs.accela.ui.state.JobPhase
@@ -239,6 +240,15 @@ class StageSceneTest {
     }
 
     @Test
+    fun `a failure is named by what happened, not by a generic line`() {
+        val failed = job(JobStatus.FAILED).copy(errorTitle = "Not enough space", errorMessage = "Free up 2 GB.")
+        assertEquals("Not enough space", AppUiState(lastFinished = failed).stage().error!!.title)
+        for (nothing in listOf(null, " ")) {
+            assertEquals("Something left the Wired", AppUiState(lastFinished = failed.copy(errorTitle = nothing)).stage().error!!.title)
+        }
+    }
+
+    @Test
     fun `settings decide the planned steps and finishing is the last one`() {
         val settings = AppSettings(runSteamless = false)
         val p = AppUiState(settings = settings, jobs = listOf(job(JobStatus.RUNNING, JobPhase.FINALIZANDO))).stage().processing!!
@@ -253,7 +263,7 @@ class StageSceneTest {
         val quiet = AppUiState(jobs = listOf(job(JobStatus.RUNNING)))
         val noisy = listOf(
             quiet.copy(hubcap = quiet.hubcap.copy(query = "hollow", recentQueries = listOf("celeste"))),
-            quiet.copy(hubcap = quiet.hubcap.copy(testMessage = "checking")),
+            quiet.copy(hubcap = quiet.hubcap.copy(testMessage = Phrase("checking", "verificando"))),
             quiet.copy(storageFreeBytes = 1_000L, storageTotalBytes = 2_000L),
             quiet.copy(recentZip = RecentZip(name = "20.zip", sizeBytes = 1L, path = "/20.zip", lastModified = 1L)),
         )

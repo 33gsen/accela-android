@@ -47,7 +47,7 @@ internal enum class CompatibilityFix {
          * the Library is [working] on a game, an update holds it ([locked]) or a download is running.
          */
         fun offered(game: LibraryGameUi, working: Boolean, locked: Boolean, jobRunning: Boolean): CompatibilityFix? = when {
-            working || locked || jobRunning -> null
+            working || locked || jobRunning || !game.settled -> null
             game.goldberg -> REMOVE.takeIf { game.fixReversible }
             // The compatible file has to know which game it is.
             game.fixable && steamAppIdOrNull(game.appId) != null -> APPLY

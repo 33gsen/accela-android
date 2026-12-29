@@ -14,10 +14,10 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.tachibanalabs.accela.MainActivity
+import com.tachibanalabs.accela.data.formatSpeed
 import com.tachibanalabs.accela.R
 import com.tachibanalabs.accela.ui.i18n.AppText
 import com.tachibanalabs.accela.ui.i18n.tr
-import java.util.Locale
 
 /**
  * Ponte para o botão "Cancelar" da notificação falar com o [AppController] (mesmo processo).
@@ -477,12 +477,6 @@ class AccelaDownloadService : Service() {
     private fun releaseWakeLock() {
         runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
         wakeLock = null
-    }
-
-    private fun formatSpeed(bps: Long): String = when {
-        bps >= 1_000_000_000L -> String.format(Locale.US, "%.2f GB/s", bps / 1_000_000_000.0)
-        bps >= 10_000_000L -> String.format(Locale.US, "%.1f MB/s", bps / 1_000_000.0)
-        else -> String.format(Locale.US, "%.2f MB/s", bps / 1_000_000.0)
     }
 
     private fun handleCancelAction() {

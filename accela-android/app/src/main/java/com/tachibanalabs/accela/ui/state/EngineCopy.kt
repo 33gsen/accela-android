@@ -1,6 +1,7 @@
 package com.tachibanalabs.accela.ui.state
 
 import com.tachibanalabs.accela.ui.i18n.tr
+import com.tachibanalabs.accela.util.StoragePaths
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -52,6 +53,14 @@ object EngineCopy {
     fun contentDescription(raw: String): String =
         if (NUMBERED_CONTENT.matches(raw.trim())) "" else CONTENT_WORD.replace(raw.trim()) { tr("Content", "Conteúdo") }
 
+    /** Before the content comes: files being created, or, over an existing folder, what is there being checked. */
+    fun preparingFiles(count: Int, checking: Boolean): String =
+        if (checking) tr("Checking files $count…", "Conferindo arquivos $count…") else tr("Preparing files $count…", "Preparando arquivos $count…")
+
+    /** From the second attempt on it says which one it is: without a network they take about a minute. */
+    fun connecting(attempt: Int): String =
+        tr("Connecting to the server…", "Conectando ao servidor…") + if (attempt > 1) tr(" attempt $attempt", " tentativa $attempt") else ""
+
     // ---- Phases --------------------------------------------------------------------------------
 
     /** Detail line of every step except the download, which reports its own progress. */
@@ -92,7 +101,7 @@ object EngineCopy {
     fun failure(code: String?, title: String?, message: String?, details: JsonObject? = null): Failure {
         val id = code?.takeIf { it.isNotBlank() } ?: "E_ENGINE"
         knownCause(details)?.let { (title, message) -> return Failure(title, message, code(id)) }
-        return Failure(title = failureTitle(id, title), message = failureMessage(id, message.orEmpty()), code = code(id))
+        return Failure(title = failureTitle(id, title), message = failureMessage(id, message.orEmpty(), onCard(details)), code = code(id))
     }
 
     /** Error codes stay searchable, without naming a component: `E_DEPOT` → `E_CONTENT`. */
@@ -102,18 +111,29 @@ object EngineCopy {
 
     private fun knownCause(details: JsonObject?): Pair<String, String>? = when (details?.text("cause")) {
         "space" -> {
+            val card = onCard(details)
             val missing = (details["missing_bytes"] as? JsonPrimitive)?.longOrNull?.takeIf { it > 0L }
             tr("Not enough space", "Espaço insuficiente") to
-                if (missing != null) {
+                if (missing != null && card) {
+                    tr("Free up ${formatBytes(missing)} on the SD card and try again.", "Libere ${formatBytes(missing)} no cartão SD e tente de novo.")
+                } else if (missing != null) {
                     tr("Free up ${formatBytes(missing)} and try again.", "Libere ${formatBytes(missing)} e tente de novo.")
                 } else {
-                    noSpace()
+                    noSpace(card)
                 }
         }
-        "denied" -> failureTitle("E_DOWNLOAD", null) to noPermission()
+        "denied" -> failureTitle("E_DOWNLOAD", null) to noPermission(onCard(details))
         "locked" -> failureTitle("E_DOWNLOAD", null) to tr(
             "This game's files are still in use by another download. Wait a moment and try again.",
             "Os arquivos deste jogo ainda estão em uso por outro download. Espere um pouco e tente de novo.",
+        )
+        "key" -> failureTitle("E_DOWNLOAD", null) to tr(
+            "The key in this zip doesn't open the game's files. Get a new zip and try again.",
+            "A chave deste zip não abre os arquivos do jogo. Baixe um zip novo e tente de novo.",
+        )
+        "filesize" -> failureTitle("E_DOWNLOAD", null) to tr(
+            "This game has a file too big for the card's format (FAT32 stops at 4 GB). Use the internal storage or an exFAT card.",
+            "Este jogo tem um arquivo grande demais para o formato do cartão (o FAT32 para em 4 GB). Use o armazenamento interno ou um cartão em exFAT.",
         )
         "refused" -> failureTitle("E_DOWNLOAD", null) to refused()
         "offline", "connection" -> failureTitle("E_STEAM", null) to noConnection()
@@ -134,12 +154,12 @@ object EngineCopy {
         else -> title?.takeIf { it.isNotBlank() }?.let(::scrub) ?: tr("Engine failure", "Falha no motor")
     }
 
-    private fun failureMessage(code: String, raw: String): String {
+    private fun failureMessage(code: String, raw: String, card: Boolean): String {
         if (NO_SPACE.containsMatchIn(raw)) {
-            return noSpace()
+            return noSpace(card)
         }
         if (NO_PERMISSION.containsMatchIn(raw)) {
-            return noPermission()
+            return noPermission(card)
         }
         if (raw.startsWith("Game directory not found")) {
             return tr("The game folder was not found.", "A pasta do jogo não foi encontrada.")
@@ -189,11 +209,23 @@ object EngineCopy {
         }
     }
 
-    private fun noSpace(): String =
-        tr("There isn't enough free space on this device.", "Não há espaço livre suficiente neste aparelho.")
+    /** The engine says which folder it was writing to; on a card, "this device" would mislead. */
+    private fun onCard(details: JsonObject?): Boolean =
+        details?.text("dest")?.let(StoragePaths::removableRoot) != null
 
-    private fun noPermission(): String =
-        tr("ACCELA couldn't write to the folder. Check the storage permission.", "O ACCELA não conseguiu gravar na pasta. Confira a permissão de armazenamento.")
+    private fun noSpace(card: Boolean): String =
+        if (card) tr("There isn't enough free space on the SD card.", "Não há espaço livre suficiente no cartão SD.")
+        else tr("There isn't enough free space on this device.", "Não há espaço livre suficiente neste aparelho.")
+
+    private fun noPermission(card: Boolean): String =
+        if (card) {
+            tr(
+                "ACCELA couldn't write to the SD card. Open the destination folder in Settings to check the access.",
+                "O ACCELA não conseguiu gravar no cartão SD. Abra a pasta destino em Ajustes para conferir o acesso.",
+            )
+        } else {
+            tr("ACCELA couldn't write to the folder. Check the storage permission.", "O ACCELA não conseguiu gravar na pasta. Confira a permissão de armazenamento.")
+        }
 
     private fun refused(): String =
         tr("The server refused this content. The zip may be out of date.", "O servidor recusou este conteúdo. O zip pode estar desatualizado.")
@@ -210,7 +242,7 @@ object EngineCopy {
             names.mapNotNull { (checks[it] as? JsonObject)?.flag("ok") }.takeIf { it.isNotEmpty() }?.all { it }
         fun line(label: String, ok: Boolean?): String? =
             ok?.let { "$label: ${if (it) "ok" else tr("failed", "falhou")}" }
-        val card = (checks["storage"] as? JsonObject)?.get("sdcard") as? JsonObject
+        val internal = (checks["storage"] as? JsonObject)?.get("sdcard") as? JsonObject
         val servers = ((checks["dns"] as? JsonObject)?.get("servers") as? JsonArray).orEmpty()
             .mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
         return listOfNotNull(
@@ -220,9 +252,9 @@ object EngineCopy {
             line(tr("Game versions", "Versões dos jogos"), ok("pics")),
             line(tr("Preparation", "Preparação"), ok("steamless")),
             line(tr("Compatibility", "Compatibilidade"), ok("goldberg", "genints")),
-            line(tr("Storage", "Armazenamento"), card?.flag("ok"))?.let { text ->
-                text + card?.text("free_human")?.let { tr(" · $it free", " · $it livres") }.orEmpty()
-            },
+            // Always the internal storage, wherever the games go: the free space of the destination
+            // is measured by the app and shown beside it.
+            line(tr("Internal storage", "Armazenamento interno"), internal?.flag("ok")),
             servers.takeIf { it.isNotEmpty() }?.let { "DNS: ${it.joinToString(", ")}" },
         )
     }
@@ -290,6 +322,7 @@ object EngineCopy {
             tr("The connection failed. Trying again (${g[1]})", "A conexão falhou. Tentando de novo (${g[1]})")
         },
         Regex("(?:Timeout connecting to Steam3?|Could not connect to Steam3?)\\b.*") to { _ -> noConnection() },
+        Regex("(?:Error: )?InitializeSteam failed.*") to { _ -> noConnection() },
         Regex("Depot \\d+ stopped \\(.*\\)\\. Trying again \\(#(\\d+)\\)") to { g ->
             tr("The download stopped. Trying again (${g[1]})", "O download parou. Tentando de novo (${g[1]})")
         },
@@ -343,6 +376,7 @@ object EngineCopy {
     private val TERMS: List<Pair<Regex, String>> = listOf(
         "[\\w./-]*/opt/accela/\\S+" to "engine",
         "\\bDepotDownloader(?:Mod)?\\b" to "downloader",
+        "\\bInitializeSteam\\b" to "connection",
         "\\bSteamKit2?\\b" to "network library",
         "\\bprotobuf\\b|\\bZstdSharp\\b" to "network library",
         "(?:lib)?steam_api[\\w*]*(?:\\.(?:dll|so))?(?:\\.valve)?" to "game file",

@@ -1,5 +1,6 @@
 package com.tachibanalabs.accela.ui.state
 
+import com.tachibanalabs.accela.ui.i18n.Phrase
 import com.tachibanalabs.accela.ui.library.LibraryUpdates
 import com.tachibanalabs.accela.ui.stage.sameWhileHidden
 import com.tachibanalabs.accela.ui.stage.toPalcoUiState
@@ -59,6 +60,19 @@ class AppStateSlicesTest {
     }
 
     @Test
+    fun `the destination volume reaches the pages that show it and only them`() {
+        val card = before.copy(destination = DestinationState("SD card", removable = true), storageFreeBytes = 5L, storageTotalBytes = 9L)
+        for (page in listOf(card.forSettings(), card.forStatus())) {
+            assertEquals(card.destination, page.destination)
+            assertEquals("SD card · 5 B free of 9 B", StorageCopy.space(page))
+        }
+        assertEquals(before.forHome(), card.forHome())
+        assertEquals(before.forSearch(), card.forSearch())
+        val gone = card.copy(destination = DestinationState(missing = true), storageFreeBytes = null, storageTotalBytes = null)
+        assertEquals("SD card not found", StorageCopy.space(gone.forSettings()))
+    }
+
+    @Test
     fun `typing a search only wakes Search`() {
         val typed = before.copy(hubcap = before.hubcap.copy(query = "hollow"))
         assertNotEquals(before.forSearch(), typed.forSearch())
@@ -72,7 +86,7 @@ class AppStateSlicesTest {
     fun `slices keep what their pages read`() {
         val account = HubcapAccount(status = HubcapStatus.ONLINE, username = "lain")
         val full = before.copy(
-            hubcap = before.hubcap.copy(account = account, testState = TestState.ERROR, testMessage = "no"),
+            hubcap = before.hubcap.copy(account = account, testState = TestState.ERROR, testMessage = Phrase("no", "não")),
             lastFinished = running(1f).copy(id = "0", status = JobStatus.FAILED),
         )
         assertEquals(full.homeMode, full.forHome().homeMode)
@@ -82,7 +96,7 @@ class AppStateSlicesTest {
         assertEquals(10L, full.forSettings().storageFreeBytes)
         assertEquals(account, full.forSettings().hubcap.account)
         assertEquals(TestState.ERROR, full.forSettings().hubcap.testState)
-        assertEquals("no", full.forSettings().hubcap.testMessage)
+        assertEquals(Phrase("no", "não"), full.forSettings().hubcap.testMessage)
         assertEquals(full.hubcap, full.forSearch().hubcap)
         assertEquals(full.activeJob, full.forStatus().activeJob)
         assertEquals(account, full.forStatus().hubcap.account)

@@ -86,6 +86,12 @@ jobs:
       - name: Engine PICS tests
         run: python3 engine/tests/test_pics.py
 
+      - name: Engine download tests
+        run: python3 engine/tests/test_download.py
+
+      - name: Engine launcher tests
+        run: python3 engine/tests/test_launcher.py
+
       - name: App unit tests
         working-directory: accela-android
         run: ./gradlew :app:testDebugUnitTest --console=plain

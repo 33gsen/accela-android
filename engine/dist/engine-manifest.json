@@ -1,19 +1,19 @@
 {
   "name": "accela-engine",
-  "version": "1.1.1",
+  "version": "1.1.5",
   "protocol": 1,
   "engine_client_contract": "v1",
-  "built_utc": "2026-12-29T10:57:53Z",
+  "built_utc": "2026-12-29T16:43:43Z",
   "artifact": {
     "path": "engine-payload.tar.gz",
-    "sha256": "08ee17b67c064fdbb4656f65ee78df76f68c45d284040fd0a30c7c66e5e80b97",
-    "size_bytes": 91056215,
+    "sha256": "1335ec86e355f46c7c584ccd150a5abb40da0c7d7415ce6899d4fb8a07f0883a",
+    "size_bytes": 91062781,
     "size_mib": 86.84,
     "format": "tar.gz (toybox tar -xzf compatible; preserves symlinks and exec bits)",
     "asset_name": "engine-payload.tgz",
     "asset_note": "AGP mergeAssets gunzips assets ending in .gz; embed this gzip file as assets/engine/engine-payload.tgz (tar -xzf works the same)",
-    "uncompressed_bytes": 252614093,
-    "uncompressed_mib": 240.91,
+    "uncompressed_bytes": 252619289,
+    "uncompressed_mib": 240.92,
     "regular_files": 2155,
     "symlinks": 323
   },
@@ -46,9 +46,9 @@
     "rootfs": "Ubuntu 24.04.3 LTS arm64 minimal + python3 3.12.3"
   },
   "files_sha256": {
-    "accela": "8ab72d379a78b0765c7564104be3a1ab708cd0a76f6307ef9aa84e119e346db9",
-    "run-root.sh": "1c52c04148bb36c481d32f3767f481c69d855dd3edac00367f17a3dcbeca376d",
-    "cleanup-mounts.sh": "faf80820a72af0997b12c807f8769974174f516a741bc767301dc0daefdd4e4f",
+    "accela": "84df4826fbf2202d8b57fa96a3a3b09fe59b730bfc1210e270564550f156bdd8",
+    "run-root.sh": "8e6fe1703bfef0923181d9cdf6e669460fa9a473c6ed74d6a867acac91fd06fc",
+    "cleanup-mounts.sh": "df4b884c6a11748a32b136d3f81d2a41e8e95384a219b1d852ecb5e4b7ef0deb",
     "etc/resolv.conf": "6934af08922c01124f8e21331ada8e07986df7f4c51c1151a74495684581d73e",
     "proot/libproot.so": "577609ff1402a3e48ebdaec0f9225c9dd6b61892e6b838b0de25611508177d17",
     "proot/libtalloc.so": "742b438c4d09e276985a61d44164c9de207b6d8cc268f3018cb3001961bcb309",

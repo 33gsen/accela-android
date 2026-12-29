@@ -47,6 +47,13 @@ sealed interface EngineEvent {
         val depotsTotal: Int,
     ) : EngineEvent
 
+    /** Where the game goes, once that is certain and before anything is written there. */
+    data class Destination(
+        val path: String,
+        /** The folder is this job's: it is removed again if the job doesn't end well. */
+        val isNew: Boolean,
+    ) : EngineEvent
+
     data class Progress(
         val bytesDone: Long,
         val bytesTotal: Long,

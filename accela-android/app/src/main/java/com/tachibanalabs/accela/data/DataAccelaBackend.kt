@@ -2,7 +2,7 @@ package com.tachibanalabs.accela.data
 
 import android.content.Context
 import android.os.Environment
-import com.tachibanalabs.accela.ui.i18n.tr
+import com.tachibanalabs.accela.ui.i18n.Phrase
 import com.tachibanalabs.accela.ui.state.AccelaBackend
 import com.tachibanalabs.accela.ui.state.AppSettings as UiAppSettings
 import com.tachibanalabs.accela.ui.state.EngineInfo
@@ -102,18 +102,18 @@ class DataAccelaBackend(
             is HealthResult.Online -> HubcapAccount(status = HubcapStatus.ONLINE, lastCheck = nowHm())
             is HealthResult.Unhealthy -> HubcapAccount(
                 status = HubcapStatus.OFFLINE,
-                errorKind = UiHubcapErrorKind.SERVER,
-                errorTitle = tr("Hubcap unavailable", "Hubcap indisponível"),
-                errorBody = tr("Hubcap reported unavailable (${result.info.status}).", "O Hubcap respondeu como indisponível (${result.info.status})."),
+                failure = HubcapFailure(
+                    UiHubcapErrorKind.SERVER,
+                    Phrase("Hubcap unavailable", "Hubcap indisponível"),
+                    Phrase("Hubcap reported unavailable (${result.info.status}).", "O Hubcap respondeu como indisponível (${result.info.status})."),
+                ),
                 lastCheck = nowHm(),
             )
             is HealthResult.CloudflareChallenge -> {
                 val failure = result.error.toHubcapFailure()
                 HubcapAccount(
                     status = HubcapStatus.CLOUDFLARE,
-                    errorKind = failure.kind,
-                    errorTitle = failure.title,
-                    errorBody = failure.body,
+                    failure = failure,
                     lastCheck = nowHm(),
                 )
             }
@@ -121,9 +121,7 @@ class DataAccelaBackend(
                 val failure = result.error.toHubcapFailure()
                 HubcapAccount(
                     status = HubcapStatus.OFFLINE,
-                    errorKind = failure.kind,
-                    errorTitle = failure.title,
-                    errorBody = failure.body,
+                    failure = failure,
                     lastCheck = nowHm(),
                 )
             }
@@ -134,9 +132,7 @@ class DataAccelaBackend(
         val failure = HubcapException.Unknown(t).toHubcapFailure()
         HubcapAccount(
             status = HubcapStatus.OFFLINE,
-            errorKind = failure.kind,
-            errorTitle = failure.title,
-            errorBody = failure.body,
+            failure = failure,
             lastCheck = nowHm(),
         )
     }
@@ -340,8 +336,8 @@ fun UiAppSettings.toDataAppSettings(): AppSettings {
 fun HubcapException.toHubcapFailure(): HubcapFailure = when (this) {
     is HubcapException.MissingApiKey -> HubcapFailure(
         kind = UiHubcapErrorKind.MISSING_KEY,
-        title = tr("Connect your Hubcap key", "Conecte sua chave do Hubcap"),
-        body = tr(
+        titlePhrase = Phrase("Connect your Hubcap key", "Conecte sua chave do Hubcap"),
+        bodyPhrase = Phrase(
             "Search and downloads use your Hubcap key. Paste it in Settings → Account.",
             "A busca e os downloads usam a sua chave do Hubcap. Cole em Ajustes → Conta.",
         ),
@@ -349,14 +345,14 @@ fun HubcapException.toHubcapFailure(): HubcapFailure = when (this) {
     )
     is HubcapException.Unauthorized -> HubcapFailure(
         kind = UiHubcapErrorKind.UNAUTHORIZED,
-        title = tr("Invalid or missing Hubcap key", "Chave do Hubcap inválida ou ausente"),
-        body = tr("Check the key in Settings → Account.", "Confira a chave em Ajustes → Conta."),
+        titlePhrase = Phrase("Invalid or missing Hubcap key", "Chave do Hubcap inválida ou ausente"),
+        bodyPhrase = Phrase("Check the key in Settings → Account.", "Confira a chave em Ajustes → Conta."),
         technical = technical,
     )
     is HubcapException.Forbidden -> HubcapFailure(
         kind = UiHubcapErrorKind.FORBIDDEN,
-        title = tr("Access denied", "Acesso negado"),
-        body = tr(
+        titlePhrase = Phrase("Access denied", "Acesso negado"),
+        bodyPhrase = Phrase(
             "Your account may be blocked, or the AppID is not accessible.",
             "Sua conta pode estar bloqueada ou o AppID não está acessível.",
         ),
@@ -364,8 +360,8 @@ fun HubcapException.toHubcapFailure(): HubcapFailure = when (this) {
     )
     is HubcapException.NotFound -> HubcapFailure(
         kind = UiHubcapErrorKind.NOT_FOUND,
-        title = tr("Game not found", "Jogo não encontrado"),
-        body = tr(
+        titlePhrase = Phrase("Game not found", "Jogo não encontrado"),
+        bodyPhrase = Phrase(
             "Hubcap does not have this AppID, or the manifest is not available.",
             "O Hubcap não tem esse AppID ou o manifest não está disponível.",
         ),
@@ -373,8 +369,8 @@ fun HubcapException.toHubcapFailure(): HubcapFailure = when (this) {
     )
     is HubcapException.RateLimited -> HubcapFailure(
         kind = UiHubcapErrorKind.RATE_LIMITED,
-        title = tr("Hubcap rate limit", "Limite do Hubcap"),
-        body = tr(
+        titlePhrase = Phrase("Hubcap rate limit", "Limite do Hubcap"),
+        bodyPhrase = Phrase(
             "Hubcap is limiting requests right now. Wait a moment and try again.",
             "O Hubcap está limitando as requisições agora. Aguarde um instante e tente de novo.",
         ),
@@ -382,8 +378,8 @@ fun HubcapException.toHubcapFailure(): HubcapFailure = when (this) {
     )
     is HubcapException.CloudflareChallenge -> HubcapFailure(
         kind = UiHubcapErrorKind.CLOUDFLARE,
-        title = tr("Hubcap asked for verification", "O Hubcap pediu verificação"),
-        body = tr(
+        titlePhrase = Phrase("Hubcap asked for verification", "O Hubcap pediu verificação"),
+        bodyPhrase = Phrase(
             "The site blocked the request with a Cloudflare challenge. Your Hubcap key is not the problem.",
             "O site bloqueou a requisição com um desafio Cloudflare. O problema não é a sua chave do Hubcap.",
         ),
@@ -391,21 +387,21 @@ fun HubcapException.toHubcapFailure(): HubcapFailure = when (this) {
     )
     is HubcapException.Network -> HubcapFailure(
         kind = UiHubcapErrorKind.NETWORK,
-        title = if (isTimeout) tr("Hubcap timed out", "Tempo esgotado com o Hubcap") else tr("No connection to Hubcap", "Sem conexão com o Hubcap"),
-        body = if (isTimeout) {
-            tr(
+        titlePhrase = if (isTimeout) Phrase("Hubcap timed out", "Tempo esgotado com o Hubcap") else Phrase("No connection to Hubcap", "Sem conexão com o Hubcap"),
+        bodyPhrase = if (isTimeout) {
+            Phrase(
                 "Hubcap did not respond in time. Check your internet connection and try again.",
                 "O Hubcap não respondeu a tempo. Verifique sua internet e tente novamente.",
             )
         } else {
-            tr("Check your internet connection and try again.", "Verifique sua internet e tente novamente.")
+            Phrase("Check your internet connection and try again.", "Verifique sua internet e tente novamente.")
         },
         technical = technical,
     )
     is HubcapException.ServerError -> HubcapFailure(
         kind = UiHubcapErrorKind.SERVER,
-        title = tr("Hubcap server error", "Erro no servidor do Hubcap"),
-        body = tr(
+        titlePhrase = Phrase("Hubcap server error", "Erro no servidor do Hubcap"),
+        bodyPhrase = Phrase(
             "The manifest may be corrupted or temporarily unavailable. Try again in a moment.",
             "O manifest pode estar corrompido ou temporariamente indisponível. Tente novamente em instantes.",
         ),
@@ -413,8 +409,8 @@ fun HubcapException.toHubcapFailure(): HubcapFailure = when (this) {
     )
     is HubcapException.HttpError -> HubcapFailure(
         kind = UiHubcapErrorKind.SERVER,
-        title = tr("Hubcap error (HTTP ${httpStatus ?: "?"})", "Erro no Hubcap (HTTP ${httpStatus ?: "?"})"),
-        body = tr(
+        titlePhrase = Phrase("Hubcap error (HTTP ${httpStatus ?: "?"})", "Erro no Hubcap (HTTP ${httpStatus ?: "?"})"),
+        bodyPhrase = Phrase(
             "Hubcap responded with an unexpected error. Try again in a moment.",
             "O Hubcap respondeu com um erro inesperado. Tente novamente em instantes.",
         ),
@@ -422,8 +418,8 @@ fun HubcapException.toHubcapFailure(): HubcapFailure = when (this) {
     )
     is HubcapException.InvalidResponse -> HubcapFailure(
         kind = UiHubcapErrorKind.SERVER,
-        title = tr("Unexpected Hubcap response", "Resposta inesperada do Hubcap"),
-        body = tr(
+        titlePhrase = Phrase("Unexpected Hubcap response", "Resposta inesperada do Hubcap"),
+        bodyPhrase = Phrase(
             "The server replied with something outside the contract. Try again.",
             "O servidor respondeu algo fora do contrato. Tente novamente.",
         ),
@@ -431,14 +427,14 @@ fun HubcapException.toHubcapFailure(): HubcapFailure = when (this) {
     )
     is HubcapException.Cancelled -> HubcapFailure(
         kind = UiHubcapErrorKind.NONE,
-        title = tr("Operation cancelled", "Operação cancelada"),
-        body = tr("The operation was cancelled.", "A operação foi cancelada."),
+        titlePhrase = Phrase("Operation cancelled", "Operação cancelada"),
+        bodyPhrase = Phrase("The operation was cancelled.", "A operação foi cancelada."),
         technical = technical,
     )
     is HubcapException.Unknown -> HubcapFailure(
         kind = UiHubcapErrorKind.NETWORK,
-        title = tr("Unexpected failure", "Falha inesperada"),
-        body = tr("Could not reach Hubcap. Try again.", "Não foi possível falar com o Hubcap. Tente novamente."),
+        titlePhrase = Phrase("Unexpected failure", "Falha inesperada"),
+        bodyPhrase = Phrase("Could not reach Hubcap. Try again.", "Não foi possível falar com o Hubcap. Tente novamente."),
         technical = technical,
     )
 }

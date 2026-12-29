@@ -25,11 +25,16 @@ data class UpdateInfo(
     fun notes(portuguese: Boolean): String = pickNotes(notesEn, notesPt, portuguese)
 
     /** versionCode decides; the version name only when there is no code. */
-    fun isNewerThan(installedCode: Int, installedName: String): Boolean {
-        versionCode?.let { return it > installedCode }
-        val latest = SemVer.parse(versionName) ?: return false
-        val installed = SemVer.parse(installedName) ?: return false
-        return latest > installed
+    fun isNewerThan(installedCode: Int, installedName: String): Boolean = compareTo(installedCode, installedName) > 0
+
+    fun isOlderThan(installedCode: Int, installedName: String): Boolean = compareTo(installedCode, installedName) < 0
+
+    /** 0 also when the versions can't be compared. */
+    private fun compareTo(installedCode: Int, installedName: String): Int {
+        versionCode?.let { return it.compareTo(installedCode) }
+        val latest = SemVer.parse(versionName) ?: return 0
+        val installed = SemVer.parse(installedName) ?: return 0
+        return latest.compareTo(installed)
     }
 }
 

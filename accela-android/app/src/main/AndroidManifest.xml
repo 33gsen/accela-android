@@ -23,10 +23,12 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Storage. targetSdk 28 + requestLegacyExternalStorage + READ/WRITE_EXTERNAL_STORAGE gives
-         direct read/write to /sdcard/Games/Pc (the proot engine runs with the app's UID). -->
+         direct read/write to the destination folder, in the internal storage and, from Android 11 on,
+         on an SD card (the proot engine runs with the app's UID). -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <!-- Fallback for a future targetSdk >= 30 build: All files access granted in Settings. -->
+    <!-- Only offered when a device refuses the write above (see DestinationAccess), and for a future
+         targetSdk >= 30 build: All files access granted in Settings. -->
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />

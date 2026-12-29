@@ -1,5 +1,6 @@
 package com.tachibanalabs.accela.ui.state
 
+import com.tachibanalabs.accela.util.DestinationIssue
 import com.tachibanalabs.accela.ui.i18n.AppLanguage
 import com.tachibanalabs.accela.ui.i18n.AppText
 import com.tachibanalabs.accela.ui.stage.PalcoLibraryFocus
@@ -205,7 +206,7 @@ class EngineCopyTest {
     @Test
     fun `exit code -6 says the real reason when the engine knows it`() {
         // The same code for all of them: only the cause tells them apart.
-        assertEquals("Not enough space" to "Free up 1.0 GB and try again.", stopped("""{"cause":"space","missing_bytes":1073741824}""").let { it.title to it.message })
+        assertEquals("Not enough space" to "Free up 1.00 GB and try again.", stopped("""{"cause":"space","missing_bytes":1073741824}""").let { it.title to it.message })
         assertEquals("There isn't enough free space on this device.", stopped("""{"cause":"space","exit_code":-6}""").message)
         assertEquals("ACCELA couldn't write to the folder. Check the storage permission.", stopped("""{"cause":"denied"}""").message)
         assertEquals("This game's files are still in use by another download. Wait a moment and try again.", stopped("""{"cause":"locked"}""").message)
@@ -214,10 +215,57 @@ class EngineCopyTest {
     }
 
     @Test
+    fun `a zip with the wrong key says so instead of blaming the network`() {
+        val said = "The key in the zip doesn't open the content of depot 11: Encountered unexpected error downloading chunk ab: Padding is invalid and cannot be removed."
+        val failure = stopped("""{"cause":"key","exit_code":null,"attempts":1}""", said)
+        assertEquals("The key in this zip doesn't open the game's files. Get a new zip and try again.", failure.message)
+        inBoth { stopped("""{"cause":"key"}""", said).let { assertPlain(it.title); assertPlain(it.message) } }
+    }
+
+    @Test
+    fun `on a card the message names the card and not this device`() {
+        val card = "\"dest\":\"/storage/1A2B-3C4D/Games/ACCELA/G\""
+        assertEquals("Free up 1.00 GB on the SD card and try again.", stopped("""{"cause":"space","missing_bytes":1073741824,$card}""").message)
+        assertEquals("There isn't enough free space on the SD card.", stopped("""{"cause":"space",$card}""").message)
+        assertTrue("SD card" in stopped("""{"cause":"denied",$card}""").message)
+        assertEquals("There isn't enough free space on the SD card.", stopped("""{$card}""", "No space left on device").message)
+        // The internal storage under any of its names is still this device.
+        for (dest in listOf("/sdcard/Games/G", "/storage/emulated/0/Games/G", "/storage/self/primary/G")) {
+            assertEquals("There isn't enough free space on this device.", stopped("""{"cause":"space","dest":"$dest"}""").message)
+        }
+        assertTrue("FAT32" in stopped("""{"cause":"filesize",$card}""").message)
+        inBoth { for (cause in listOf("space", "denied", "filesize")) assertPlain(stopped("""{"cause":"$cause",$card}""").message) }
+    }
+
+    @Test
+    fun `every reason a folder is refused is explained without naming a part`() = inBoth {
+        for (issue in DestinationIssue.entries) {
+            for (text in listOf(StorageCopy.title(issue), StorageCopy.message(issue), StorageCopy.failure(issue).message)) {
+                assertPlain(text)
+                assertTrue(text.isNotBlank())
+            }
+            assertEquals("E_STORAGE", StorageCopy.failure(issue).code)
+        }
+        assertPlain(StorageCopy.cardRemoved().message)
+    }
+
+    @Test
     fun `an unknown reason keeps the code to report`() {
         val unknown = "The download stopped before it finished (code -6). Try again."
         assertEquals(unknown, stopped("""{"cause":null,"exit_code":-6}""").message)
         assertEquals(unknown, stopped("""{"cause":"crash","exit_code":-6}""").message)
+    }
+
+    @Test
+    fun `a failed connection reads the same in the console`() {
+        assertEquals(EngineCopy.noConnection(), EngineCopy.log("Error: InitializeSteam failed"))
+        assertFalse(EngineCopy.scrub("Something about InitializeSteam").contains("Steam"))
+    }
+
+    @Test
+    fun `connecting counts from the second attempt on`() {
+        assertEquals("Connecting to the server…", EngineCopy.connecting(0))
+        assertEquals("Connecting to the server… attempt 3", EngineCopy.connecting(3))
     }
 
     @Test
@@ -263,5 +311,11 @@ class EngineCopyTest {
         assertTrue("Compatibility: ok" in lines)
         inBoth { EngineCopy.health(root).forEach(::assertPlain) }
         assertEquals(emptyList<String>(), EngineCopy.health(Json.parseToJsonElement("{}").jsonObject))
+    }
+
+    @Test
+    fun `the files step says whether it creates or checks`() {
+        assertEquals("Preparing files 25…", EngineCopy.preparingFiles(25, checking = false))
+        assertEquals("Checking files 1400…", EngineCopy.preparingFiles(1400, checking = true))
     }
 }

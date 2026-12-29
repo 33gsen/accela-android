@@ -1,6 +1,7 @@
 package com.tachibanalabs.accela.data
 
 import com.tachibanalabs.accela.ui.i18n.tr
+import com.tachibanalabs.accela.util.StorageVolumes
 import com.tachibanalabs.accela.util.startOnMainDisplay
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -359,16 +360,8 @@ class AndroidGameNativeLauncher(context: Context) : GameNativeLauncher {
     }
 
     override fun openFolder(game: GameItem): Boolean {
-        val path = game.path.trimEnd('/')
-        val relative = when {
-            path.startsWith("/sdcard/") -> path.removePrefix("/sdcard/")
-            path.startsWith("/storage/emulated/0/") -> path.removePrefix("/storage/emulated/0/")
-            path == "/sdcard" || path == "/storage/emulated/0" -> ""
-            else -> null
-        }
-        if (relative != null) {
-            val docId = if (relative.isEmpty()) "primary:" else "primary:$relative"
-            val uri = Uri.parse("content://com.android.externalstorage.documents/document/" + Uri.encode(docId))
+        val uri = StorageVolumes.folderUri(game.path)
+        if (uri != null) {
             val attempts = listOf(
                 Intent(Intent.ACTION_VIEW).setDataAndType(uri, "vnd.android.document/directory"),
                 Intent(Intent.ACTION_VIEW).setDataAndType(uri, "resource/folder"),

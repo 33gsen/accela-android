@@ -123,6 +123,28 @@ class AppUpdateCoordinatorTest {
     @After
     fun tearDown() = scope.cancel()
 
+    @Test
+    fun `an answer from before this version was installed is not shown, and is asked again`() = test {
+        // 1.6.0 found itself up to date an hour ago; then 1.6.3 was installed over it.
+        latest = { info.copy(versionName = "1.6.0", tag = "v1.6.0", versionCode = 16) }
+        coordinator().check()
+        await(AppUpdatePhase.UpToDate)
+        state.value = AppUiState()
+        now += 60 * 60 * 1000
+        latest = { info.copy(versionName = "1.6.3", tag = "v1.6.3", versionCode = 19) }
+        val newer = object : AppUpdatePlatform by platform {
+            override val versionCode = 19
+            override val versionName = "1.6.3"
+        }
+        val updates = coordinator(newer)
+        settle()
+        assertEquals(AppUpdatePhase.Idle, phase)
+        assertNull(state.value.appUpdate.latest)
+        updates.onForeground()
+        await(AppUpdatePhase.UpToDate)
+        assertEquals("1.6.3" to 2, state.value.appUpdate.latest?.versionName to asked)
+    }
+
     private fun test(block: suspend CoroutineScope.() -> Unit) = runBlocking { withTimeout(10_000) { block() } }
     private suspend fun await(phase: AppUpdatePhase) = state.map { it.appUpdate.phase }.first { it == phase }
     private suspend fun settle() = delay(150)

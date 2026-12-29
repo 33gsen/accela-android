@@ -413,4 +413,13 @@ class GameLibraryScannerTest {
         // Valor exato: Hollow Knight.exe(2000) + steam_api64.dll(3) + .valve(4) + coverh.png(3) + steam_interfaces.txt(5)
         assertEquals(2015L, GameLibraryScanner.computeSize(hk))
     }
+
+    @Test
+    fun `half a download weighs what was written, not the size its files will have`() {
+        buildThorLikeLibrary()
+        val hk = File(root, "Hollow Knight")
+        val exeHalfway = { file: File -> if (file.name == "Hollow Knight.exe") 512L else 4096L }
+        assertEquals("small files take a whole block and still count their own size", 527L, GameLibraryScanner.writtenSize(hk, exeHalfway))
+        assertEquals("the system doesn't say", 2015L, GameLibraryScanner.writtenSize(hk) { null })
+    }
 }

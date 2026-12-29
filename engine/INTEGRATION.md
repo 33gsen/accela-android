@@ -265,6 +265,8 @@ servidor da Steam não responder. stdout é só o JSON da §6.2; avisos vão par
    - `<APP_FILES_DIR>/x` → `/app/x` (`/app` é bind de `<filesDir>`);
    - `/storage/emulated/0/x` e `/storage/self/primary/x` → `/sdcard/x`;
    - `/app/...` e `/sdcard/...` passam inalterados;
+   - `/storage/<volume>/x` (cartão SD, USB) passa inalterado: o guest vê o volume no mesmo caminho
+     (ver §4.2.1);
    - `--opt=valor` também é traduzido.
 3. Grava os argumentos traduzidos em `<engine>/tmp/args.<pid>.txt` e chama o guest com
    `--args-file /tmp/args.<pid>.txt` (evita qualquer problema de quoting; suporta espaços e `&`).
@@ -280,6 +282,7 @@ LD_LIBRARY_PATH=<engine>/proot \
   -b <filesDir>:/app \
   -b <engine>/tmp:/tmp \
   -b <engine>/etc/resolv.conf:/etc/resolv.conf \
+  [-b /storage/<volume>:/storage/<volume>]  # um por volume citado nos argumentos \
   -w / /opt/accela/bin/accela-engine --args-file /tmp/args.<pid>.txt
 ```
 
@@ -300,7 +303,27 @@ LD_LIBRARY_PATH=<engine>/proot \
 | Zip em `/sdcard` (SAF copiado/arquivo) | `/sdcard/Download/1002300.zip` | inalterado |
 | Zip via `/storage/emulated/0` | `/storage/emulated/0/Download/1002300.zip` | `/sdcard/Download/1002300.zip` |
 | Destino | `/sdcard/Games/Pc/Fear & Hunger` | inalterado |
+| Destino em cartão SD/USB | `/storage/1A2B-3C4D/Games/Fear & Hunger` | inalterado (bind do volume) |
 | Eventos | `<filesDir>/events/job-42.log` | `/app/events/job-42.log` |
+
+#### 4.2.1 Volumes removíveis
+
+> Vale a partir do payload que contiver este launcher. O **1.1.1 publicado não tem** o bind: com ele,
+> um `--dest /storage/<volume>/...` grava dentro do rootfs, no armazenamento privado do app.
+
+- O launcher procura `/storage/<volume>/...` em todos os argumentos (inclusive `--opt=valor`) e dá
+  bind da **raiz do volume no mesmo caminho**. Só entram os volumes citados; `emulated` e `self` não
+  são volumes removíveis.
+- Se o volume não está montado, o motor nem começa: exit **12**, nenhum evento, e no stderr
+  `ACCELA: storage volume not mounted: /storage/<volume>`. Nome fora de `[A-Za-z0-9._-]`, `.` ou
+  `..`: exit **12** com `ACCELA: invalid storage volume: <caminho>`.
+- `DONE`/`FAILED`/`meta.json` trazem o caminho `/storage/<volume>/...` real, que o app usa direto.
+- Em `ACCELA_MODE=root`, `run-root.sh` recebe os nomes dos volumes depois do `<root_helper>` e faz
+  `mount --bind` no mesmo caminho; se falhar sai com 90 e o launcher cai para o proot.
+  `cleanup-mounts.sh` desmonta o que sobrar em `rootfs/storage/*`.
+- O app verifica o destino antes de chamar o motor (`DestinationAccess`: volume presente, permissão e
+  uma gravação real) e mostra `E_STORAGE`, código que é do app e não do motor.
+- `ACCELA_STORAGE_ROOT` troca `/storage` só nos testes (`tests/test_launcher.py`). O app não o define.
 
 > **SAF/`content://`**: o motor só aceita **caminho de arquivo**. Ao escolher um zip via SAF, o
 > app deve copiá-lo para `filesDir/hubcap_manifests/<nome>.zip` (ou para `/sdcard/...`) antes de
@@ -331,6 +354,26 @@ Se a rede do usuário bloquear DNS público, o app pode reescrever `<engine>/etc
 servidores obtidos de `ConnectivityManager.getLinkProperties().dnsServers` antes de lançar o
 motor (linhas `nameserver <ip>`). Não é necessário root. HTTPS usa `ca-certificates` do rootfs
 (`SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt`); TLS 1.3 para `api.steampowered.com` validado.
+
+**Serviço de nomes local (app → glibc via `nscd`), engine ≥ 1.1.3.** A glibc do rootfs não fala
+DNS privado/DoT nem o resolvedor do Android; em redes em que só o resolvedor do sistema funciona
+(porta 53 bloqueada, DNS privado, VPN), o app precisa resolver pelo Android. O app
+(`bridge/NameService.kt` + `EngineNames.kt`) escuta no socket Unix
+`<engine>/rootfs/run/nscd/socket` (área privada do app; nenhuma porta TCP/UDP é aberta) e responde
+consultas de nome da glibc (`nscd` protocol) usando o resolvedor do Android. A glibc consulta
+esse socket antes do `resolv.conf`; se o socket não existir ou o Android não souber responder,
+o motor segue para o `resolv.conf` (DNS do aparelho + públicos). O socket só existe com o app
+vivo; para testar via `run-as`/adb o resultado pode variar por SELinux/processo — o caminho real
+é o app. Respostas de bloqueio (`0.0.0.0`/`127.0.0.1`) são tratadas como "não sei". Limite
+conhecido: após uma consulta sem resposta a glibc deixa de usar o serviço por ~100 consultas
+naquele processo.
+
+**Proxy HTTP (engine ≥ 1.1.3).** O app lê o proxy padrão do Android
+(`ConnectivityManager.getDefaultProxy`/`LinkProperties.httpProxy`), testa se ele alcança a Steam
+e, se alcançar, passa `ACCELA_PROXY=http://host:port` e opcionalmente `ACCELA_NO_PROXY=<hosts>` no
+ambiente do launcher; `accela_engine/config.py` (`proxy_env()`) exporta `http_proxy`/`https_proxy`/
+`all_proxy`/`no_proxy` para o DepotDownloader/.NET. Proxy fora do ar, com senha ou SOCKS não é
+usado (o motor sai direto, comportamento anterior).
 
 ---
 
@@ -463,6 +506,14 @@ DONE {"ok":true,"type":"done","command":"download",...}
 foi baixado) em falhas de pós-processamento (`E_STEAMLESS`/`E_GOLDBERG`), `output_tail` (últimas
 linhas do DepotDownloader/Steamless), `dest`, `depot`, `elapsed_ms`.
 
+Em `E_DOWNLOAD`, `details.cause` diz o motivo quando ele é conhecido. O app traduz pelo `cause`, não
+pelo `message`. Dois valores entram com o próximo payload:
+
+- `key`: a content key do zip não abre o conteúdo. O downloader repete o mesmo pedaço sem limite
+  nesse caso, então o motor o encerra e falha sem nova tentativa (`exit_code` é `null`). O limite é de
+  5 falhas de decodificação do mesmo pedaço, ou de 8 pedaços diferentes antes do primeiro bom.
+- `filesize`: o sistema de arquivos do destino não aceita o arquivo (FAT32 para em 4 GB).
+
 ### 5.5 Códigos de saída
 
 | Exit | Code | Significado |
@@ -476,6 +527,7 @@ linhas do DepotDownloader/Steamless), `dest`, `depot`, `elapsed_ms`.
 | 5 | `E_STEAM` | `info`: Steam/PICS inacessível ou timeout |
 | 6 | `E_STEAMLESS` | Steamless falhou em todos os candidatos (erro duro) |
 | 7 | `E_GOLDBERG` | Goldberg falhou (assets ausentes/erro de I/O) |
+| 12 | — | launcher: volume de `/storage/<volume>` não montado ou inválido; o motor não rodou (§4.2.1) |
 | 10 | `E_RUNTIME` / `E_INTERNAL` | ambiente inválido (`--health` falhou, dotnet ausente) / erro interno |
 | 130 | `E_CANCELLED` | SIGTERM/SIGINT/SIGHUP (job cancelado pelo app) |
 
@@ -707,8 +759,9 @@ Se o app não puder usar `targetSdk 28`:
 - Requer um root helper que execute `sh <script> <args>` como root (ex.: `/data/local/tmp/thor`
   ou um wrapper criado pelo app com `app_process / PServerExec`); o launcher usa
   `ACCELA_ROOT_HELPER` (default `/data/local/tmp/thor`) ou `<engine>/root-helper.sh`.
-- Fluxo: `run-root.sh <engine_dir> <app_files_dir> <args_file> <root_helper>` — monta **somente**
-  `/proc`, `/dev`, `/sys`, `/storage/emulated/0`→`/sdcard`, `<filesDir>`→`/app`,
+- Fluxo: `run-root.sh <engine_dir> <app_files_dir> <args_file> <root_helper> [volume...]` — monta **somente**
+  `/proc`, `/dev`, `/sys`, `/storage/emulated/0`→`/sdcard`, `/storage/<volume>` citados nos
+  argumentos (mesmo caminho), `<filesDir>`→`/app`,
   `<engine>/etc/resolv.conf`, `<engine>/tmp`→`/tmp`; `chroot` no rootfs; executa o engine como
   root; **desmonta tudo em `trap EXIT/INT/TERM/HUP`** e antes de montar limpa mounts órfãos.
 - **Importante (Android 13)**: não há isolamento de mount namespace para processos comuns
@@ -728,6 +781,9 @@ Se o app não puder usar `targetSdk 28`:
 |---|---|---|
 | `E_DOWNLOAD ... Could not connect to Steam after 10 tries` | DNS/sem internet/bloqueio | testar `--health --network`; ajustar `<engine>/etc/resolv.conf` com DNS do `ConnectivityManager` |
 | `E_DOWNLOAD ... 404 for depot manifest` | manifest/zip desatualizado ou key errada | rebaixar zip do Hubcap |
+| `E_DOWNLOAD` com `cause: key` | content key do zip errada | baixar outro zip |
+| `E_DOWNLOAD` com `cause: filesize` | arquivo maior que 4 GB em cartão FAT32 | cartão em exFAT ou armazenamento interno |
+| exit 12 sem eventos | cartão SD fora do aparelho | recolocar o cartão ou trocar o destino |
 | `E_DEPOT ... No manifest file for depot X` | zip sem `{depot}_{manifest}.manifest` | rebaixar zip; conferir `list` (`available`) |
 | `E_DEPOT ... Unknown depot` | id inexistente/DLC | usar ids de `list`; DLC sem key não é baixável junto |
 | `E_DEPOT ... appid mismatch` | `--appid` diferente do LUA | usar o appid do `list` |

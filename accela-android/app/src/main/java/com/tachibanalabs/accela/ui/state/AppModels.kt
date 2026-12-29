@@ -5,6 +5,7 @@ import com.tachibanalabs.accela.data.GameVersion
 import com.tachibanalabs.accela.data.SteamAppInfo
 import com.tachibanalabs.accela.util.StoragePaths
 
+import com.tachibanalabs.accela.ui.i18n.Phrase
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.stage.StageDisplayInfo
 import com.tachibanalabs.accela.ui.theme.AccentPreset
@@ -92,6 +93,10 @@ data class QueueJob(
     val selectedDepotIds: List<String> = emptyList(),
     /** Per-job destination override (from the depot selection screen); falls back to settings. */
     val destinationOverride: String? = null,
+    /** The game folder this job is writing to, from the moment the engine takes it. */
+    val folder: String? = null,
+    /** [folder] didn't hold a game before this job. */
+    val folderIsNew: Boolean = false,
     val errorTitle: String? = null,
     val errorMessage: String? = null,
     val errorCode: String? = null,
@@ -105,6 +110,12 @@ data class QueueJob(
     val isActive: Boolean get() = status == JobStatus.RUNNING
     val isQueued: Boolean get() = status == JobStatus.QUEUED
     val isUpdate: Boolean get() = update != null
+
+    /** This job wrote (or was going to write) the game folder at [path]. */
+    fun isAbout(path: String): Boolean {
+        val wanted = StoragePaths.resolvePrimaryAlias(path)
+        return listOfNotNull(destination, folder, destinationOverride).any { StoragePaths.resolvePrimaryAlias(it) == wanted }
+    }
 
     /** "Updating Hollow Knight" while an update waits/runs; otherwise just the game name. */
     val titleLabel: String
@@ -214,10 +225,10 @@ data class HubcapAccount(
     val expiresAt: String? = null,
     val canMakeRequests: Boolean = true,
     val lastCheck: String? = null,
-    val errorKind: HubcapErrorKind = HubcapErrorKind.NONE,
-    val errorTitle: String? = null,
-    val errorBody: String? = null,
+    /** Why the last check failed; null once one works. */
+    val failure: HubcapFailure? = null,
 ) {
+    val errorKind: HubcapErrorKind get() = failure?.kind ?: HubcapErrorKind.NONE
     val hasStats: Boolean get() = username != null || dailyLimit > 0
 }
 
@@ -246,10 +257,27 @@ data class HubcapResult(
 /** Typed failure surfaced by the Hubcap backend (mapped from HubcapException). */
 data class HubcapFailure(
     val kind: HubcapErrorKind,
-    val title: String,
-    val body: String,
+    private val titlePhrase: Phrase,
+    private val bodyPhrase: Phrase,
     val technical: String? = null,
-)
+) {
+    /** In the current language, even when the failure is older than the choice of language. */
+    val title: String get() = titlePhrase.text
+    val body: String get() = bodyPhrase.text
+
+    /** Title and body in one line, for a banner. */
+    val sentence: Phrase get() = Phrase("${titlePhrase.en}. ${bodyPhrase.en}", "${titlePhrase.pt}. ${bodyPhrase.pt}")
+
+    companion object {
+        /** No answer at all. [cause] is only for the log. */
+        fun offline(cause: String? = null) = HubcapFailure(
+            HubcapErrorKind.NETWORK,
+            Phrase("No connection to Hubcap", "Sem conexão com o Hubcap"),
+            Phrase("Check your internet connection.", "Verifique sua internet."),
+            cause,
+        )
+    }
+}
 
 data class HubcapUiState(
     val query: String = "",
@@ -269,7 +297,7 @@ data class HubcapUiState(
     val downloadFailureAppId: String? = null,
     val cloudflareOpen: Boolean = false,
     val testState: TestState = TestState.IDLE,
-    val testMessage: String? = null,
+    val testMessage: Phrase? = null,
     val account: HubcapAccount = HubcapAccount(),
     val lastSearchedQuery: String = "",
 )
@@ -428,6 +456,15 @@ data class RecentZip(
     val lastModified: Long,
 )
 
+/** Where the games go, as last seen. The space of this volume is in [AppUiState]. */
+data class DestinationState(
+    /** "Internal storage", "SanDisk SD card"… Null while unknown or when it isn't there. */
+    val label: String? = null,
+    val removable: Boolean = false,
+    /** The saved folder is on a card that isn't in the device. */
+    val missing: Boolean = false,
+)
+
 // ---------------------------------------------------------------------------------------------
 // Whole-app state
 // ---------------------------------------------------------------------------------------------
@@ -438,6 +475,8 @@ data class AppUiState(
     /** Waiting + running jobs. The running one (if any) is `activeJob`. */
     val jobs: List<QueueJob> = emptyList(),
     val lastFinished: QueueJob? = null,
+    /** Ended, but its folder isn't settled yet (saving the last files, or removing a half game). */
+    val closingJob: QueueJob? = null,
     val hubcap: HubcapUiState = HubcapUiState(),
     val library: LibrarySummary = LibrarySummary(),
     val updates: UpdatesUiState = UpdatesUiState(),
@@ -451,6 +490,8 @@ data class AppUiState(
     val displays: List<StageDisplayInfo> = emptyList(),
     val permission: PermissionState = PermissionState(),
     val recentZip: RecentZip? = null,
+    val destination: DestinationState = DestinationState(),
+    /** Space of the volume that holds the destination folder; null when it isn't there. */
     val storageFreeBytes: Long? = null,
     val storageTotalBytes: Long? = null,
     val versionName: String = "0.1.0",

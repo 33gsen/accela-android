@@ -7,8 +7,8 @@ import java.net.Inet4Address
 import java.net.InetAddress
 
 /**
- * DNS servers of the embedded engine. It can't use Android's resolver, and with public servers only
- * it never connects on networks that block them, while the rest of the phone works.
+ * DNS servers of the embedded engine, for what the phone's resolver can't answer ([EngineNames]). With
+ * public servers only it never connects on networks that block them, while the rest of the phone works.
  */
 internal object EngineDns {
     /** Public servers first, as always; the phone's own one answers when they don't. */

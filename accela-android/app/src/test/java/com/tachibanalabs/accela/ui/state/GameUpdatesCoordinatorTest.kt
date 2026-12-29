@@ -1,5 +1,6 @@
 package com.tachibanalabs.accela.ui.state
 
+import com.tachibanalabs.accela.ui.i18n.Phrase
 import com.tachibanalabs.accela.data.Depot
 import com.tachibanalabs.accela.data.DepotList
 import com.tachibanalabs.accela.data.InstalledDepot
@@ -138,6 +139,20 @@ class GameUpdatesCoordinatorTest {
     }
 
     @Test
+    fun aGameOnARemovedCardIsNotCalledDeleted() {
+        val path = "/storage/DEAD-BEEF/Games/Game"
+        state.value = state.value.copy(library = state.value.library.copy(installed = state.value.library.installed.map { it.copy(path = path) }))
+        await { state -> state.updates.rows.any { it.game.path == path } }
+        updates.checkAll()
+        await { it.updates.availableCount == 1 && !it.updates.checking }
+        updates.update(path)
+        val failure = await { it.updates.failures.isNotEmpty() && it.updates.preparing == null }.updates.failures.getValue(path)
+        assertEquals("SD card not found", failure.title)
+        assertTrue(queued.isEmpty())
+        assertEquals("no quota spent on it", 0, hubcapCalls)
+    }
+
+    @Test
     fun aCurrentSavedZipCostsNoQuota() {
         saved = File("saved.zip")
         checkAndUpdate()
@@ -187,7 +202,7 @@ class GameUpdatesCoordinatorTest {
 
     @Test
     fun cloudflareContinuesOnlyWhenTheUserOpenedTheCheck() {
-        hubcap = { throw HubcapCallException(HubcapFailure(HubcapErrorKind.CLOUDFLARE, "Cloudflare", "verify")) }
+        hubcap = { throw HubcapCallException(HubcapFailure(HubcapErrorKind.CLOUDFLARE, Phrase("Cloudflare", "Cloudflare"), Phrase("verify", "verifique"))) }
         checkAndUpdate()
         assertEquals(HubcapErrorKind.CLOUDFLARE, failure().kind)
         assertFalse(updates.resumeAfterVerification())

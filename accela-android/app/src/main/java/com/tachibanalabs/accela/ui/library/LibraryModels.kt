@@ -1,12 +1,15 @@
 package com.tachibanalabs.accela.ui.library
 
+import com.tachibanalabs.accela.data.GameFolders
+import com.tachibanalabs.accela.data.GameLibraryScanner
 import com.tachibanalabs.accela.util.StoragePaths
+import com.tachibanalabs.accela.util.StorageVolumes
 import android.content.Context
 import com.tachibanalabs.accela.bridge.EngineGoldbergBridge
 import com.tachibanalabs.accela.data.CompatibilityProbe
+import com.tachibanalabs.accela.data.UnfinishedDownload
 import android.content.Intent
 import android.net.Uri
-import android.os.Environment
 import com.tachibanalabs.accela.ui.i18n.AppLanguage
 import com.tachibanalabs.accela.ui.i18n.AppText
 import com.tachibanalabs.accela.ui.i18n.tr
@@ -14,6 +17,7 @@ import com.tachibanalabs.accela.ui.stage.PalcoBridge
 import com.tachibanalabs.accela.ui.stage.PalcoGameVersion
 import com.tachibanalabs.accela.ui.stage.PalcoLibraryFocus
 import com.tachibanalabs.accela.ui.stage.formatBytes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -64,9 +68,16 @@ data class LibraryGameUi(
     val fixable: Boolean = true,
     /** The original files are kept, so the fix can be undone. */
     val fixReversible: Boolean = false,
+    /** The job writing this folder right now, if any. */
+    val download: LibraryDownload? = null,
+    /** Left behind by a download that never ended (the app was closed, the battery died). */
+    val unfinished: Boolean = false,
 ) {
+    /** The files are all there and nothing is changing them: only then the folder is a game. */
+    val settled: Boolean get() = download == null && !unfinished
+
     /** Compatibility is missing and this game has something to fix. */
-    val needsFix: Boolean get() = !goldberg && fixable
+    val needsFix: Boolean get() = settled && !goldberg && fixable
 
     /** [name] as the search and the A–Z sort compare it. */
     internal val nameKey: String by lazy(LazyThreadSafetyMode.PUBLICATION) { searchKey(name) }
@@ -109,18 +120,33 @@ internal enum class LibraryStatus {
     APPLYING,
     REMOVING,
     DELETING,
+    DOWNLOADING,
+    UPDATING,
+    PREPARING,
+    CLEANING,
+    INCOMPLETE,
     NO_COMPATIBILITY,
     READY,
     NOT_READY,
     ;
 
-    val working: Boolean get() = this == APPLYING || this == REMOVING || this == DELETING
+    /** Something is happening in the folder, so the game can't be opened. */
+    val working: Boolean
+        get() = when (this) {
+            APPLYING, REMOVING, DELETING, DOWNLOADING, UPDATING, PREPARING, CLEANING -> true
+            INCOMPLETE, NO_COMPATIBILITY, READY, NOT_READY -> false
+        }
 
     val label: String
         get() = when (this) {
             APPLYING -> tr("Applying…", "Aplicando…")
             REMOVING -> tr("Removing…", "Removendo…")
             DELETING -> tr("Deleting…", "Excluindo…")
+            DOWNLOADING -> tr("Downloading…", "Baixando…")
+            UPDATING -> tr("Updating…", "Atualizando…")
+            PREPARING -> tr("Preparing…", "Preparando…")
+            CLEANING -> tr("Cleaning up…", "Limpando…")
+            INCOMPLETE -> tr("Incomplete", "Incompleto")
             NO_COMPATIBILITY -> tr("No compatibility", "Sem compatibilidade")
             READY -> tr("Ready", "Pronto")
             NOT_READY -> tr("Not ready yet", "Ainda não está pronto")
@@ -130,14 +156,27 @@ internal enum class LibraryStatus {
     val detailLabel: String
         get() = when (this) {
             READY -> tr("Ready to play", "Pronto para jogar")
+            INCOMPLETE -> tr("Incomplete download", "Download incompleto")
             else -> label
         }
+
+    /** [label] with how far [game]'s download is: "Downloading… 42%". */
+    fun labelFor(game: LibraryGameUi): String {
+        val percent = game.download?.percent?.takeIf { this == DOWNLOADING || this == UPDATING } ?: return label
+        return "$label $percent%"
+    }
 
     companion object {
         fun of(game: LibraryGameUi, work: LibraryWork?): LibraryStatus = when {
             work == LibraryWork.APPLYING_FIX -> APPLYING
             work == LibraryWork.REMOVING_FIX -> REMOVING
             work == LibraryWork.DELETING -> DELETING
+            game.download != null -> when (game.download.stage) {
+                LibraryDownload.Stage.CLEANING -> CLEANING
+                LibraryDownload.Stage.PREPARING -> PREPARING
+                LibraryDownload.Stage.DOWNLOADING -> if (game.download.isUpdate) UPDATING else DOWNLOADING
+            }
+            game.unfinished -> INCOMPLETE
             game.needsFix -> NO_COMPATIBILITY
             game.ready -> READY
             else -> NOT_READY
@@ -164,6 +203,7 @@ data class LibraryScanResult(
     val games: List<LibraryGameUi> = emptyList(),
     val accessible: Boolean = true,
     val error: String? = null,
+    val cardMissing: Boolean = false,
 )
 
 sealed interface LibraryOpResult {
@@ -174,8 +214,8 @@ sealed interface LibraryOpResult {
 sealed interface LibraryEvent {
     data class Message(val text: String) : LibraryEvent
 
-    /** Games were added/removed on disk (e.g. delete) — app-level "In library" state must re-sync. */
-    data object Changed : LibraryEvent
+    /** The game at [path] was deleted: whatever else shows it has to let go, and "In library" re-syncs. */
+    data class Deleted(val path: String) : LibraryEvent
 }
 
 /** Goldberg apply/remove hook — the real engine bridge plugs in here (default: not connected). */
@@ -224,6 +264,10 @@ class AndroidLibraryDataSource(
 
     override suspend fun scan(root: String): LibraryScanResult = withContext(Dispatchers.IO) {
         val rootDir = File(root)
+        // A folder that doesn't exist yet is an empty Library; a card that isn't there is not.
+        if (StoragePaths.isVolumeMissing(root)) {
+            return@withContext LibraryScanResult(root = root, games = emptyList(), cardMissing = true)
+        }
         if (!rootDir.exists() || !rootDir.isDirectory) {
             return@withContext LibraryScanResult(root = root, games = emptyList(), accessible = true, error = null)
         }
@@ -238,7 +282,7 @@ class AndroidLibraryDataSource(
         val games = mutableListOf<LibraryGameUi>()
         val children = runCatching { rootDir.listFiles() }.getOrNull().orEmpty()
         for (dir in children) {
-            if (!dir.isDirectory || dir.name.startsWith(".")) continue
+            if (!GameFolders.isGame(dir, rootDir)) continue
             runCatching { readGame(dir, rootDir) }.getOrNull()?.let { games += it }
         }
         LibraryScanResult(
@@ -265,9 +309,10 @@ class AndroidLibraryDataSource(
         val steamless = meta?.bool("steamless", "steamless_applied")
             ?: runCatching { dir.walkTopDown().any { it.isFile && it.name.endsWith(".steamless") } }.getOrDefault(false)
         val metaSize = meta?.long("size", "size_bytes", "sizeBytes") ?: 0L
-        val size = if (metaSize > 0L) metaSize else runCatching {
-            dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-        }.getOrDefault(0L)
+        // What is on disk, like Home and the Companion count it; the saved size is only a fallback.
+        val unfinished = UnfinishedDownload.isUnfinished(dir)
+        val onDisk = runCatching { if (unfinished) GameLibraryScanner.writtenSize(dir) else GameLibraryScanner.computeSize(dir) }.getOrDefault(0L)
+        val size = onDisk.takeIf { it > 0L } ?: metaSize
         val dateMs = meta?.long("installed_at_millis", "installedAtMillis")
             ?: runCatching {
                 val raw = meta?.str("installed_at", "date", "installedAt")
@@ -283,7 +328,7 @@ class AndroidLibraryDataSource(
         }.orEmpty()
         val manifests = meta?.arr("manifests")?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
         val buildId = meta?.str("buildid", "build_id", "buildId")
-        val ready = runCatching { dir.listFiles()?.any { it.name != ".accela" } == true }.getOrDefault(true)
+        val ready = !unfinished && runCatching { dir.listFiles()?.any { it.name != ".accela" } == true }.getOrDefault(true)
         return LibraryGameUi(
             id = dir.absolutePath,
             name = name,
@@ -296,6 +341,7 @@ class AndroidLibraryDataSource(
             fixReversible = compatibility.reversible,
             steamless = steamless,
             ready = ready,
+            unfinished = unfinished,
             installedAtMillis = dateMs,
             depots = depots,
             manifests = manifests,
@@ -329,16 +375,8 @@ class AndroidLibraryDataSource(
     }
 
     override fun openFolder(game: LibraryGameUi): Boolean {
-        // DocumentsUI on the primary volume, scoped to the game folder (no FileProvider needed).
-        val relative = runCatching {
-            // `/sdcard/...` is a symlink to `/storage/emulated/0/...`; canonicalPath makes the
-            // prefix match work regardless of which form the scanned path uses.
-            val root = Environment.getExternalStorageDirectory().canonicalPath
-            val rel = File(game.path).canonicalPath.removePrefix(root).trimStart('/')
-            rel.ifBlank { StoragePaths.GAMES_SUBDIR }
-        }.getOrDefault(StoragePaths.GAMES_SUBDIR)
-        val encoded = Uri.encode(relative)
-        val uri = Uri.parse("content://com.android.externalstorage.documents/document/primary%3A$encoded")
+        // DocumentsUI on the volume of the game, scoped to its folder (no FileProvider needed).
+        val uri = StorageVolumes.folderUri(game.path) ?: return false
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "vnd.android.document/directory")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -371,6 +409,11 @@ class AndroidLibraryDataSource(
 
     override suspend fun deleteGame(game: LibraryGameUi): LibraryOpResult = withContext(Dispatchers.IO) {
         val dir = File(game.path)
+        if (StoragePaths.isVolumeMissing(game.path)) {
+            return@withContext LibraryOpResult.Failed(
+                tr("The SD card isn't in the device; nothing was deleted.", "O cartão SD não está no aparelho; nada foi apagado."),
+            )
+        }
         if (!dir.exists()) {
             return@withContext LibraryOpResult.Ok(tr("${game.name} was no longer at ${game.path}.", "${game.name} já não existia em ${game.path}."))
         }
@@ -548,10 +591,14 @@ data class LibraryUiState(
     val filter: LibraryFilter = LibraryFilter.ALL,
     val sort: LibrarySort = LibrarySort.RECENT,
     val error: String? = null,
+    /** The games folder is on a card that isn't in the device. */
+    val cardMissing: Boolean = false,
     val busyGameId: String? = null,
     /** What is being done to [busyGameId]. */
     val work: LibraryWork? = null,
     val lastScanAtMillis: Long = 0L,
+    /** The job writing a game folder; [withDownload] puts it on the games. */
+    val download: LibraryDownload? = null,
 ) {
     /** Filtered and sorted once per state, however many times the screen asks. */
     val visibleGames: List<LibraryGameUi> by lazy(LazyThreadSafetyMode.PUBLICATION) {
@@ -566,7 +613,8 @@ data class LibraryUiState(
             matchesQuery && matchesFilter
         }
         when (sort) {
-            LibrarySort.RECENT -> filtered.sortedByDescending { it.installedAtMillis }
+            // What is arriving now is as recent as it gets, whatever date its folder has.
+            LibrarySort.RECENT -> filtered.sortedWith(compareByDescending<LibraryGameUi> { it.download != null }.thenByDescending { it.installedAtMillis })
             LibrarySort.NAME -> filtered.sortedBy { it.nameKey }
             LibrarySort.SIZE -> filtered.sortedByDescending { it.sizeBytes }
         }
@@ -579,7 +627,7 @@ data class LibraryUiState(
     /** The work going on in [game]'s folder, if any. */
     fun workOn(game: LibraryGameUi): LibraryWork? = work?.takeIf { busyGameId == game.id }
     val totalBytes: Long get() = games.sumOf { it.sizeBytes }
-    val isEmpty: Boolean get() = !loading && error == null && accessible && games.isEmpty()
+    val isEmpty: Boolean get() = !loading && error == null && accessible && !cardMissing && games.isEmpty()
     val hasNoMatches: Boolean get() = !loading && error == null && games.isNotEmpty() && visibleGames.isEmpty()
 }
 
@@ -601,6 +649,7 @@ class LibraryController(
     private var loadJob: kotlinx.coroutines.Job? = null
     private var loaded = false
     private var rescanAfterWork = false
+    private var downloadEnded = false
 
     fun load(force: Boolean = false) {
         if (loaded && !force) return
@@ -608,43 +657,64 @@ class LibraryController(
         refresh()
     }
 
-    fun refresh() {
+    /**
+     * Reads the folder again. [quiet] is for the scans nobody asked for (coming back to the tab, a
+     * card that left): the screen stays as it is until the answer arrives, and only what changed moves.
+     */
+    fun refresh(quiet: Boolean = false) {
         // A scan would read a folder halfway through a change; it runs when the change is done.
         if (_state.value.busyGameId != null) {
             rescanAfterWork = true
             return
         }
         loadJob?.cancel()
-        _state.update { it.copy(loading = it.games.isEmpty(), refreshing = it.games.isNotEmpty(), error = null) }
+        _state.update {
+            val bare = it.games.isEmpty() && it.download == null
+            val first = bare && it.lastScanAtMillis == 0L
+            // A scan already on screen stays on screen when a quiet one takes over.
+            it.copy(loading = it.loading || first || (bare && !quiet), refreshing = it.refreshing || (!bare && !quiet))
+        }
         loadJob = scope.launch {
             val root = _state.value.root
-            runCatching { withContext(Dispatchers.IO) { source.scan(root) } }
-                .onSuccess { result ->
-                    _state.update {
-                        it.copy(
-                            loading = false,
-                            refreshing = false,
-                            accessible = result.accessible,
-                            root = result.root,
-                            games = result.games,
-                            error = result.error,
-                            lastScanAtMillis = System.currentTimeMillis(),
-                        )
-                    }
-                    // The Companion keeps showing the game in focus: give it the fresh facts too
-                    // (an update changes the size and build of the folder).
-                    result.games.forEach(::refreshFocus)
+            val result = try {
+                withContext(Dispatchers.IO) { source.scan(root) }
+            } catch (c: CancellationException) {
+                // A newer scan took over, or the Library moved to another folder. Not a failure.
+                throw c
+            } catch (_: Exception) {
+                null
+            }
+            _state.update {
+                val scanned = if (result == null) {
+                    it.copy(error = tr("Couldn't read $root.", "Não foi possível ler $root."))
+                } else {
+                    it.copy(
+                        accessible = result.accessible,
+                        cardMissing = result.cardMissing,
+                        root = result.root,
+                        games = result.games,
+                        error = result.error,
+                        lastScanAtMillis = System.currentTimeMillis(),
+                    )
                 }
-                .onFailure { t ->
-                    _state.update {
-                        it.copy(
-                            loading = false,
-                            refreshing = false,
-                            error = tr("Could not read $root (${t.javaClass.simpleName}).", "Não foi possível ler $root (${t.javaClass.simpleName})."),
-                        )
-                    }
-                }
+                scanned.copy(loading = false, refreshing = false, download = it.download.takeUnless { downloadEnded })
+            }
+            downloadEnded = false
+            // The Companion keeps showing the game in focus: give it the fresh facts too
+            // (an update changes the size and build of the folder).
+            result?.games?.forEach(::refreshFocus)
         }
+    }
+
+    /**
+     * The job writing a game folder, or null once it is over. The last scan was made halfway
+     * through, so an ended download stays on its card until a new one has read the folder.
+     */
+    fun setDownload(download: LibraryDownload?) {
+        val last = _state.value.download
+        downloadEnded = download == null && last != null && loaded
+        if (!downloadEnded) _state.update { it.copy(download = download) }
+        if (loaded && last != null && last.path != download?.path) refresh(quiet = true)
     }
 
     fun setQuery(value: String) = _state.update { it.copy(query = value) }
@@ -707,7 +777,7 @@ class LibraryController(
         if (result is LibraryOpResult.Ok) {
             if (PalcoBridge.libraryFocus.value?.path == game.path) clearFocus()
             _state.update { current -> current.copy(games = current.games.filterNot { it.id == game.id }) }
-            _events.emit(LibraryEvent.Changed)
+            _events.emit(LibraryEvent.Deleted(game.path))
         }
         result
     }

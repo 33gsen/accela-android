@@ -63,9 +63,11 @@ import com.tachibanalabs.accela.ui.components.LocalTabActive
 import com.tachibanalabs.accela.ui.components.LocalTabReselect
 import com.tachibanalabs.accela.ui.components.LocalTabSwipeLocks
 import com.tachibanalabs.accela.ui.components.LocalDockHideRequests
+import com.tachibanalabs.accela.ui.components.TabFocus
 import com.tachibanalabs.accela.ui.components.TabReselectSignal
 import com.tachibanalabs.accela.ui.components.TabSwipeLocks
 import com.tachibanalabs.accela.ui.components.TabSwipePolicy
+import com.tachibanalabs.accela.ui.components.releaseFocusWhenLeft
 import com.tachibanalabs.accela.ui.components.surfaceVisible
 import com.tachibanalabs.accela.ui.stage.PalcoUiState
 import com.tachibanalabs.accela.ui.stage.sameWhileHidden
@@ -297,6 +299,7 @@ private fun AccelaShell(
     val swipeLocks = remember { TabSwipeLocks() }
     val dockHides = remember { TabSwipeLocks() }
     val reselect = remember { TabReselectSignal() }
+    val tabFocus = remember { TabFocus(TAB_ROUTES.size) }
     val nav = remember { ShellNavFlags() }
     var keptPages by remember { mutableIntStateOf(1) }
     // Once the app is up and nothing moves, the other tabs are built one at a time and kept: building
@@ -350,6 +353,13 @@ private fun AccelaShell(
     // waking each page on the way (scans, focus, Companion) is what made the dock stutter.
     val settledIndex by remember { derivedStateOf { (nav.heldPage ?: pagerState.settledPage).coerceIn(0, TAB_ROUTES.lastIndex) } }
     val settledTab = TAB_ROUTES[settledIndex]
+
+    /** Where the focus of a controller belongs right now: the tab on screen, or what covers the tabs. */
+    fun placeInFront(): TabFocus.Place = when {
+        momentOpenNow -> tabFocus.moment
+        secondaryStack.isNotEmpty() -> tabFocus.pushed
+        else -> tabFocus.pages[settledIndex]
+    }
     val currentRoute = secondaryRoute ?: settledTab
 
     // Companion (second screen) actions: same controller/session as the main screen.
@@ -469,6 +479,10 @@ private fun AccelaShell(
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         scope.launch { controller.refreshDevice() }
+    }
+    val openDestination: () -> Unit = {
+        settingsSection = SettingsSectionId.DOWNLOADS
+        goTop("settings")
     }
     val requestStorage: () -> Unit = { permissionLauncher.launch(StorageProbe.LEGACY_PERMISSIONS) }
     val requestNotifications: () -> Unit = {
@@ -695,14 +709,14 @@ private fun AccelaShell(
                 destinationRoot = state.settings.destination,
                 onPickZip = launchZipPicker,
                 onSearchHubcap = { goTop("hubcap") },
-                onOpenPalco = if (state.stageDisplay != null) openPalco else null,
                 onOpenStatus = { push("status") },
                 onOpenSettings = { goTop("settings") },
+                onChooseFolder = openDestination,
                 snackbarHostState = snackbarHostState,
                 palcoActive = palcoSnap.palcoVisible,
                 statusTone = state.statusTone,
                 contentInsets = false,
-                onLibraryChanged = controller::onLibraryChanged,
+                onGameDeleted = controller::onGameDeleted,
             )
             else -> SettingsScreen(
                 state = controller.state.collectSlice(AppUiState::forSettings).value,
@@ -750,6 +764,7 @@ private fun AccelaShell(
             )
             "depots" -> DepotSelectionRoute(
                 destinationRoot = state.settings.destination,
+                destination = controller.state.collectSlice(AppUiState::destination).value,
                 freeBytes = controller.state.collectSlice(AppUiState::storageFreeBytes).value,
                 onConfirm = { result ->
                     val manifestFile = java.io.File(context.filesDir, "hubcap_manifests/accela_fetch_${result.appId}.zip").takeIf { it.exists() }
@@ -772,7 +787,7 @@ private fun AccelaShell(
                     notify(tr("${result.gameName} added to queue", "${result.gameName} adicionado à fila") + " · ${com.tachibanalabs.accela.ui.state.EngineCopy.contentCount(result.selectedDepotIds.size)}")
                 },
                 onCancel = { back() },
-                onOpenSettings = { goTop("settings") },
+                onOpenSettings = openDestination,
                 onPickZip = launchZipPicker,
                 snackbarHostState = snackbarHostState,
                 contentInsets = false,
@@ -846,6 +861,10 @@ private fun AccelaShell(
                     }
                     // Under a moment there is nothing to read out either.
                     .then(if (momentOpen) Modifier.clearAndSetSemantics {} else Modifier)
+                    // A keyboard only reaches the tab on screen, never its neighbours.
+                    .then(
+                        remember(tabFocus) { tabFocus.tabs { placeInFront() } },
+                    )
                     .hazeSource(hazeState),
                 beyondViewportPageCount = keptPages,
                 userScrollEnabled = swipeEnabled,
@@ -870,6 +889,8 @@ private fun AccelaShell(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .then(releaseFocusWhenLeft(active))
+                            .then(remember(tabFocus, page) { tabFocus.page(tabFocus.pages[page]) { visible.value } })
                             .graphicsLayer {
                                 if (!reduced) {
                                     // M3E depth while swiping: neighbours shrink, round their corners and dim.
@@ -924,7 +945,7 @@ private fun AccelaShell(
                 },
                 contentKey = { it ?: "" },
                 label = "accela-secondary",
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(remember(tabFocus) { tabFocus.front(tabFocus.pushed) }),
             ) { route ->
                 if (route != null) {
                     CompositionLocalProvider(LocalTabActive provides true, LocalDockInsets provides pushedInsets) {
@@ -994,6 +1015,7 @@ private fun AccelaShell(
                     surfaceMode = surfaceMode,
                     modifier = mod,
                     vertical = vertical,
+                    itemFocus = remember(tabFocus, vertical) { tabFocus.dock(rail = vertical) { placeInFront() } },
                     showCompanion = state.stageDisplay != null,
                     companionActive = palcoSnap.palcoVisible,
                     onCompanionClick = openPalco,
@@ -1036,7 +1058,7 @@ private fun AccelaShell(
                 gifEnabled = state.settings.gifEnabled,
                 notify = { notify(it) },
                 onCovered = { momentCovers = it },
-                modifier = Modifier.graphicsLayer {
+                modifier = remember(tabFocus) { tabFocus.front(tabFocus.moment) }.graphicsLayer {
                     val p = backProgress
                     if (p > 0f) {
                         val s = 1f - 0.1f * p

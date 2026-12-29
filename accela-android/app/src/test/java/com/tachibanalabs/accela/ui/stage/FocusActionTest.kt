@@ -1,5 +1,6 @@
 package com.tachibanalabs.accela.ui.stage
 
+import com.tachibanalabs.accela.ui.i18n.Phrase
 import com.tachibanalabs.accela.ui.state.HubcapErrorKind
 import com.tachibanalabs.accela.ui.state.HubcapFailure
 import com.tachibanalabs.accela.ui.state.HubcapUiState
@@ -106,7 +107,7 @@ class FocusActionTest {
         assertEquals("10", fetching.appId)
         assertEquals(0.5f, fetching.fraction!!, 0f)
 
-        val failure = HubcapFailure(HubcapErrorKind.NETWORK, "No connection", "Check internet")
+        val failure = HubcapFailure(HubcapErrorKind.NETWORK, Phrase("No connection", "Sem conexão"), Phrase("Check internet", "Verifique a internet"))
         val failed = HubcapUiState(downloadFailure = failure, downloadFailureAppId = "10").manifestFetch()!!
         assertEquals(PalcoManifestFetch.Stage.FAILED, failed.stage)
         assertEquals("No connection", failed.failureTitle)
@@ -117,7 +118,7 @@ class FocusActionTest {
 
     @Test
     fun `new fetch in flight wins over an older failure`() {
-        val failure = HubcapFailure(HubcapErrorKind.NETWORK, "x", "y")
+        val failure = HubcapFailure(HubcapErrorKind.NETWORK, Phrase("x", "x"), Phrase("y", "y"))
         val s = HubcapUiState(downloadingAppId = "20", downloadFailure = failure, downloadFailureAppId = "10")
         assertEquals(PalcoManifestFetch.Stage.FETCHING, s.manifestFetch()!!.stage)
     }

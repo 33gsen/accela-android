@@ -20,6 +20,11 @@
 # Path translation (host -> guest): <filesDir>/... -> /app/..., /storage/emulated/0/...
 # -> /sdcard/... . Paths already using /app or /sdcard pass through unchanged.
 # The guest sees: /sdcard (shared storage), /app (app filesDir), /tmp (engine tmp).
+#
+# Removable volumes (SD card, USB): a path under /storage/<volume>/ keeps the SAME path in
+# the guest. The volume root is bound only when an argument refers to it. If it is not
+# mounted the launcher stops before the engine runs (exit 12, message on stderr): without
+# the bind the guest would write into its own rootfs, in the app's private storage.
 set -u
 
 ENGINE_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -29,6 +34,8 @@ PROOT_DIR="${ACCELA_PROOT_DIR:-$ENGINE_DIR/proot}"
 PROOT_LOADER_PATH="${ACCELA_PROOT_LOADER:-$PROOT_DIR/loader}"
 PROOT_BIN="${ACCELA_PROOT_BIN_OVERRIDE:-$PROOT_DIR/libproot.so}"
 TMP_DIR="$ENGINE_DIR/tmp"
+# Where Android mounts its volumes. Only the tests point it anywhere else.
+STORAGE_ROOT="${ACCELA_STORAGE_ROOT:-/storage}"
 MODE="${ACCELA_MODE:-proot}"
 case "$MODE" in
   root-chroot|root) MODE="root" ;;
@@ -58,10 +65,42 @@ translate_one() {
     "$APP_FILES_DIR"/*) printf '%s' "/app/${_a#"$APP_FILES_DIR"/}" ;;
     /storage/emulated/0) printf '%s' "/sdcard" ;;
     /storage/emulated/0/*) printf '%s' "/sdcard/${_a#/storage/emulated/0/}" ;;
+    /storage/self/primary) printf '%s' "/sdcard" ;;
     /storage/self/primary/*) printf '%s' "/sdcard/${_a#/storage/self/primary/}" ;;
     --*=*) printf '%s' "${_a%%=*}=$(translate_one "${_a#*=}")" ;;
     *) printf '%s' "$_a" ;;
   esac
+}
+
+# Names of the removable volumes the arguments refer to, separated by spaces. The names are
+# checked, so the list is safe to split and to hand to the root helper.
+VOLUMES=""
+collect_volume() {
+  _p="$1"
+  case "$_p" in
+    --*=*) _p="${_p#*=}" ;;
+  esac
+  case "$_p" in
+    "$STORAGE_ROOT"/*) ;;
+    *) return 0 ;;
+  esac
+  _v="${_p#"$STORAGE_ROOT"/}"
+  _v="${_v%%/*}"
+  case "$_v" in
+    emulated|self) return 0 ;;
+    ""|.|..|*[!A-Za-z0-9._-]*)
+      echo "ACCELA: invalid storage volume: $_p" >&2
+      exit 12
+      ;;
+  esac
+  case " $VOLUMES " in
+    *" $_v "*) return 0 ;;
+  esac
+  if [ ! -d "$STORAGE_ROOT/$_v" ]; then
+    echo "ACCELA: storage volume not mounted: $STORAGE_ROOT/$_v" >&2
+    exit 12
+  fi
+  VOLUMES="${VOLUMES:+$VOLUMES }$_v"
 }
 
 # --- cleanup command: removes orphan rootfs mounts + stale temp files ----------
@@ -75,6 +114,14 @@ if [ "${1:-}" = "cleanup" ]; then
     "$ENGINE_DIR" "$(printf '%s' "$CLEANED_MOUNTS" | tr '\n' ' ' | sed 's/"/\\"/g')"
   exit 0
 fi
+
+# --- removable volumes: found, checked and given a mount point in the rootfs ------
+for a in "$@"; do
+  collect_volume "$a"
+done
+for v in $VOLUMES; do
+  mkdir -p "$ROOTFS$STORAGE_ROOT/$v" 2>/dev/null || true
+done
 
 # --- build translated args file (newline separated) ---------------------------
 ARGS_NAME="args.$$.txt"
@@ -112,6 +159,9 @@ run_proot() {
     -b "$APP_FILES_DIR:/app" \
     -b "$TMP_DIR:/tmp" \
     -w /
+  for v in $VOLUMES; do
+    set -- "$@" -b "$STORAGE_ROOT/$v:$STORAGE_ROOT/$v"
+  done
   if [ -f "$ENGINE_DIR/etc/resolv.conf" ]; then
     set -- "$@" -b "$ENGINE_DIR/etc/resolv.conf:/etc/resolv.conf"
   fi
@@ -120,7 +170,7 @@ run_proot() {
 }
 
 run_root() {
-  "$ROOT_HELPER" sh "$ENGINE_DIR/run-root.sh" "$ENGINE_DIR" "$APP_FILES_DIR" "$ARGS_NAME" "$ROOT_HELPER"
+  "$ROOT_HELPER" sh "$ENGINE_DIR/run-root.sh" "$ENGINE_DIR" "$APP_FILES_DIR" "$ARGS_NAME" "$ROOT_HELPER" $VOLUMES
   return $?
 }
 

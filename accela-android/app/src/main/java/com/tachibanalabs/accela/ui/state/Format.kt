@@ -14,30 +14,12 @@ private val ptBr = Locale.Builder().setLanguage("pt").setRegion("BR").build()
 /** English number formatting (dot decimal separator) used when the app language is English. */
 private val enUs = Locale.US
 
-private val numberLocale: Locale
-    get() = if (AppText.language == AppLanguage.PT_BR) ptBr else enUs
-
-fun formatBytes(bytes: Long): String {
-    if (bytes <= 0L) return "0 B"
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
-    var value = bytes.toDouble()
-    var unit = 0
-    while (value >= 1024.0 && unit < units.lastIndex) {
-        value /= 1024.0
-        unit++
-    }
-    return if (unit == 0) "${bytes} B" else String.format(numberLocale, "%.1f %s", value, units[unit])
-}
+fun formatBytes(bytes: Long): String = com.tachibanalabs.accela.data.formatBytes(bytes)
 
 /** "≈ 4,9 GB": sizes published by Steam, not measured on this device. */
-fun approxSize(bytes: Long): String = "≈ ${formatBytes(bytes)}"
+fun approxSize(bytes: Long): String = "≈ ${com.tachibanalabs.accela.data.formatBytes(bytes, decimals = 1)}"
 
-/** "18,4 MB/s" — the ACCELA desktop shows one decimal for MB/s. */
-fun formatSpeed(bytesPerSecond: Long): String {
-    if (bytesPerSecond <= 0L) return "— MB/s"
-    val mb = bytesPerSecond / (1024.0 * 1024.0)
-    return if (mb >= 10.0) String.format(numberLocale, "%.1f MB/s", mb) else String.format(numberLocale, "%.1f MB/s", mb)
-}
+fun formatSpeed(bytesPerSecond: Long): String = com.tachibanalabs.accela.data.formatSpeed(bytesPerSecond)
 
 fun formatDuration(millis: Long): String {
     val totalSeconds = (millis / 1000).coerceAtLeast(0)
