@@ -259,12 +259,13 @@ fun StatusScreen(
                         HubcapStatus.OFFLINE -> "Offline"
                         HubcapStatus.CLOUDFLARE -> "Cloudflare"
                         HubcapStatus.NO_KEY -> tr("No key", "Sem chave")
+                        HubcapStatus.KEY_REFUSED -> tr("Key refused", "Chave recusada")
                         HubcapStatus.UNKNOWN -> tr("Not checked", "Não verificado")
                     },
                     tone = when (acc.status) {
                         HubcapStatus.ONLINE -> StatusTone.SUCCESS
                         HubcapStatus.CHECKING -> StatusTone.WARNING
-                        HubcapStatus.OFFLINE, HubcapStatus.CLOUDFLARE -> StatusTone.ERROR
+                        HubcapStatus.OFFLINE, HubcapStatus.KEY_REFUSED, HubcapStatus.CLOUDFLARE -> StatusTone.ERROR
                         else -> StatusTone.NEUTRAL
                     },
                 ),

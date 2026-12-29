@@ -148,7 +148,7 @@ fun AppUiState.toPalcoUiState(
             else -> null
         },
         apiUsage = if (hubcap.account.dailyLimit > 0) "${hubcap.account.dailyUsage}/${hubcap.account.dailyLimit}" else null,
-        needsKey = hubcap.account.status == HubcapStatus.NO_KEY,
+        needsKey = hubcap.account.status == HubcapStatus.NO_KEY || hubcap.account.status == HubcapStatus.KEY_REFUSED,
         engineOk = engine.palcoEngineOk(),
         engineDetail = engine.palcoEngineDetail(),
     )

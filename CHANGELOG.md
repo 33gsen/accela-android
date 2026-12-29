@@ -5,6 +5,18 @@ User-facing release notes live under [`release/notes/`](release/notes/). Each Gi
 in its body and in `latest.json` (English and Português). The app bundles the current version's notes for
 its What's New screen, so every release must include them.
 
+## 1.6.3
+
+- **Downloads recover after a cancel.** Cancelling and retrying now stops the old run and starts the
+  new one; a brief connection drop after sign-in is retried up to three times.
+- **Storage and state checks.** Free space is checked before starting, a damaged state file repairs
+  itself, and a folder without write permission asks to check storage.
+- **Clearer failures.** When a download still stops, the reason is shown instead of only code -6.
+- **Connection fixes.** Downloads and connections also use the phone's DNS servers, and Settings →
+  Account now shows when Hubcap refused the key instead of saying Online.
+
+Full notes: [English](release/notes/1.6.3.en.md) · [Português](release/notes/1.6.3.pt-BR.md).
+
 ## 1.6.2
 
 - **Apply fix for older games.** The Library menu and game page offer Apply fix and Remove fix for

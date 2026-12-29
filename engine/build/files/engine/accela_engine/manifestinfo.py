@@ -19,6 +19,7 @@ import os
 import struct
 
 MANIFEST_MAGIC = 0x71F617D0
+METADATA_MAGIC = 0x1F4812BE
 FLAG_DIRECTORY = 0x40
 
 
@@ -124,8 +125,19 @@ def parse_manifest_bytes(data: bytes):
         "dir_count": len(files) - len(real_files),
         "total_size": sum(f["size"] for f in real_files),
         "trailer_len": len(data) - end,
+        "names_encrypted": _names_encrypted(data, end),
     }
     return files, meta
+
+
+def _names_encrypted(data, pos):
+    """The metadata section (after the payload) says whether file names still need the depot key."""
+    if pos + 8 > len(data):
+        return False
+    magic, length = struct.unpack("<II", data[pos : pos + 8])
+    if magic != METADATA_MAGIC or pos + 8 + length > len(data):
+        return False
+    return any(f == 4 and w == 0 and v for f, w, v in _fields(data, pos + 8, pos + 8 + length))
 
 
 def parse_manifest_file(path: str):

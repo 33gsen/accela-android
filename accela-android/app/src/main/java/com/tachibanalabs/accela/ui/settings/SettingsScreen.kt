@@ -990,7 +990,7 @@ private fun AccountSection(env: SettingsEnv) {
                         val statusColor = when (account.status) {
                             HubcapStatus.ONLINE -> extra.success
                             HubcapStatus.CHECKING -> extra.warning
-                            HubcapStatus.OFFLINE, HubcapStatus.CLOUDFLARE -> palette.error
+                            HubcapStatus.OFFLINE, HubcapStatus.KEY_REFUSED, HubcapStatus.CLOUDFLARE -> palette.error
                             else -> palette.onSurfaceVariant
                         }
                         Box(Modifier.size(10.dp).clip(CircleShape).background(statusColor))
@@ -1001,6 +1001,7 @@ private fun AccountSection(env: SettingsEnv) {
                                 HubcapStatus.OFFLINE -> tr("Offline", "Offline")
                                 HubcapStatus.CLOUDFLARE -> tr("Cloudflare check", "Verificação Cloudflare")
                                 HubcapStatus.NO_KEY -> tr("No key", "Sem chave")
+                                HubcapStatus.KEY_REFUSED -> tr("Key refused", "Chave recusada")
                                 HubcapStatus.UNKNOWN -> tr("Not checked", "Não verificado")
                             },
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),

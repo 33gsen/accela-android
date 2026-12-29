@@ -35,6 +35,89 @@ ERROR_HINTS = (
     "no manifest request code", "missing public subsection", "invalid depot key",
 )
 
+# Why DepotDownloader stopped. It only handles its own errors (exit 1); anything else is rethrown and
+# .NET aborts, so very different problems all end as exit code -6 (SIGABRT). First match wins.
+CAUSES = (
+    ("space", re.compile(r"no space left on device|not enough space|disk full", re.I)),
+    ("locked", re.compile(r"being used by another process", re.I)),
+    ("denied", re.compile(r"access to the path .* is denied|permission denied|read-only file system", re.I)),
+    # .DepotDownloader/depot.config was cut short (killed or disk full while saving it).
+    ("state", re.compile(r"\bDepotConfigStore\.LoadFromFile\b")),
+    ("refused", re.compile(r"encountered 40[13] for|no valid depot key", re.I)),
+    # It already tried ten times by itself before saying this.
+    ("offline", re.compile(r"InitializeSteam failed|unable to get steam3 credentials", re.I)),
+    # The session dropped between two requests: this one gives up at once, without trying again.
+    ("connection", re.compile(
+        r"AsyncJobFailedException|failed to retrieve any download servers|a task was canceled"
+        r"|SocketException|HttpRequestException|WebSocketException", re.I)),
+)
+UNHANDLED_RE = re.compile(r"unhandled exception", re.I)
+# Seconds to wait before each new try. What is already on disk is validated and kept.
+RETRY_DELAYS = {"connection": (3, 10), "locked": (3, 6), "state": (0,), "crash": (2,)}
+SPACE_MARGIN = 64 * 1024 * 1024
+
+
+def failure_cause(output, rc):
+    """(cause, line that says it) for a failed run. `cause` is a CAUSES key, "crash" or None."""
+    for cause, pattern in CAUSES:
+        for line in output:
+            if pattern.search(line):
+                said = next((ln for ln in output if UNHANDLED_RE.search(ln)), line)
+                return cause, said.strip()
+    for line in output:
+        if UNHANDLED_RE.search(line):
+            return None, line.strip()
+    # SIGABRT/SIGSEGV/SIGBUS/SIGILL without a managed error: the runtime itself went down.
+    if rc in (-signal.SIGABRT, -signal.SIGSEGV, -signal.SIGBUS, -signal.SIGILL):
+        return "crash", None
+    for line in reversed(output[-15:]):
+        if any(h in line.lower() for h in ERROR_HINTS):
+            return None, line.strip()
+    return None, None
+
+
+def retry_delay(cause, attempt):
+    """Seconds before try number `attempt` + 1, or None when trying again can't help."""
+    delays = RETRY_DELAYS.get(cause, ())
+    return delays[attempt - 1] if attempt <= len(delays) else None
+
+
+def missing_space(dest, plan, depot_data):
+    """Bytes that still have to be freed in `dest`, or 0. Files already written there count."""
+    files = {}
+    for d in plan["depots"]:
+        dd = depot_data[d["id"]]
+        if dd["names_encrypted"] and _has_files(dest):
+            return 0  # can't tell what is already there
+        files.update({dd["names"][key]: size for key, size in dd["sizes"].items()})
+    need = 0
+    for name, size in files.items():
+        try:
+            # Files are pre-allocated sparse: the length says nothing about what is written.
+            have = os.stat(os.path.join(dest, name)).st_blocks * 512
+        except OSError:
+            have = 0
+        need += max(0, size - have)
+    if need <= 0:
+        return 0
+    try:
+        st = os.statvfs(dest)
+    except OSError:
+        return 0
+    return max(0, need + SPACE_MARGIN - st.f_bavail * st.f_frsize)
+
+
+def _has_files(dest):
+    return any(files for _, _, files in os.walk(dest))
+
+
+def _drop_downloader_state(dest):
+    """Only speeds up a later run; the manifest is always passed and every file is validated."""
+    try:
+        os.unlink(os.path.join(dest, ".DepotDownloader", "depot.config"))
+    except OSError:
+        pass
+
 
 def _norm_path(s):
     return s.replace("\\", "/").strip().lower()
@@ -89,10 +172,13 @@ def prepare_workdir(plan, info, zip_path, filelist_path=None, keep_temp=False):
                     fh.write(blob)
                 files, meta = manifestinfo.parse_manifest_bytes(blob)
                 all_sizes = {}
+                names = {}
                 for f in files:
                     if f["is_dir"]:
                         continue
-                    all_sizes[_norm_path(f["name"])] = f["size"]
+                    key = _norm_path(f["name"])
+                    all_sizes[key] = f["size"]
+                    names[key] = f["name"].replace("\\", "/").strip()
                 if wanted is not None:
                     sel_sizes = {k: v for k, v in all_sizes.items() if k in wanted}
                     if not sel_sizes:
@@ -105,6 +191,8 @@ def prepare_workdir(plan, info, zip_path, filelist_path=None, keep_temp=False):
                 depot_data[d["id"]] = {
                     "manifest_path": mpath,
                     "sizes": sel_sizes,
+                    "names": names,
+                    "names_encrypted": meta["names_encrypted"],
                     "total": total,
                     "total_all": total_all,
                     "meta": meta,
@@ -170,6 +258,75 @@ def _kill_process(proc):
             pass
 
 
+def _run_process(cmd, env, handle_line, sink):
+    """Run DepotDownloader, feeding each output line to `handle_line`. Returns its exit code."""
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL,
+        bufsize=0,
+        env=env,
+        start_new_session=True,
+    )
+    fd = proc.stdout.fileno()
+    buf = b""
+    try:
+        while True:
+            _check_cancelled(sink)
+            r, _, _ = select.select([fd], [], [], 0.2)
+            if not r:
+                if proc.poll() is not None:
+                    # drain
+                    while True:
+                        chunk = os.read(fd, 65536)
+                        if not chunk:
+                            break
+                        buf += chunk
+                    break
+                continue
+            chunk = os.read(fd, 4096)
+            if not chunk:
+                break
+            buf += chunk
+            while True:
+                idxs = [i for i in (buf.find(b"\n"), buf.find(b"\r")) if i >= 0]
+                if not idxs:
+                    break
+                pos = min(idxs)
+                line = buf[:pos]
+                buf = buf[pos + 1:]
+                if line:
+                    handle_line(line.decode("utf-8", "replace"))
+            if len(buf) > 65536:
+                handle_line(buf.decode("utf-8", "replace"))
+                buf = b""
+        if buf:
+            handle_line(buf.decode("utf-8", "replace"))
+        return proc.wait()
+    finally:
+        # Whatever stopped us, the downloader never outlives this call.
+        _kill_process(proc)
+        try:
+            proc.stdout.close()
+        except OSError:
+            pass
+
+
+def _check_cancelled(sink):
+    if sink.reader_gone():
+        cancel.request()
+    if cancel.requested():
+        raise Cancelled()
+
+
+def _pause(seconds, sink):
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        _check_cancelled(sink)
+        time.sleep(0.2)
+
+
 def run_download(plan, info, sink, args):
     """Run all depot downloads. Returns result dict (raises EngineError/Cancelled)."""
     t0 = time.monotonic()
@@ -194,9 +351,14 @@ def run_download(plan, info, sink, args):
     done_prev = 0
     last_emit = 0.0
     started = time.monotonic()
-    current_proc = None
 
     try:
+        missing = missing_space(dest, plan, depot_data)
+        if missing > 0:
+            raise EngineError(
+                "E_DOWNLOAD", "Not enough space in %s: %s more needed" % (dest, hubcap.human_size(missing)),
+                {"cause": "space", "missing_bytes": missing, "dest": dest},
+            )
         for idx, depot in enumerate(plan["depots"]):
             did = depot["id"]
             dd = depot_data[did]
@@ -230,7 +392,6 @@ def run_download(plan, info, sink, args):
             output_tail = []
             downloaded_compressed = None
             downloaded_uncompressed = None
-            proc = None
 
             def handle_line(line):
                 nonlocal depot_done, last_depot_pct, downloaded_compressed, downloaded_uncompressed, last_emit
@@ -300,74 +461,33 @@ def run_download(plan, info, sink, args):
                 elif args.verbose:
                     sink.log(line.strip(), module="core.depot", level="DEBUG")
 
-            proc = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                stdin=subprocess.DEVNULL,
-                bufsize=0,
-                env=env,
-                start_new_session=True,
-            )
-            current_proc = proc
-            fd = proc.stdout.fileno()
-            buf = b""
-            try:
-                while True:
-                    if cancel.requested():
-                        raise Cancelled()
-                    r, _, _ = select.select([fd], [], [], 0.2)
-                    if not r:
-                        if proc.poll() is not None:
-                            # drain
-                            while True:
-                                chunk = os.read(fd, 65536)
-                                if not chunk:
-                                    break
-                                buf += chunk
-                            break
-                        continue
-                    chunk = os.read(fd, 4096)
-                    if not chunk:
-                        break
-                    buf += chunk
-                    while True:
-                        idxs = [i for i in (buf.find(b"\n"), buf.find(b"\r")) if i >= 0]
-                        if not idxs:
-                            break
-                        pos = min(idxs)
-                        line = buf[:pos]
-                        buf = buf[pos + 1:]
-                        if line:
-                            handle_line(line.decode("utf-8", "replace"))
-                    if len(buf) > 65536:
-                        handle_line(buf.decode("utf-8", "replace"))
-                        buf = b""
-                if buf:
-                    handle_line(buf.decode("utf-8", "replace"))
-                rc = proc.wait()
-            except Cancelled:
-                _kill_process(proc)
-                current_proc = None
-                raise
-            finally:
-                current_proc = None
-                try:
-                    proc.stdout.close()
-                except OSError:
-                    pass
-
-            if rc != 0:
-                tail = output_tail[-15:]
-                msg = "DepotDownloader failed for depot %s (exit code %d)" % (did, rc)
-                for ln in reversed(tail):
-                    if any(h in ln.lower() for h in ERROR_HINTS):
-                        msg = "%s: %s" % (msg, ln.strip())
-                        break
-                raise EngineError(
-                    "E_DOWNLOAD", msg,
-                    {"depot": did, "exit_code": rc, "output_tail": tail, "dest": dest},
+            attempt = 1
+            while True:
+                rc = _run_process(cmd, env, handle_line, sink)
+                if rc == 0:
+                    break
+                cause, reason = failure_cause(output_tail, rc)
+                delay = retry_delay(cause, attempt)
+                if delay is None:
+                    msg = "DepotDownloader failed for depot %s (exit code %d)" % (did, rc)
+                    if reason:
+                        msg = "%s: %s" % (msg, reason)
+                    raise EngineError(
+                        "E_DOWNLOAD", msg,
+                        {"depot": did, "exit_code": rc, "cause": cause, "attempts": attempt,
+                         "output_tail": output_tail[-15:], "dest": dest},
+                    )
+                attempt += 1
+                sink.log(
+                    "Depot %s stopped (%s, exit code %d). Trying again (#%d)" % (did, cause, rc, attempt),
+                    module="core.depot", level="WARN",
                 )
+                if cause == "state":
+                    _drop_downloader_state(dest)
+                _pause(delay, sink)
+                output_tail.clear()
+                file_pct.clear()
+                depot_done = 0.0
 
             # done with this depot
             if downloaded_uncompressed is None:
@@ -422,9 +542,6 @@ def run_download(plan, info, sink, args):
             "workdir": workdir if args.keep_temp else None,
             "verify": None,
         }
-    except Cancelled:
-        _kill_process(current_proc)
-        raise
     finally:
         if not args.keep_temp:
             shutil.rmtree(workdir, ignore_errors=True)

@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 
 /**
  * What the engine says → what the user reads.
@@ -84,15 +85,39 @@ object EngineCopy {
 
     data class Failure(val title: String, val message: String, val code: String)
 
-    /** Turns an engine error (`code`, `title`, `message`) into what happened and what to do. */
-    fun failure(code: String?, title: String?, message: String?): Failure {
+    /**
+     * Turns an engine error (`code`, `title`, `message`) into what happened and what to do. When the
+     * engine knows why a download stopped it says so in [details], and that wins over the message.
+     */
+    fun failure(code: String?, title: String?, message: String?, details: JsonObject? = null): Failure {
         val id = code?.takeIf { it.isNotBlank() } ?: "E_ENGINE"
+        knownCause(details)?.let { (title, message) -> return Failure(title, message, code(id)) }
         return Failure(title = failureTitle(id, title), message = failureMessage(id, message.orEmpty()), code = code(id))
     }
 
     /** Error codes stay searchable, without naming a component: `E_DEPOT` → `E_CONTENT`. */
     fun code(raw: String): String = CODE_WORDS.fold(raw) { text, (from, to) ->
         text.replace(from, to).replace(from.uppercase(), to.uppercase())
+    }
+
+    private fun knownCause(details: JsonObject?): Pair<String, String>? = when (details?.text("cause")) {
+        "space" -> {
+            val missing = (details["missing_bytes"] as? JsonPrimitive)?.longOrNull?.takeIf { it > 0L }
+            tr("Not enough space", "Espaço insuficiente") to
+                if (missing != null) {
+                    tr("Free up ${formatBytes(missing)} and try again.", "Libere ${formatBytes(missing)} e tente de novo.")
+                } else {
+                    noSpace()
+                }
+        }
+        "denied" -> failureTitle("E_DOWNLOAD", null) to noPermission()
+        "locked" -> failureTitle("E_DOWNLOAD", null) to tr(
+            "This game's files are still in use by another download. Wait a moment and try again.",
+            "Os arquivos deste jogo ainda estão em uso por outro download. Espere um pouco e tente de novo.",
+        )
+        "refused" -> failureTitle("E_DOWNLOAD", null) to refused()
+        "offline", "connection" -> failureTitle("E_STEAM", null) to noConnection()
+        else -> null
     }
 
     private fun failureTitle(code: String, title: String?): String = when (code) {
@@ -111,10 +136,10 @@ object EngineCopy {
 
     private fun failureMessage(code: String, raw: String): String {
         if (NO_SPACE.containsMatchIn(raw)) {
-            return tr("There isn't enough free space on this device.", "Não há espaço livre suficiente neste aparelho.")
+            return noSpace()
         }
         if (NO_PERMISSION.containsMatchIn(raw)) {
-            return tr("ACCELA couldn't write to the folder. Check the storage permission.", "O ACCELA não conseguiu gravar na pasta. Confira a permissão de armazenamento.")
+            return noPermission()
         }
         if (raw.startsWith("Game directory not found")) {
             return tr("The game folder was not found.", "A pasta do jogo não foi encontrada.")
@@ -157,15 +182,21 @@ object EngineCopy {
     private fun downloadFailure(raw: String): String {
         val exit = EXIT_CODE.find(raw)?.groupValues?.get(1)
         return when {
-            REFUSED.containsMatchIn(raw) -> tr(
-                "The server refused this content. The zip may be out of date.",
-                "O servidor recusou este conteúdo. O zip pode estar desatualizado.",
-            )
+            REFUSED.containsMatchIn(raw) -> refused()
             NO_CONNECTION.containsMatchIn(raw) -> noConnection()
             exit != null -> tr("The download stopped before it finished (code $exit). Try again.", "O download parou antes de terminar (código $exit). Tente de novo.")
             else -> tr("The download stopped before it finished. Try again.", "O download parou antes de terminar. Tente de novo.")
         }
     }
+
+    private fun noSpace(): String =
+        tr("There isn't enough free space on this device.", "Não há espaço livre suficiente neste aparelho.")
+
+    private fun noPermission(): String =
+        tr("ACCELA couldn't write to the folder. Check the storage permission.", "O ACCELA não conseguiu gravar na pasta. Confira a permissão de armazenamento.")
+
+    private fun refused(): String =
+        tr("The server refused this content. The zip may be out of date.", "O servidor recusou este conteúdo. O zip pode estar desatualizado.")
 
     fun noConnection(): String =
         tr("Couldn't connect. Check your network and try again.", "Não foi possível conectar. Verifique a rede e tente de novo.")
@@ -218,7 +249,7 @@ object EngineCopy {
     private val NO_SPACE = Regex("no space left|not enough space|disk full|errno 28", RegexOption.IGNORE_CASE)
     private val NO_PERMISSION = Regex("permission denied|access to the path|read-only file system|errno 13", RegexOption.IGNORE_CASE)
     private val REFUSED = Regex("\\b40[13]\\b|no valid depot key|access denied|forbidden", RegexOption.IGNORE_CASE)
-    private val NO_CONNECTION = Regex("connect|timed? ?out|network|unreachable|resolve|socket|logon", RegexOption.IGNORE_CASE)
+    private val NO_CONNECTION = Regex("InitializeSteam failed|AsyncJobFailed|download servers|connect|timed? ?out|network|unreachable|resolve|socket|logon", RegexOption.IGNORE_CASE)
 
     /** Verbose output of the preparation tool, forwarded with its own prefix. */
     private val TOOL_CHATTER = Regex("^steamless: ")
@@ -259,6 +290,9 @@ object EngineCopy {
             tr("The connection failed. Trying again (${g[1]})", "A conexão falhou. Tentando de novo (${g[1]})")
         },
         Regex("(?:Timeout connecting to Steam3?|Could not connect to Steam3?)\\b.*") to { _ -> noConnection() },
+        Regex("Depot \\d+ stopped \\(.*\\)\\. Trying again \\(#(\\d+)\\)") to { g ->
+            tr("The download stopped. Trying again (${g[1]})", "O download parou. Tentando de novo (${g[1]})")
+        },
         // Content
         Regex("--- Starting download for depot (\\d+) \\((\\d+)/(\\d+)\\) \\[Size: (.+)\\] ---") to { g ->
             tr("Downloading content ${g[2]} of ${g[3]} · ${g[4]}", "Baixando conteúdo ${g[2]} de ${g[3]} · ${g[4]}")

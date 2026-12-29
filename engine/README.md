@@ -1,4 +1,4 @@
-# ACCELA Android — Embedded Engine (`accela-engine 1.1.0`)
+# ACCELA Android — Embedded Engine (`accela-engine 1.1.1`)
 
 Motor embutido do ACCELA para o AYN Thor: recebe o zip do Hubcap (LUA + manifests), lista depots,
 baixa via **DepotDownloaderMod 3.4.0** (.NET 9 ARM64), roda **Steamless** e aplica/remove
@@ -40,7 +40,7 @@ padrão (proot); root+chroot é opt-in.
 engine/
   README.md            este arquivo
   INTEGRATION.md       contrato do app (fonte de verdade da integração)
-  VERSION              versão do engine (1.1.0)
+  VERSION              versão do engine (1.1.1)
   dist/                artefatos prontos para o APK (payload, manifest, SHA256SUMS, proot-jni)
   build/
     build_engine.sh    build reproduzível (fetch + rootfs + payload + dist)
@@ -108,7 +108,7 @@ muda a cada build.
 | E2E rootfs ARM64 via qemu: `--health`, `list 1002300.zip`, download+Goldberg | PC (qemu) | `ok=true`; 4 depots; VHOLUME ok |
 | Payload extraído + launcher (stub proot): tradução `/app`,`/sdcard`, binds, `cleanup` | PC | OK; `--health` ok a partir do payload extraído |
 | `python3 engine/tests/test_pics.py` (offline, fixtures reais) | PC | 15 testes OK |
-| Payload 1.1.0 ARM64 via qemu: `--health`, `info 367520 1002300 999999999` ao vivo | PC (qemu) | OK; build 22529139 / 6749053; app inexistente em `errors` |
+| Payload 1.1.1 ARM64 via qemu: `--health`, `info 367520 1002300 999999999` ao vivo | PC (qemu) | OK; build 22529139 / 6749053; app inexistente em `errors` |
 
 Testes offline: `python3 engine/tests/test_pics.py`. Reprodução rápida no PC:
 [`tests/smoke_host.sh`](tests/smoke_host.sh) (precisa de `ACCELA_HOME` x64 preparado; ver script).

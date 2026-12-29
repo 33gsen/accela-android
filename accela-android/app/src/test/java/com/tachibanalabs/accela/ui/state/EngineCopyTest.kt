@@ -199,6 +199,44 @@ class EngineCopyTest {
         pt { assertEquals("Não foi possível conectar. Verifique a rede e tente de novo.", EngineCopy.noConnection()) }
     }
 
+    private fun stopped(details: String, message: String = "DepotDownloader failed for depot 1002301 (exit code -6)") =
+        EngineCopy.failure("E_DOWNLOAD", "Falha ao baixar depots", message, Json.parseToJsonElement(details).jsonObject)
+
+    @Test
+    fun `exit code -6 says the real reason when the engine knows it`() {
+        // The same code for all of them: only the cause tells them apart.
+        assertEquals("Not enough space" to "Free up 1.0 GB and try again.", stopped("""{"cause":"space","missing_bytes":1073741824}""").let { it.title to it.message })
+        assertEquals("There isn't enough free space on this device.", stopped("""{"cause":"space","exit_code":-6}""").message)
+        assertEquals("ACCELA couldn't write to the folder. Check the storage permission.", stopped("""{"cause":"denied"}""").message)
+        assertEquals("This game's files are still in use by another download. Wait a moment and try again.", stopped("""{"cause":"locked"}""").message)
+        assertEquals(EngineCopy.noConnection(), stopped("""{"cause":"connection","attempts":3}""").message)
+        assertEquals(EngineCopy.noConnection(), stopped("""{"cause":"offline","exit_code":1}""").message)
+    }
+
+    @Test
+    fun `an unknown reason keeps the code to report`() {
+        val unknown = "The download stopped before it finished (code -6). Try again."
+        assertEquals(unknown, stopped("""{"cause":null,"exit_code":-6}""").message)
+        assertEquals(unknown, stopped("""{"cause":"crash","exit_code":-6}""").message)
+    }
+
+    @Test
+    fun `the failures of an engine without causes are recognised by their message`() {
+        for (reason in listOf("Error: InitializeSteam failed", "Exception of type 'SteamKit2.AsyncJobFailedException' was thrown.", "Failed to retrieve any download servers.")) {
+            assertEquals(EngineCopy.noConnection(), EngineCopy.failure("E_DOWNLOAD", null, "DepotDownloader failed for depot 1 (exit code 1): $reason").message)
+        }
+    }
+
+    @Test
+    fun `every cause reads plainly in both languages`() = inBoth {
+        for (cause in listOf("space", "denied", "locked", "refused", "offline", "connection", "state", "crash")) {
+            val f = stopped("""{"cause":"$cause"}""")
+            assertPlain(f.title)
+            assertPlain(f.message)
+        }
+        assertPlain(requireNotNull(EngineCopy.log("Depot 1002301 stopped (connection, exit code -6). Trying again (#2)")))
+    }
+
     @Test
     fun `error codes stay searchable`() {
         assertEquals("E_CONTENT", EngineCopy.code("E_DEPOT"))

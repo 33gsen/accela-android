@@ -827,28 +827,15 @@ class AppController(
             _state.update { st -> st.copy(hubcap = st.hubcap.copy(account = st.hubcap.account.copy(status = HubcapStatus.CHECKING))) }
         }
         try {
-            val health = backend.hubcapHealth()
+            // An answer with the account's own data is the proof; a slow public health check isn't.
             val account = backend.hubcapTest(settings.hubcapApiKey)
-            _state.update { st ->
-                st.copy(
-                    hubcap = st.hubcap.copy(
-                        account = account.copy(
-                            status = if (health.status == HubcapStatus.ONLINE) HubcapStatus.ONLINE else health.status,
-                            lastCheck = health.lastCheck ?: account.lastCheck,
-                        ),
-                    ),
-                )
-            }
+            _state.update { st -> st.copy(hubcap = st.hubcap.copy(account = account)) }
         } catch (e: HubcapCallException) {
             _state.update { st ->
                 st.copy(
                     hubcap = st.hubcap.copy(
                         account = st.hubcap.account.copy(
-                            status = when (e.failure.kind) {
-                                HubcapErrorKind.CLOUDFLARE -> HubcapStatus.CLOUDFLARE
-                                HubcapErrorKind.NETWORK -> HubcapStatus.OFFLINE
-                                else -> HubcapStatus.ONLINE
-                            },
+                            status = e.failure.kind.accountStatus,
                             errorKind = e.failure.kind,
                             errorTitle = e.failure.title,
                             errorBody = e.failure.body,
@@ -922,11 +909,7 @@ class AppController(
                             testState = TestState.ERROR,
                             testMessage = "${e.failure.title}. ${e.failure.body}",
                             account = st.hubcap.account.copy(
-                                status = when (e.failure.kind) {
-                                    HubcapErrorKind.CLOUDFLARE -> HubcapStatus.CLOUDFLARE
-                                    HubcapErrorKind.NETWORK -> HubcapStatus.OFFLINE
-                                    else -> HubcapStatus.UNKNOWN
-                                },
+                                status = e.failure.kind.accountStatus,
                                 errorKind = e.failure.kind,
                                 errorTitle = e.failure.title,
                                 errorBody = e.failure.body,
@@ -1074,7 +1057,7 @@ class AppController(
                         totalCount = 0,
                         rawTotal = 0,
                         hiddenCount = 0,
-                        account = if (e.failure.kind == HubcapErrorKind.CLOUDFLARE) s.hubcap.account.copy(status = HubcapStatus.CLOUDFLARE, errorKind = e.failure.kind, errorTitle = e.failure.title, errorBody = e.failure.body, lastCheck = nowHm()) else s.hubcap.account,
+                        account = if (e.failure.kind == HubcapErrorKind.CLOUDFLARE || e.failure.kind == HubcapErrorKind.UNAUTHORIZED) s.hubcap.account.copy(status = e.failure.kind.accountStatus, errorKind = e.failure.kind, errorTitle = e.failure.title, errorBody = e.failure.body, lastCheck = nowHm()) else s.hubcap.account,
                     ),
                 )
             }

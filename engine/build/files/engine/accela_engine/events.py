@@ -27,6 +27,7 @@ proot mode (stdout streams) and in root+chroot mode (PServerExec buffers stdout)
 """
 import json
 import os
+import select
 import sys
 import time
 
@@ -78,6 +79,21 @@ class EventSink:
             except OSError:
                 pass
             self._fh = None
+
+    def reader_gone(self) -> bool:
+        """True once the app closed its end of our stdout pipe.
+
+        proot ignores SIGTERM, so a job cancelled from the app is only noticed here. Checked while
+        waiting for the downloader too: a single big file can go minutes without printing a line.
+        """
+        if not self.to_stdout:
+            return False
+        try:
+            poller = select.poll()
+            poller.register(self.stdout.fileno(), 0)
+            return any(ev & select.POLLERR for _, ev in poller.poll(0))
+        except (OSError, ValueError, AttributeError):
+            return False
 
     def emit(self, line: str):
         data = line.rstrip("\n") + "\n"

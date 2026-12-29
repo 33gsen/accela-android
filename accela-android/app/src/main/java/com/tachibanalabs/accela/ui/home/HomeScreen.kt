@@ -789,6 +789,7 @@ private fun StatusRail(
             )
             com.tachibanalabs.accela.ui.state.HubcapStatus.CHECKING -> Triple(extra.warning, tr("checking…", "verificando…"), "health + stats")
             com.tachibanalabs.accela.ui.state.HubcapStatus.OFFLINE -> Triple(palette.error, "offline", tr("check the network", "verifique a rede"))
+            com.tachibanalabs.accela.ui.state.HubcapStatus.KEY_REFUSED -> Triple(palette.error, tr("key refused", "chave recusada"), tr("check it in Settings", "confira em Ajustes"))
             com.tachibanalabs.accela.ui.state.HubcapStatus.CLOUDFLARE -> Triple(extra.warning, tr("verification", "verificação"), "Cloudflare")
             com.tachibanalabs.accela.ui.state.HubcapStatus.NO_KEY -> Triple(extra.dimText, tr("no key", "sem chave"), tr("set it up in Settings", "configure em Ajustes"))
             com.tachibanalabs.accela.ui.state.HubcapStatus.UNKNOWN -> Triple(extra.dimText, "Hubcap", tr("tap to set up", "toque para configurar"))

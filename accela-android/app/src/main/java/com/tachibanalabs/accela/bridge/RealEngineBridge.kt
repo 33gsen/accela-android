@@ -25,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -46,7 +47,7 @@ import java.time.Instant
  *   transmitindo os eventos do motor (`PHASE/PROGRESS/LOG/DONE/FAILED`) como [EngineEvent];
  *   grava `<destino>/.accela/meta.json` para a Biblioteca (atualizações mesclam com o meta atual).
  * - `appInfo()` / `listZip()`: comandos JSON `accela info` (dados públicos da Steam) e `accela list`.
- * - Sem root: `ACCELA_MODE=proot` (default seguro). `cancel()` mata o processo em execução.
+ * - Sem root: `ACCELA_MODE=proot` (default seguro). `cancel()` mata o motor inteiro ([EngineProcesses]).
  */
 class RealEngineBridge(
     private val appContext: Context,
@@ -63,6 +64,12 @@ class RealEngineBridge(
 
     /** Live engine process per job: [cancel] kills exactly that job (never the next queued one). */
     private val processes = java.util.concurrent.ConcurrentHashMap<String, Process>()
+
+    /**
+     * One job at a time, cleanup included: the next one may be the same game, and must not start
+     * while the cancelled one still holds its files or is removing its folder.
+     */
+    private val runLock = Mutex()
 
     private val logsDir: File = File(appContext.filesDir, "logs").apply { mkdirs() }
 
@@ -136,6 +143,7 @@ class RealEngineBridge(
 
     override fun run(job: QueueJob, settings: AppSettings, nextJobName: String?): Flow<EngineEvent> = flow {
         val startedAt = System.currentTimeMillis()
+        runLock.lock()
         try {
             if (!assets.isCurrent()) {
                 emit(EngineEvent.Phase(JobPhase.LENDO_ZIP, null, tr("Preparing the engine (first run)…", "Preparando o motor (primeiro uso)…")))
@@ -278,6 +286,8 @@ class RealEngineBridge(
                 ),
             )
 
+            EngineProcesses.stopLeftovers()
+            EngineDns.refresh(appContext, eng)
             val proc = ProcessBuilder(listOf(File(eng, "accela").absolutePath) + args)
                 .directory(eng)
                 .apply {
@@ -463,6 +473,7 @@ class RealEngineBridge(
                                     code = payload?.stringOf("code"),
                                     title = payload?.stringOf("title"),
                                     message = payload?.stringOf("message") ?: line.takeLast(300),
+                                    details = payload?.get("details") as? JsonObject,
                                 )
                                 emit(
                                     EngineEvent.Failed(
@@ -496,12 +507,8 @@ class RealEngineBridge(
             } finally {
                 if (currentProcess === proc) currentProcess = null
                 processes.remove(job.id, proc)
-                runCatching { if (proc.isAlive) proc.destroy() }
-                if (!succeeded && !destExisted) {
-                    // Let proot release the tree before removing what this job created.
-                    runCatching { proc.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) }
-                    removePartialGame(destDir, settings.destination)
-                }
+                if (proc.isAlive) EngineProcesses.stop(proc)
+                if (!succeeded && !destExisted) removePartialGame(destDir, settings.destination)
             }
         } catch (c: CancellationException) {
             throw c // never emit after cancellation (flow exception transparency)
@@ -514,11 +521,13 @@ class RealEngineBridge(
                     elapsedMs = System.currentTimeMillis() - startedAt,
                 ),
             )
+        } finally {
+            runLock.unlock()
         }
     }.flowOn(Dispatchers.IO)
 
-    override suspend fun cancel(jobId: String) {
-        runCatching { processes[jobId]?.takeIf { it.isAlive }?.destroy() }
+    override suspend fun cancel(jobId: String) = withContext(Dispatchers.IO) {
+        processes[jobId]?.takeIf { it.isAlive }?.let(EngineProcesses::stop) ?: Unit
     }
 
     /**
@@ -548,6 +557,7 @@ class RealEngineBridge(
 
     private fun runCapture(engineDir: File, args: List<String>, timeoutSeconds: Long = 120): CaptureResult {
         val t0 = System.currentTimeMillis()
+        EngineDns.refresh(appContext, engineDir)
         val proc = ProcessBuilder(listOf(File(engineDir, "accela").absolutePath) + args)
             .directory(engineDir)
             .apply {
@@ -563,7 +573,7 @@ class RealEngineBridge(
         val tErr = Thread { runCatching { proc.errorStream.bufferedReader().use { r -> r.forEachLine { err.appendLine(it) } } } }
         tOut.start(); tErr.start()
         val finished = proc.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)
-        if (!finished) runCatching { proc.destroyForcibly() }
+        if (!finished) EngineProcesses.stop(proc)
         tOut.join(2000); tErr.join(2000)
         return CaptureResult(
             exit = if (finished) proc.exitValue() else -9,

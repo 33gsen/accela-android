@@ -159,7 +159,10 @@ data class LogLine(
 // Hubcap (Fetch Manifest)
 // ---------------------------------------------------------------------------------------------
 
-enum class HubcapStatus { UNKNOWN, CHECKING, ONLINE, OFFLINE, NO_KEY, CLOUDFLARE }
+enum class HubcapStatus { UNKNOWN, CHECKING, ONLINE, OFFLINE, NO_KEY, KEY_REFUSED, CLOUDFLARE }
+
+/** States in which Hubcap can't be used until something changes. */
+private val HubcapTrouble = setOf(HubcapStatus.OFFLINE, HubcapStatus.KEY_REFUSED, HubcapStatus.CLOUDFLARE)
 
 enum class HubcapErrorKind {
     NONE,
@@ -171,6 +174,21 @@ enum class HubcapErrorKind {
     SERVER,
     NETWORK,
     CLOUDFLARE,
+    ;
+
+    /**
+     * What a failed account check says about the connection. The site answering is not the same as
+     * being connected: a refused key used to show as "Online" in Settings while nothing worked.
+     */
+    val accountStatus: HubcapStatus
+        get() = when (this) {
+            UNAUTHORIZED, FORBIDDEN -> HubcapStatus.KEY_REFUSED
+            MISSING_KEY -> HubcapStatus.NO_KEY
+            CLOUDFLARE -> HubcapStatus.CLOUDFLARE
+            RATE_LIMITED -> HubcapStatus.ONLINE
+            NETWORK, SERVER, NOT_FOUND -> HubcapStatus.OFFLINE
+            NONE -> HubcapStatus.UNKNOWN
+        }
 }
 
 enum class SearchSort(private val labelEn: String, private val labelPt: String) {
@@ -460,7 +478,7 @@ data class AppUiState(
             activeJob != null -> StatusTone.ROSE
             homeMode == HomeMode.ERROR -> StatusTone.ERROR
             homeMode == HomeMode.SUCCESS -> StatusTone.SUCCESS
-            hubcap.account.status == HubcapStatus.OFFLINE || hubcap.account.status == HubcapStatus.CLOUDFLARE -> StatusTone.WARNING
+            hubcap.account.status in HubcapTrouble -> StatusTone.WARNING
             else -> if (ready) StatusTone.ROSE else StatusTone.NEUTRAL
         }
 

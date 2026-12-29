@@ -24,5 +24,11 @@ def reset():
     CANCEL_REQUESTED = False
 
 
+def request():
+    """Cancel from inside the engine (e.g. nobody is reading its output any more)."""
+    global CANCEL_REQUESTED
+    CANCEL_REQUESTED = True
+
+
 def requested():
     return CANCEL_REQUESTED
