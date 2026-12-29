@@ -136,7 +136,6 @@ ACCELA has no telemetry, analytics or ads. The Hubcap key stays on the device an
 
 - **ACCELA / Enter The Wired** — the desktop project this Android port is based on.
 - **fauux** ([fauux.neocities.org](https://fauux.neocities.org/)) — Wired art, Lain GIFs, the portrait on the cover, and the eye that inspired ACCELA. **Serial Experiments Lain** — characters and art belong to their respective creators.
-- **AYN Thor 3D model by NZVengeance** — [open](https://www.printables.com/model/1964696-ayn-thor-open-cad-model-and-stl-at-120deg-150deg-a) and [closed](https://www.printables.com/model/1964693-ayn-thor-closed-cad-model-stl-and-3d-scan), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Modified: materials, lighting and compositing. The licence covers the model, not AYN's name or logo; ACCELA is unofficial and not endorsed by AYN.
 - **EmuReady** ([emuready.com](https://www.emuready.com)) — compatibility reports and runner configurations; GPL-3.0-or-later.
 - **Obtainium** ([ImranR98/Obtainium](https://github.com/ImranR98/Obtainium)) — optional updater; badge and icon by its project.
 - **Open-source components** — [DepotDownloaderMod](https://github.com/lunaeves/DepotDownloaderMod), [SteamKit2](https://github.com/SteamRE/SteamKit), [Steamless](https://github.com/atom0s/Steamless), [Goldberg](https://gitlab.com/Mr_Goldberg/goldberg_emulator), [proot](https://github.com/termux/proot), the [.NET runtime](https://github.com/dotnet/runtime) and the app libraries. Licences are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

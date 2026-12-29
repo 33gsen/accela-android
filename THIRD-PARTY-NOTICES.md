@@ -64,7 +64,7 @@ EPL-1.0 for JUnit).
 
 The README cover uses **Instrument Sans** under the SIL Open Font License 1.1 (https://fonts.google.com/).
 **Instrument Serif** is also SIL OFL and is used in the project's presentation material. Sources for the
-real captures, NZVengeance render, game art and type used in those assets are listed in
+real captures, game art and type used in those assets are listed in
 [`ASSETS.md`](ASSETS.md).
 
 ## Data, services and marks
@@ -82,9 +82,7 @@ real captures, NZVengeance render, game art and type used in those assets are li
   Lite, BannerHub or DroidDeck to open a game they support. It does not change their data.
 - **Steam / Valve** — Steam is a trademark of Valve Corporation. ACCELA is an unofficial community
   port, not affiliated with Valve or Steam; games are not included.
-- **AYN Thor** — a trademark of AYN. ACCELA is not endorsed by AYN. The AYN Thor 3D model used for
-  presentation images is by **NZVengeance**, CC BY 4.0, modified (materials, lighting,
-  compositing); see [`ASSETS.md`](ASSETS.md).
+- **AYN Thor** — a trademark of AYN. ACCELA is not endorsed by AYN.
 - **fauux / Serial Experiments Lain** — Lain/Wired artwork and GIFs by fauux (https://fauux.neocities.org/);
   Serial Experiments Lain characters and art belong to their respective creators. The artwork, including
   the cover frame, is used with credit and is not licensed under ACCELA's GPL-3.0.
