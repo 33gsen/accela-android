@@ -1,156 +1,114 @@
 <p align="center">
-  <img src="assets/readme/icon.png" width="88" alt="ACCELA icon" />
+  <a href="https://acceladroid.com"><img src="assets/readme/thor.webp" width="560" alt="ACCELA running on both screens of an AYN Thor" /></a>
 </p>
 <p align="center">
-  <img src="assets/readme/hero-banner.png" alt="ACCELA cover: Lain drawn in light stripes, with the ACCELA wordmark" width="100%" />
+  <img src="assets/readme/wordmark.png" width="330" alt="ACCELA" />
 </p>
+<p align="center">PC games on Android</p>
 <p align="center">
-  <a href="https://github.com/33gsen/accela-android/releases"><img src="https://img.shields.io/github/v/release/33gsen/accela-android?style=for-the-badge&labelColor=140d11&color=E39AB0&logo=github&logoColor=F3D9E1" alt="Latest release" /></a>
-  <a href="https://github.com/33gsen/accela-android/releases"><img src="https://img.shields.io/github/downloads/33gsen/accela-android/total?style=for-the-badge&labelColor=140d11&color=E39AB0" alt="Downloads" /></a>
-  <a href="https://discord.gg/8rCCzYytn"><img src="https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?style=for-the-badge&labelColor=140d11&logo=discord&logoColor=F3D9E1" alt="Join the ACCELA Discord" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-E39AB0?style=for-the-badge&labelColor=140d11" alt="GPL-3.0" /></a>
-  <img src="https://img.shields.io/badge/Android%208%2B-arm64-E39AB0?style=for-the-badge&labelColor=140d11&logo=android&logoColor=F3D9E1" alt="Android 8+ · arm64" />
-  <img src="https://img.shields.io/badge/AYN%20Thor-Companion-E39AB0?style=for-the-badge&labelColor=140d11" alt="AYN Thor Companion" />
-</p>
-<p align="center">
-  <a href="#what-is-accela">What is ACCELA</a> ·
-  <a href="#screenshots">Screenshots</a> ·
-  <a href="#two-screens">Two screens</a> ·
-  <a href="#community">Community</a> ·
-  <a href="#download">Download</a> ·
-  <a href="#credits">Credits</a>
+  <a href="https://github.com/33gsen/accela-android/releases/latest">Download</a> &nbsp;·&nbsp;
+  <a href="https://acceladroid.com">Try it in your browser</a> &nbsp;·&nbsp;
+  <a href="https://discord.gg/pZRAnsqAKp">Discord</a>
 </p>
 
----
+ACCELA searches for PC games, downloads them and keeps them in a library on your Android phone or handheld. When a game is ready, it opens in GameNative, GameHub or DroidDeck.
 
-## What is ACCELA
+Games aren't included. You search with your own Hubcap key or open a .zip you already have.
 
-ACCELA is an Android app for PC games. You can search for a game, download it, keep installed games in a library, and see each game's size, build number and build date. Games can stay in internal storage or on an SD card. It can check for newer builds and update a game in place. On the AYN Thor, the second display shows a Companion that follows the game on the main screen.
-
-It's a community-built port of the ACCELA desktop project (Enter The Wired). The app is an APK you install yourself. The interface is Material 3 Expressive, with a dark theme and rose accents by default and Material You as an option. It runs in English and Portuguese.
-
-> ACCELA is early in development. It's an experimental project maintained by one person, so expect rough edges and changes between releases.
-
----
-
-## Screenshots
-
-Screenshots from the app on a Galaxy S25+.
+> ACCELA is early in development and maintained by one person, so expect rough edges and changes between releases.
 
 <p align="center">
-  <img src="assets/readme/phone-home.png" width="31%" alt="Home" />
-  <img src="assets/readme/phone-search.png" width="31%" alt="Search results" />
-  <img src="assets/readme/phone-focus.png" width="31%" alt="Hollow Knight game page" />
-</p>
-<p align="center">
-  <sub><b>Home</b> · <b>Search</b> · <b>Game page</b></sub>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/road-dark.webp" />
+    <img src="assets/readme/road-light.webp" width="100%" alt="An AYN Thor searches for a game and downloads it, then turns into a phone" />
+  </picture>
 </p>
 
-<p align="center">
-  <img src="assets/readme/phone-community.png" width="31%" alt="Community verdict on Hollow Knight" />
-  <img src="assets/readme/phone-community-sheet.png" width="31%" alt="All community reports" />
-  <img src="assets/readme/phone-gamenative-config.png" width="31%" alt="GameNative configuration from a report" />
-</p>
-<p align="center">
-  <sub><b>Community</b> · <b>Reports</b> · <b>GameNative configuration</b></sub>
-</p>
-
----
-
-## Two screens
-
-The AYN Thor has two displays, and ACCELA uses both. The main screen shows the app as it is on a phone. The second screen is the Companion: it follows the game you have open on the main screen and can open its reports without leaving the game.
-
-<p align="center">
-  <img src="assets/readme/thor-main-library.jpg" width="61%" alt="Thor main screen: Library" />
-  <img src="assets/readme/thor-companion-idle.jpg" width="36%" alt="Thor Companion: idle" />
-</p>
-<p align="center">
-  <sub>Library on the main screen, Companion idle.</sub>
-</p>
-
----
-
-## Community
-
-Join the [ACCELA Discord](https://discord.gg/8rCCzYytn) for questions, bug reports and release news.
-
-Compatibility reports and runner configurations come from [EmuReady](https://www.emuready.com). ACCELA shows them on the game page, read-only. Reports are user-submitted, so they may be missing or out of date.
-
-- Only runners for PC games are shown; console emulators are left out.
-- Reports for your exact device appear first, then reports for its chip. You can filter them by runner.
-- A report shows the author's notes, the verdict, FPS when the reporter entered one, resolution, driver, votes and date. The “See all reports” button opens the full list.
-- For GameNative reports, you can view and copy the configuration. With a registered game and GameNative 1.3.0 or newer, “Open with this config” sends it to GameNative for one run. It may ignore some settings.
-
-<p align="center">
-  <sub>Reports and configurations are © their authors · data by <a href="https://www.emuready.com">EmuReady</a> (GPL-3.0-or-later)</sub>
-</p>
-
----
+- Search by name. On the AYN Thor, the second screen follows the game you have open.
+- Download to internal storage or an SD card. You can stop halfway and continue later.
+- Update a game in place when a newer build comes out.
 
 ## Download
 
-> GitHub Releases and Obtainium are the only official sources. ACCELA is not on Google Play, and copies from other sites are not verified.
-
-### GitHub Releases
-
-Every release is one signed APK.
+Get the APK from [GitHub Releases](https://github.com/33gsen/accela-android/releases/latest), or let [Obtainium](https://github.com/ImranR98/Obtainium) keep it updated. Those are the only official sources; ACCELA isn't on Google Play.
 
 <p align="center">
-  <a href="https://github.com/33gsen/accela-android/releases/latest/download/Accela.apk"><b>Download Accela.apk</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/33gsen/accela-android/releases">All releases</a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/33gsen/accela-android/releases/latest/download/SHA256SUMS">SHA256SUMS</a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/33gsen/accela-android"><img src="assets/readme/obtainium-badge.png" height="56" alt="Get it on Obtainium" /></a>
 </p>
 
-Release history and notes: [CHANGELOG.md](CHANGELOG.md).
+You need Android 8 or newer on an arm64 device. ACCELA is tested on a Galaxy S25+ and an AYN Thor.
 
-### Obtainium
+<details>
+<summary><b>Before you install</b></summary>
+<br />
 
-<p align="center">
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/33gsen/accela-android"><img src="assets/readme/obtainium-badge.png" height="64" alt="Get it on Obtainium" /></a>
-</p>
+- Search and downloads need your own Hubcap key (Settings → Account). Local `.zip` files work without it.
+- ACCELA isn't a store. You are responsible for what you download.
+- GameNative, GameHub and DroidDeck are optional, and ACCELA uses whichever you have installed. With the Play Store GameHub it can only open the app, not start a game in it.
+- Games can take several GB. You can pick an SD card as the games folder in Settings.
+- To add ACCELA to Obtainium by hand, choose **Add App** and paste `https://github.com/33gsen/accela-android`.
+- Each release has a [SHA256SUMS](https://github.com/33gsen/accela-android/releases/latest/download/SHA256SUMS) file. Past changes are in the [changelog](CHANGELOG.md).
 
-1. Install [Obtainium](https://github.com/ImranR98/Obtainium) if you don't have it.
-2. Tap the badge above, or open Obtainium, choose **Add App** and paste `https://github.com/33gsen/accela-android`.
-3. Obtainium will pick up new releases from GitHub Releases.
+</details>
 
-### Before you install
+<details>
+<summary><b>Community reports</b></summary>
+<br />
 
-- **Android 8.0+ (API 26), arm64-v8a.** Tested on a Galaxy S25+ and an AYN Thor; other modern arm64 devices may work.
-- **Hubcap key:** your own key unlocks search and downloads (Settings → Account). Local `.zip` files work without it.
-- **Games are not included.** ACCELA isn't a store; you are responsible for what you download.
-- **GameNative, GameHub and DroidDeck are optional.** ACCELA can open a game in whichever of them you have installed. GameNative is the only one that applies a report's configuration. With the Play Store GameHub, ACCELA can only open the app, not start a game in it.
-- **Internet** is needed for search, downloads and community data. Games can take several GB of storage; you can choose an SD card as the games folder in Settings.
+The game page shows compatibility reports from [EmuReady](https://www.emuready.com), read-only. People submit them, so they may be missing or out of date.
 
----
+- Only runners for PC games are shown. Reports for your exact device come first, then reports for its chip.
+- A report has the author's notes, verdict, resolution, driver, votes and date, plus FPS when the author entered it.
+- You can view and copy the configuration in a GameNative report. With a registered game and GameNative 1.3.0 or newer, "Open with this config" sends it to GameNative for one run. It may ignore some settings.
 
-## Privacy
+Reports and configurations are © their authors. Data by EmuReady (GPL-3.0-or-later).
 
-ACCELA has no telemetry, analytics or ads. The Hubcap key stays on the device and is sent only in the Hubcap request it authorizes. Community data is on by default in Settings → About; while it is on, ACCELA sends only the game ID and your device's brand and model to EmuReady. Turning it off stops those requests and erases saved reports. There is no ACCELA account.
+</details>
 
----
+<details>
+<summary><b>Privacy</b></summary>
+<br />
 
-## Credits
+ACCELA has no telemetry, analytics, ads or accounts. The Hubcap key stays on the device and is sent only in the Hubcap requests it authorizes.
 
-- **ACCELA / Enter The Wired** — the desktop project this Android port is based on.
-- **fauux** ([fauux.neocities.org](https://fauux.neocities.org/)) — Wired art, Lain GIFs, the portrait on the cover, and the eye that inspired ACCELA. **Serial Experiments Lain** — characters and art belong to their respective creators.
-- **EmuReady** ([emuready.com](https://www.emuready.com)) — compatibility reports and runner configurations; GPL-3.0-or-later.
-- **Obtainium** ([ImranR98/Obtainium](https://github.com/ImranR98/Obtainium)) — optional updater; badge and icon by its project.
-- **Open-source components** — [DepotDownloaderMod](https://github.com/lunaeves/DepotDownloaderMod), [SteamKit2](https://github.com/SteamRE/SteamKit), [Steamless](https://github.com/atom0s/Steamless), [Goldberg](https://gitlab.com/Mr_Goldberg/goldberg_emulator), [proot](https://github.com/termux/proot), the [.NET runtime](https://github.com/dotnet/runtime) and the app libraries. Licences are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-- **Type** — Instrument Serif, Instrument Sans and JetBrains Mono are SIL OFL. Instrument Sans is used on the cover; JetBrains Mono is bundled in the app.
+Community data is on by default (Settings → About). While it is on, ACCELA sends the game ID and your device's brand and model to EmuReady, and nothing else. Turning it off stops those requests and erases saved reports.
+
+</details>
+
+<details>
+<summary><b>Credits</b></summary>
+<br />
+
+- **ACCELA / Enter The Wired**: the desktop project this Android port is based on.
+- **fauux** ([fauux.neocities.org](https://fauux.neocities.org/)): Wired art, Lain GIFs and the eye that inspired ACCELA. **Serial Experiments Lain** characters and art belong to their respective creators.
+- **EmuReady** ([emuready.com](https://www.emuready.com)): compatibility reports and runner configurations, GPL-3.0-or-later.
+- **Obtainium** ([ImranR98/Obtainium](https://github.com/ImranR98/Obtainium)): optional updater. The badge is by its project.
+- **Open-source components**: [DepotDownloaderMod](https://github.com/lunaeves/DepotDownloaderMod), [SteamKit2](https://github.com/SteamRE/SteamKit), [Steamless](https://github.com/atom0s/Steamless), [Goldberg](https://gitlab.com/Mr_Goldberg/goldberg_emulator), [proot](https://github.com/termux/proot), the [.NET runtime](https://github.com/dotnet/runtime) and the app libraries. Licences are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 Image sources and licences: [ASSETS.md](ASSETS.md).
 
+</details>
+
+## Community
+
 <p align="center">
-  <img src="assets/readme/lain.gif" width="104" alt="" />
+  <a href="https://discord.gg/pZRAnsqAKp"><img src="assets/readme/discord.webp" width="220" alt="Discord" /></a>
+</p>
+<p align="center">
+  <a href="https://discord.gg/pZRAnsqAKp"><b>Join the ACCELA Discord</b></a>
   <br />
-  <sub><i>Present day. Present time.</i></sub>
+  Bugs, questions and ideas go here.
 </p>
 
----
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/shut-dark.webp" />
+    <img src="assets/readme/shut-light.webp" width="420" alt="The AYN Thor closes" />
+  </picture>
+  <br />
+  <sub>close the world, open the nExt</sub>
+</p>
 
-## License
-
-[GPL-3.0](LICENSE). ACCELA Android is an unofficial community port; ACCELA / Enter The Wired belong to the ACCELA desktop project. Not affiliated with Valve, Steam, Hubcap or AYN. fauux / Serial Experiments Lain artwork belongs to its authors.
+<p align="center">
+  <sub><a href="LICENSE">GPL-3.0</a>. An unofficial community port, not affiliated with Valve, Steam, Hubcap or AYN.</sub>
+</p>

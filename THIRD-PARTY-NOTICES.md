@@ -62,10 +62,7 @@ EPL-1.0 for JUnit).
 
 ## Presentation assets
 
-The README cover uses **Instrument Sans** under the SIL Open Font License 1.1 (https://fonts.google.com/).
-**Instrument Serif** is also SIL OFL and is used in the project's presentation material. Sources for the
-real captures, game art and type used in those assets are listed in
-[`ASSETS.md`](ASSETS.md).
+Sources and credits for the README images are listed in [`ASSETS.md`](ASSETS.md).
 
 ## Data, services and marks
 
