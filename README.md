@@ -11,7 +11,7 @@
   <a href="https://discord.gg/pZRAnsqAKp">Discord</a>
 </p>
 
-ACCELA searches for PC games, downloads them and keeps them in a library on your Android phone or handheld. When a game is ready, it opens in GameNative, GameHub or DroidDeck.
+ACCELA searches for PC games, downloads them and keeps them in a library on your Android phone or handheld. When a game is ready, it opens in GameNative, GameHub or DroidDeck. If the game has an Android version made by the community, ACCELA can set that up instead.
 
 Games aren't included. You search with your own Hubcap key or open a .zip you already have.
 
@@ -27,6 +27,17 @@ Games aren't included. You search with your own Hubcap key or open a .zip you al
 - Search by name. On the AYN Thor, the second screen follows the game you have open.
 - Download to internal storage or an SD card. You can stop halfway and continue later.
 - Update a game in place when a newer build comes out.
+- Choose between the PC version and the Android one when a game has both.
+
+## Android versions
+
+Fans have ported some PC games to Android. These ports run as normal apps, without a PC runner, but most need the files of the original game. ACCELA downloads the game and the port together, prepares the files and hands the app to Android's installer.
+
+The list has 143 games, including Balatro, Celeste, Fallout, Half-Life, Hollow Knight, RimWorld, Slay the Spire and Stardew Valley. In the search results, a small robot marks the games that have a port, and switching from PC to Android shows only those. When a game has more than one port, ACCELA shows how they differ and which one suits your device best.
+
+Some ports need a console ROM, a GOG copy or a Steam account that owns the game. ACCELA can't provide those, and the game's page says so before you download.
+
+Each port belongs to its own project and is downloaded from that project's GitHub releases.
 
 ## Download
 
@@ -44,6 +55,7 @@ You need Android 8 or newer on an arm64 device. ACCELA is tested on a Galaxy S25
 
 - Search and downloads need your own Hubcap key (Settings → Account). Local `.zip` files work without it.
 - ACCELA isn't a store. You are responsible for what you download.
+- Android versions are separate apps by other developers. ACCELA checks each app's signature before installing it, but it doesn't review the app itself. Report problems inside the game to its project.
 - GameNative, GameHub and DroidDeck are optional, and ACCELA uses whichever you have installed. With the Play Store GameHub it can only open the app, not start a game in it.
 - Games can take several GB. You can pick an SD card as the games folder in Settings.
 - To add ACCELA to Obtainium by hand, choose **Add App** and paste `https://github.com/33gsen/accela-android`.
@@ -71,7 +83,9 @@ Reports and configurations are © their authors. Data by EmuReady (GPL-3.0-or-la
 
 ACCELA has no telemetry, analytics, ads or accounts. The Hubcap key stays on the device and is sent only in the Hubcap requests it authorizes.
 
-Community data is on by default (Settings → About). While it is on, ACCELA sends the game ID and your device's brand and model to EmuReady, and nothing else. Turning it off stops those requests and erases saved reports.
+Community data is on by default (Settings → About). While it is on, ACCELA sends game IDs and your device's brand and model to EmuReady, and nothing else. Turning it off stops those requests and erases saved reports.
+
+Home reads Steam's public game lists. ACCELA also asks GitHub for its own updates, the list of Android versions and new releases of the ones you install or open. None of these requests carries an account or a device ID.
 
 </details>
 

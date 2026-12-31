@@ -2,8 +2,10 @@ package com.tachibanalabs.accela.ui.library
 
 import com.tachibanalabs.accela.ui.i18n.AppLanguage
 import com.tachibanalabs.accela.ui.i18n.AppText
+import com.tachibanalabs.accela.ui.ports.AndroidCopy
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -54,14 +56,14 @@ class LibraryStatusTest {
     @Test
     fun labelsInBothLanguages() {
         assertEquals(
-            listOf("Applying…", "Removing…", "Deleting…", "Downloading…", "Updating…", "Preparing…", "Cleaning up…", "Incomplete", "No compatibility", "Ready", "Not ready yet"),
+            listOf("Applying…", "Removing…", "Deleting…", "Downloading…", "Updating…", "Preparing…", "Cleaning up…", "Incomplete", "No compatibility", "One step left", "Ready", "Not ready yet"),
             LibraryStatus.entries.map { it.label },
         )
         assertEquals(LibraryFilter.NO_GOLDBERG.label, LibraryStatus.NO_COMPATIBILITY.label)
 
         AppText.setLanguageForTest(AppLanguage.PT_BR)
         assertEquals(
-            listOf("Aplicando…", "Removendo…", "Excluindo…", "Baixando…", "Atualizando…", "Preparando…", "Limpando…", "Incompleto", "Sem compatibilidade", "Pronto", "Ainda não está pronto"),
+            listOf("Aplicando…", "Removendo…", "Excluindo…", "Baixando…", "Atualizando…", "Preparando…", "Limpando…", "Incompleto", "Sem compatibilidade", "Falta um passo", "Pronto", "Ainda não está pronto"),
             LibraryStatus.entries.map { it.label },
         )
         assertEquals(LibraryFilter.NO_GOLDBERG.label, LibraryStatus.NO_COMPATIBILITY.label)
@@ -70,13 +72,13 @@ class LibraryStatusTest {
     @Test
     fun detailLabelsInBothLanguages() {
         assertEquals(
-            listOf("Applying…", "Removing…", "Deleting…", "Downloading…", "Updating…", "Preparing…", "Cleaning up…", "Incomplete download", "No compatibility", "Ready to play", "Not ready yet"),
+            listOf("Applying…", "Removing…", "Deleting…", "Downloading…", "Updating…", "Preparing…", "Cleaning up…", "Incomplete download", "No compatibility", "One step left", "Ready to play", "Not ready yet"),
             LibraryStatus.entries.map { it.detailLabel },
         )
 
         AppText.setLanguageForTest(AppLanguage.PT_BR)
         assertEquals(
-            listOf("Aplicando…", "Removendo…", "Excluindo…", "Baixando…", "Atualizando…", "Preparando…", "Limpando…", "Download incompleto", "Sem compatibilidade", "Pronto para jogar", "Ainda não está pronto"),
+            listOf("Aplicando…", "Removendo…", "Excluindo…", "Baixando…", "Atualizando…", "Preparando…", "Limpando…", "Download incompleto", "Sem compatibilidade", "Falta um passo", "Pronto para jogar", "Ainda não está pronto"),
             LibraryStatus.entries.map { it.detailLabel },
         )
     }
@@ -111,5 +113,13 @@ class LibraryStatusTest {
         assertEquals("Downloading…", LibraryStatus.DOWNLOADING.labelFor(game.copy(download = null)))
         AppText.setLanguageForTest(AppLanguage.PT_BR)
         assertEquals("Atualizando… 42%", LibraryStatus.UPDATING.labelFor(game))
+    }
+
+    @Test
+    fun `the button that opens a game always has its words`() {
+        val game = LibraryGameUi(id = "g", name = "Game", path = "/g", goldberg = true, ready = true)
+        assertTrue(openText(game, null).isNotBlank())
+        assertTrue(openText(game, listOf("GameNative")).isNotBlank())
+        assertTrue(openText(game.copy(android = AndroidCopy.UNFINISHED), null).isNotBlank())
     }
 }

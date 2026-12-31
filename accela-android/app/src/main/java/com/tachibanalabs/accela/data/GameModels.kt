@@ -54,7 +54,8 @@ fun buildGameNativeRunUri(appId: Int, source: String): String =
  *
  * Chaves canônicas escritas: `appid`, `name`, `header_url`, `depots`, `manifests`, `buildid`,
  * `goldberg`, `steamless`, `size`, `installed_at`, `updated_at`, `source`, `zip_name`,
- * `available_depots` (ids que o zip oferecia; ver [GameUpdatePolicy]).
+ * `available_depots` (ids que o zip oferecia; ver [GameUpdatePolicy]), `system` (só quando a cópia não
+ * é a de Windows), `port` e `prepared` (versões de Android; ver `data/ports`).
  * A leitura aceita `app_id`/`appId`, `headerUrl`, `build_id`, `total_size`, `installedAt`, etc.
  */
 data class GameMeta(
@@ -76,6 +77,11 @@ data class GameMeta(
     val zipName: String? = null,
     /** Depots que o zip do Hubcap oferecia na instalação/atualização (vazio em metas antigos). */
     val availableDepots: List<String> = emptyList(),
+    val system: GameSystem = GameSystem.WINDOWS,
+    /** Versão de Android para a qual a cópia foi baixada. */
+    val port: String? = null,
+    /** Versões de Android com os arquivos já feitos a partir desta pasta → build usado. */
+    val prepared: Map<String, String> = emptyMap(),
 )
 
 /** Codec JSON tolerante de `<jogo>/.accela/meta.json`. */
@@ -153,6 +159,10 @@ object GameMetaCodec {
             zipName = firstString(obj, "zip_name", "zipName", "zip", "archive")?.trim()?.takeIf { it.isNotEmpty() },
             availableDepots = (obj["available_depots"] as? JsonArray).orEmpty()
                 .mapNotNull { (it as? JsonPrimitive)?.content?.trim()?.takeIf { id -> id.isNotEmpty() } },
+            system = GameSystem.of(firstString(obj, "system")) ?: GameSystem.WINDOWS,
+            port = firstString(obj, "port")?.trim(),
+            prepared = (obj["prepared"] as? JsonObject).orEmpty()
+                .mapNotNull { (repo, build) -> (build as? JsonPrimitive)?.let { repo to it.content } }.toMap(),
         )
     }
 
@@ -197,6 +207,9 @@ object GameMetaCodec {
             if (meta.availableDepots.isNotEmpty()) {
                 put("available_depots", buildJsonArray { meta.availableDepots.forEach { add(JsonPrimitive(it)) } })
             }
+            if (meta.system != GameSystem.WINDOWS) put("system", meta.system.id)
+            meta.port?.let { put("port", it) }
+            if (meta.prepared.isNotEmpty()) put("prepared", buildJsonObject { meta.prepared.forEach { (repo, build) -> put(repo, build) } })
         }
         return prettyJson.encodeToString(JsonElement.serializer(), obj)
     }

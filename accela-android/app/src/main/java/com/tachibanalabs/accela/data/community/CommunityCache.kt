@@ -40,7 +40,7 @@ class CommunityCache(private val dir: File, private val maxFiles: Int = 80) {
             }
             val files = dir.listFiles { f -> f.name.endsWith(".json") }.orEmpty()
             if (files.size > maxFiles) {
-                files.filter { it != target && it.name != "$DEVICE.json" }.sortedBy { it.lastModified() }.take(files.size - maxFiles).forEach { it.delete() }
+                files.filter { it != target && it.nameWithoutExtension !in KEPT }.sortedBy { it.lastModified() }.take(files.size - maxFiles).forEach { it.delete() }
             }
         }
     }
@@ -53,8 +53,14 @@ class CommunityCache(private val dir: File, private val maxFiles: Int = 80) {
     private fun file(key: String) = File(dir, key.filter { it.isLetterOrDigit() || it == '-' }.take(80) + ".json")
 
     companion object {
-        /** This device's entry: every game depends on it, so it is never pruned. */
+        /** This device's entry: every game depends on it. */
         const val DEVICE = "device"
+
+        /** How the games of Home's shelves run. */
+        const val RATINGS = "ratings"
+
+        /** One of each for the whole app: never pruned. */
+        private val KEPT = setOf(DEVICE, RATINGS)
         private const val SCHEMA = 1
     }
 }

@@ -1,0 +1,2474 @@
+[
+ {
+  "appid": 2334730,
+  "game": "Death Must Die",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 273570,
+  "game": "Descent",
+  "name": "Descent",
+  "repo": "wootbeer/Descent-Android",
+  "needs": "windows",
+  "package": "wootbeer.descent",
+  "signer": "baf6e9abdf09db2c31b2a157cbe581c9eb8f390890dbc3e96634ac4eae9dab71",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 13600,
+  "game": "Prince of Persia: The Sands of Time",
+  "name": "Sands of Time for Android",
+  "repo": "Cleverdee/pop-sot-android",
+  "needs": "windows",
+  "package": "com.cleverdee.popsot",
+  "signer": "767a8f936663a9a2e5532a47c3cae9fc50d68b9fb39a42e5a8435e4fca40c2f5",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "Made from the PC game",
+   "pt": "Feita a partir do jogo de PC"
+  }
+ },
+ {
+  "appid": 113200,
+  "game": "The Binding of Isaac",
+  "name": "Isaac Recomp",
+  "repo": "whylurking/IsaacRecomp",
+  "needs": "windows",
+  "package": "io.github.isaacrecomp",
+  "signer": "572c376c3742dad847f970947e9ec75635f6338489bdd8adf27b54f27d42bed1",
+  "take": {
+   "as": "place",
+   "to": "IsaacRecomp",
+   "what": [
+    "Isaac.exe"
+   ]
+  }
+ },
+ {
+  "appid": 371970,
+  "game": "Barony",
+  "name": "Barony",
+  "repo": "DifferentNet/barony-android-port",
+  "needs": "page",
+  "package": "com.zhdan.baronyport",
+  "signer": "5e3c7fb2a82ff36dc1c89260af5dd1b92fd3b868d6c1daf7cd4221ef09255de1"
+ },
+ {
+  "appid": 457140,
+  "game": "Oxygen Not Included",
+  "name": "Oxygen Not Included",
+  "repo": "udarmolota/OxyDroid",
+  "needs": "linux",
+  "package": "com.oxydroid",
+  "signer": "f85a437a5090fb84b9eb2a4cbff5abc07e4d3ba2d5c4be0259636f3a624ed2c6",
+  "take": {
+   "as": "zip",
+   "what": [
+    "**"
+   ]
+  }
+ },
+ {
+  "appid": 2270,
+  "game": "Wolfenstein 3D",
+  "name": "Wolfenstein 3D",
+  "repo": "CanavarIT/WOlfhound3D",
+  "needs": "windows",
+  "package": "com.wolfhound.canavar",
+  "signer": "dea3831490821c32f3630e4c3893c8eb6d860b3b3dff5819900de8b8c1638353",
+  "take": {
+   "as": "hand",
+   "to": "Android/data/com.wolfhound.canavar/files"
+  }
+ },
+ {
+  "appid": 4705510,
+  "game": "Happy Wheels",
+  "name": "Happy Wheels",
+  "repo": "officialmelon/OpenWheels",
+  "needs": "own:mobile",
+  "package": "org.openwheels.game",
+  "signer": "f17c0e138de70480ca3189396062ef02386188a04b25f69ccf800eb7666518ff"
+ },
+ {
+  "appid": 282030,
+  "game": "Carmageddon 2",
+  "name": "Carpocalypse 2",
+  "repo": "Link4Electronics/Carpocalypse2",
+  "needs": "windows",
+  "package": "com.carpocalypse2.game",
+  "signer": "3f380e7775cbb70ec015dbf794b41615f5f0cefa212056abd0c4081601333a67",
+  "take": {
+   "as": "hand",
+   "to": "Android/data/com.carpocalypse2.game/files/DATA",
+   "what": [
+    "DATA/**"
+   ]
+  }
+ },
+ {
+  "appid": 38410,
+  "game": "Fallout 2",
+  "name": "Fallout 2 CE Mobile",
+  "repo": "imbaner/fallout2-ce-mobile",
+  "needs": "windows",
+  "package": "io.github.imbaner.fallout2ce",
+  "signer": "2e03c9dba185e898e1a58344582b00bd3610bd0bd6960984b8eb008c3f959808",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "Every screen redone for touch",
+   "pt": "Todas as telas refeitas para o toque"
+  }
+ },
+ {
+  "appid": 1285670,
+  "game": "Post Void",
+  "name": "Post Void",
+  "repo": "SanGraphic/PostVoidMobile",
+  "needs": "windows",
+  "package": "com.postvoid.port",
+  "signer": "f7d801e5e8368d373cc15dbab21238afdd41dd5b469ac6fea659d0bcd8c650b4",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 504230,
+  "game": "Celeste",
+  "name": "Celeste",
+  "repo": "BelmanteGu/CelesteAndroid",
+  "needs": "linux",
+  "package": "org.celesteandroid.celeste",
+  "signer": "c9553e108711588758879c00b25f8145885f7b5df397aacb735a919032c30dd2",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 577990,
+  "game": "Ignition",
+  "name": "Ignition",
+  "repo": "xesf/ignition",
+  "needs": "windows",
+  "package": "io.github.xesf.ignition",
+  "signer": "d22ccca85d105a38a7c3373379166c42e34f47bb7f4bef0cb8fbc10912f54b9b",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 21000,
+  "game": "LEGO Batman: The Videogame",
+  "name": "LEGO Batman: The Videogame",
+  "repo": "ttom795/LBM_Android",
+  "needs": "windows",
+  "package": "com.tj.legobatman",
+  "signer": "1dcdf64ffae9e5790d94aca49335f44a2734add8e085e9c08662710a7594f3d8",
+  "take": {
+   "as": "folder"
+  },
+  "clean": true
+ },
+ {
+  "appid": 749140,
+  "game": "Prehistorik 2",
+  "name": "Prehistorik 2 Port",
+  "repo": "missingno7/pre2_port",
+  "needs": "windows",
+  "package": "org.pre2port.pre2",
+  "signer": "e03a25dbc07e575a03f2b22a7348913b15976173c36e04d0fa4a58173566076b",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 370940,
+  "game": "Demons with Shotguns",
+  "name": "Demons with Shotguns",
+  "repo": "Juanmote/demons-with-shotguns-android-port",
+  "needs": "windows",
+  "package": "com.juanmote.demonswithshotguns",
+  "signer": "63540735347ab500968e4c059b42f9719a90e3555d110c6d4899a3324e74e438",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 13250,
+  "game": "Unreal",
+  "name": "Unreal",
+  "repo": "Andiweli/Unreal-Android",
+  "needs": "windows",
+  "package": "com.ast.unreal",
+  "signer": "a3810c7ae720118333f68c55f49cd4145fd4a02ec01127f8cc6256d6a507f41a",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 1030300,
+  "game": "Hollow Knight: Silksong",
+  "name": "Silksong SteamSync",
+  "repo": "OmegaUwUr/SilksongAndroid-Achievements",
+  "needs": "linux",
+  "screens": 2,
+  "package": "com.hollowknightsilksong.steamsync",
+  "signer": "7467736ef4f24ca53bac0324e3e6ffc7758aa1cd9edf26011a07b98c88b42bb9",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "Steam saves and achievements",
+   "pt": "Saves e conquistas da Steam"
+  }
+ },
+ {
+  "appid": 892970,
+  "game": "Valheim",
+  "name": "ValDroid",
+  "repo": "udarmolota/ValDroid",
+  "needs": "linux",
+  "package": "com.valdroid",
+  "signer": "f85a437a5090fb84b9eb2a4cbff5abc07e4d3ba2d5c4be0259636f3a624ed2c6",
+  "take": {
+   "as": "zip",
+   "what": [
+    "**"
+   ]
+  },
+  "line": {
+   "en": "Touch controls, gamepad and mods",
+   "pt": "Controles na tela, gamepad e mods"
+  }
+ },
+ {
+  "appid": 42670,
+  "game": "Singularity",
+  "name": "Singularity",
+  "repo": "cosmo-jar/Singularity-recompiled",
+  "needs": "own:GOG",
+  "package": "org.singularity.android",
+  "signer": "39ad85f51492275a61440fc273f05c9703462d82c1ee927ca7a57bd858da3c06"
+ },
+ {
+  "appid": 238320,
+  "game": "Outlast",
+  "name": "Outlast RE",
+  "repo": "VinTeRuS/outlast-re",
+  "needs": "page",
+  "apk": "(?i)^outlast-[\\d.]+(-test)?\\.apk$",
+  "package": "com.outlastre.game",
+  "signer": "267366da192828f1136630cedba20be4dc38f9ba04820983f6e5ba75ecde4de2"
+ },
+ {
+  "appid": 10180,
+  "game": "Call of Duty Modern Warfare 2",
+  "name": "MW2 Recompiled",
+  "repo": "yassinsolim/mw2-recomp",
+  "needs": "console:xbox360",
+  "screens": 2,
+  "package": "com.mw2.recomp",
+  "signer": "3aad5c3b3e4817007c659eb0b03e4480184aff631d13e0badbaa15f47ab36e06",
+  "line": {
+   "en": "Campaign, Special Ops and multiplayer",
+   "pt": "Campanha, Special Ops e multiplayer"
+  }
+ },
+ {
+  "appid": 1041720,
+  "game": "Kingdoms of Amalur: Re-Reckoning",
+  "name": "Kingdoms of Amalur: Re-Reckoning",
+  "repo": "Mokomis/open-amalur-android",
+  "needs": "windows",
+  "package": "org.openamalur.originalengine",
+  "signer": "e975ce06c6ce1916b15a02f20d58826be984c5b66761c9dd3f20003de28b7bdb",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 1865440,
+  "game": "Cave Crawler",
+  "name": "Cave Crawler",
+  "repo": "Thesoim/Cave-Crawler",
+  "needs": "none",
+  "package": "thesoim.cavecrawler",
+  "signer": "8a3f171ffb973630a62831b7623bcb44447c5c447cc64a24c85762ca7fa2de28"
+ },
+ {
+  "appid": 233450,
+  "game": "Prison Architect",
+  "name": "PriDroid",
+  "repo": "udarmolota/pridroid",
+  "needs": "account",
+  "package": "com.pridroid",
+  "signer": "f85a437a5090fb84b9eb2a4cbff5abc07e4d3ba2d5c4be0259636f3a624ed2c6"
+ },
+ {
+  "appid": 1592280,
+  "game": "Selaco",
+  "name": "Selaco",
+  "repo": "danillogical/GZSelaco-android",
+  "needs": "windows",
+  "screens": 2,
+  "package": "com.selaco.game",
+  "signer": "f0e25fbd901f3ac74f23a4f17c6ea53ed07b1dcb7108e69cd40b7e3e453371ac",
+  "take": {
+   "as": "place",
+   "to": "Selaco",
+   "what": [
+    "Selaco.ipk3"
+   ]
+  }
+ },
+ {
+  "appid": 379720,
+  "game": "DOOM",
+  "name": "DOOM Mobile",
+  "repo": "Desm0nt/doom-port",
+  "needs": "console:switch",
+  "package": "org.doom.port",
+  "signer": "ada6982af0634a995b6361de2f3b5f1f0971a8ea835ff08db9d549c39450f402"
+ },
+ {
+  "appid": 517790,
+  "game": "Caesar III",
+  "name": "Caesar III",
+  "repo": "bvschaik/julius",
+  "needs": "windows",
+  "package": "com.github.bvschaik.julius",
+  "signer": "a8b8e44c70e47f1e8e1d2fcaf7a263a0d9c5ef3baa2d8869bdac1f22444cc24b",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 427520,
+  "game": "Factorio",
+  "name": "Factorio",
+  "repo": "JulioFerrero/pocket-foundry",
+  "needs": "own:Linux ARM64",
+  "package": "dev.pocketfoundry",
+  "signer": "0e301617d64bc294bcc2d1dbee71a8c83f8fcc7b7c3616edc26e9b2e89c7e35f"
+ },
+ {
+  "appid": 398000,
+  "game": "Little Big Adventure 2",
+  "name": "LBA2 Classic Community",
+  "repo": "LBALab/lba2-classic-community",
+  "needs": "windows",
+  "package": "org.lbalab.lba2cc",
+  "signer": "f735d16efceefd0c99ca4da618f93ee08c9655ca457e00b866c257cc433780d2",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 207490,
+  "game": "Rayman Origins",
+  "name": "Rayman Origins PC",
+  "repo": "BelmanteGu/RaymanOriginsPCRecomp",
+  "needs": "windows",
+  "apk": "(?i)-android-arm64\\.apk$",
+  "package": "io.github.belmantegu.raymanpc",
+  "signer": "bd8997b5093c051b773492563119a2cb2543cc3e3b8a0f3a2697d9a436963113",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "Made from the PC game, with touch controls",
+   "pt": "Feita a partir do jogo de PC, com controles na tela"
+  }
+ },
+ {
+  "appid": 632470,
+  "game": "Disco Elysium",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 785480,
+  "game": "Titanic: Adventure Out of Time",
+  "name": "Titanic: Adventure Out of Time",
+  "repo": "itskenny0/titanic-godot",
+  "needs": "windows",
+  "package": "cat.kenny.taoot",
+  "signer": "5a7fad17a86e83e31565d1df3c1bc5586f270b20538b680afd6617a702a6f1d6",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 1336490,
+  "game": "Against the Storm",
+  "name": "Against the Storm",
+  "repo": "udarmolota/StormDroid",
+  "needs": "windows",
+  "package": "com.stormdroid",
+  "signer": "f85a437a5090fb84b9eb2a4cbff5abc07e4d3ba2d5c4be0259636f3a624ed2c6",
+  "take": {
+   "as": "zip",
+   "what": [
+    "**"
+   ]
+  }
+ },
+ {
+  "appid": 3241660,
+  "game": "R.E.P.O.",
+  "name": "R.E.P.O. Mobile Port",
+  "repo": "Zhes-20/R.E.P.O.E.V.R",
+  "needs": "windows",
+  "package": "com.Zhes.REPOPort",
+  "signer": "4ee65910939f387363cf0bfc12eb44f82694ac48a78576766bbc9f7ba08b5bb4",
+  "take": {
+   "as": "zip",
+   "what": [
+    "REPO_Data/**"
+   ]
+  }
+ },
+ {
+  "appid": 1162750,
+  "game": "Songs of Syx",
+  "name": "SyxDroid (udarmolota)",
+  "repo": "udarmolota/syxdroid",
+  "needs": "windows",
+  "package": "com.udarmolota.syxdroid",
+  "signer": "f85a437a5090fb84b9eb2a4cbff5abc07e4d3ba2d5c4be0259636f3a624ed2c6",
+  "take": {
+   "as": "zip",
+   "what": [
+    "**"
+   ]
+  },
+  "line": {
+   "en": "In testing; touch controls you can edit",
+   "pt": "Em testes; controles na tela editáveis"
+  }
+ },
+ {
+  "appid": 480490,
+  "game": "Prey",
+  "name": "Prey",
+  "repo": "phys-winner/pc_decomp_pr_2k17",
+  "needs": "windows",
+  "package": "com.prey.staticrecomp",
+  "signer": "ec5fb006ccf1372bd818a46c6a3473ff4e2a73485853bf2d8a8df85d0814c4cb",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 38450,
+  "game": "MDK",
+  "name": "MDK SDL",
+  "repo": "nautilusbits/mdk-sdl",
+  "needs": "windows",
+  "package": "io.github.nemo22.mdk",
+  "signer": "b188739b90339d308f185976eb31a963ea4ec1fc5a97e41d485fd7f49fb4088c",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 3285880,
+  "game": "MONOMOON",
+  "name": "MONOMOON",
+  "repo": "clankerlicious/monomoon-android-unofficial",
+  "needs": "windows",
+  "screens": 2,
+  "package": "unofficial.android.monomoon",
+  "signer": "d411912be25759c02ac0398003dab1f48b68d33294a3def22348debbac7bc51c",
+  "take": {
+   "as": "file",
+   "what": [
+    "MONOMOON.pck"
+   ]
+  }
+ },
+ {
+  "appid": 223710,
+  "game": "Cry Of Fear",
+  "name": "Cry Of Fear",
+  "repo": "SiemON-SMX/xash3d-fwgs-COF",
+  "needs": "none",
+  "package": "su.xash.cryoffear",
+  "signer": "42432e668daf969d7ff434fbdfb617451165ffbdf70ed20c70a6483e1aa30d76"
+ },
+ {
+  "appid": 274270,
+  "game": "Not a Hero",
+  "name": "Not a Hero",
+  "repo": "Juanmote/Notahero-Android",
+  "needs": "linux",
+  "package": "com.notahero.recomp",
+  "signer": "8156998d66d092fee3a9f1d3f8844448229c59cd892fd84fe0161f46833cf642",
+  "take": {
+   "as": "place",
+   "to": "NotAHero",
+   "what": [
+    "**"
+   ]
+  }
+ },
+ {
+  "appid": 912450,
+  "game": "YU-NO: A Girl Who Chants Love at the Bound of this World",
+  "name": "YU-NO: A Girl Who Chants Love at the Bound of this World",
+  "repo": "fiksr/yuno-android",
+  "needs": "windows",
+  "package": "org.libsdl.app",
+  "signer": "85603c555d6ca61bf5a2ba4df89164522de7a57b5a99b9e878e0675cc2356f59",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 413150,
+  "game": "Stardew Valley",
+  "name": "Cinderbox",
+  "repo": "Ekyso/Cinderbox",
+  "needs": "windows",
+  "package": "com.game.cinderbox",
+  "signer": "47a8a3942fccd0f4831b4f7ffbeded6e5bf00b5883cb56fde65e63a126826e00",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 2868840,
+  "game": "Slay the Spire 2",
+  "name": "StS2 Launcher",
+  "repo": "Ekyso/StS2-Launcher",
+  "needs": "account",
+  "package": "com.game.sts2launcher",
+  "signer": "c8143a913841535ef5012dfcbc3e938db1d2cae97fd25d944986b6fc9024f9b5",
+  "line": {
+   "en": "Gets the game from your Steam account",
+   "pt": "Baixa o jogo pela sua conta da Steam"
+  }
+ },
+ {
+  "appid": 645460,
+  "game": "Mind Maze",
+  "name": "Mind Maze",
+  "repo": "rainthefrog/mindmaze-port",
+  "needs": "own:Encarta",
+  "package": "io.github.mindmazeport",
+  "signer": "49cbe08691890cf9708e239b869b77616b9dd963080ebe1c54700108ce16644d"
+ },
+ {
+  "appid": 1173200,
+  "game": "Metal Unit",
+  "name": "Metal Unit",
+  "repo": "Juanmote/metal-unit-android",
+  "needs": "windows",
+  "package": "com.juanmote.metalunit",
+  "signer": "63540735347ab500968e4c059b42f9719a90e3555d110c6d4899a3324e74e438",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 2229880,
+  "game": "Command & Conquer: Tiberian Sun and Firestorm",
+  "name": "OpenTS-A",
+  "repo": "g0ump45/OpenTS-A",
+  "needs": "page",
+  "package": "com.opents.game",
+  "signer": "7d3ad7061524d264232927b00cd07141768ca0fa527010ff2013baa01c3c5038"
+ },
+ {
+  "appid": 249130,
+  "game": "Lego Marvel Super Heroes",
+  "name": "LEGO Marvel for Android",
+  "repo": "ttom795/LMS_Android",
+  "needs": "windows",
+  "package": "com.tj.legomarvel",
+  "signer": "00163ba4a3e27b9c2641dc6a63468b2f1a5f29f491318b1ce710a797d8e35228",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "Made from the PC game",
+   "pt": "Feita a partir do jogo de PC"
+  }
+ },
+ {
+  "appid": 242760,
+  "game": "The Forest",
+  "name": "The Forest",
+  "repo": "XHYN-PH/project-peninsula",
+  "needs": "windows",
+  "package": "ch.plum.theforest",
+  "signer": "29a200665d2bc215528ed5695068adf5ca0f81270aa156d383d0ee7be6fafa13",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 1030300,
+  "game": "Hollow Knight: Silksong",
+  "name": "Silksong Android",
+  "repo": "jakobkhansen/SilksongAndroid",
+  "needs": "linux",
+  "screens": 2,
+  "package": "com.jakobkhansen.silksong",
+  "signer": "16a868feab39d98c298253a2845ea0ba34b6cef2224ec405a7d4649482b2dd9e",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "Map and items on the second screen, Steam saves",
+   "pt": "Mapa e itens na segunda tela, saves da Steam"
+  }
+ },
+ {
+  "appid": 202970,
+  "game": "Call of Duty: Black Ops 2",
+  "name": "T6 Requiem",
+  "repo": "SoldadoGhost/T6Requiem-APK",
+  "needs": "windows",
+  "package": "com.t6requiem.bo2arm",
+  "signer": "2b4f103bf8dd7852738478add1399ade5fc115b20bf4314f101c466e404b0262",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 41060,
+  "game": "Serious Sam: The Second Encounter",
+  "name": "Serious Sam Android (aarcangeli)",
+  "repo": "aarcangeli/Serious-Sam-Android",
+  "needs": "windows",
+  "package": "com.github.aarcangeli.serioussamandroid",
+  "signer": "b53295c348f0f33bda60ef0243b75e2edaad04e5bdee2e780443fd2f27c01d4c",
+  "take": {
+   "as": "place",
+   "to": "SeriousSam",
+   "what": [
+    "*.gro"
+   ]
+  },
+  "line": {
+   "en": "The first one, from 2019",
+   "pt": "A primeira, de 2019"
+  }
+ },
+ {
+  "appid": 870780,
+  "game": "Control",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 210950,
+  "game": "Rune Classic",
+  "name": "Rune Classic",
+  "repo": "Mokomis/open-rune",
+  "needs": "windows",
+  "apk": "(?i)android-arm64\\.apk$",
+  "package": "org.runeclassic.port",
+  "signer": "f80daa32821d69a5c1260a10b0771d29a6c65dc476eee3b92e56e06d58c06d53",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 48700,
+  "game": "Mount & Blade: Warband",
+  "name": "M&BTool",
+  "repo": "remixer-dec/MNBTool",
+  "needs": "windows",
+  "apk": "(?i)armv8\\.apk$",
+  "package": "com.taleworlds.mbwarband.m1p",
+  "signer": "f5d6bdaa9a19f3c87be2ba5cdbc4e89ec74e9a9dc1b4daf166fd46baa140c026",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "Adjustable controls, mods and translations",
+   "pt": "Controles ajustáveis, mods e traduções"
+  }
+ },
+ {
+  "appid": 1486630,
+  "game": "Intravenous",
+  "name": "Intravenous",
+  "repo": "Juanmote/intravenous",
+  "needs": "windows",
+  "package": "com.juanmote.intravenous",
+  "signer": "63540735347ab500968e4c059b42f9719a90e3555d110c6d4899a3324e74e438",
+  "take": {
+   "as": "file",
+   "what": [
+    "intravenous.exe"
+   ]
+  }
+ },
+ {
+  "appid": 12110,
+  "game": "Grand Theft Auto: Vice City",
+  "name": "reVC Enhanced",
+  "repo": "codepdbh/reVC-android-evolved-ENHANCED-MOD",
+  "needs": "page",
+  "package": "com.revc.game.enhanced",
+  "signer": "53f31cba4e09e3d22206639f9705f78bc8aa887f649e465d3590fe70db12b4cf",
+  "line": {
+   "en": "For the VC Enhanced mod, with a much bigger map",
+   "pt": "Para o mod VC Enhanced, com um mapa bem maior"
+  }
+ },
+ {
+  "appid": 212680,
+  "game": "FTL: Faster Than Light",
+  "name": "Pocket Wormhole",
+  "repo": "adamkulik/pocket-wormhole",
+  "needs": "windows",
+  "package": "com.pocketwormhole.android",
+  "signer": "012afbcefa41c6d3eecd9995502976d1f50f7a23120e9e4759aeeaf831e28b3b",
+  "take": {
+   "as": "file",
+   "what": [
+    "ftl.dat"
+   ]
+  },
+  "line": {
+   "en": "The PC game on a rebuilt engine",
+   "pt": "O jogo de PC em um motor refeito"
+  }
+ },
+ {
+  "appid": 108600,
+  "game": "Project Zomboid",
+  "name": "Zomdroid",
+  "repo": "udarmolota/zomdroid",
+  "needs": "linux",
+  "package": "com.zomdroid",
+  "signer": "f85a437a5090fb84b9eb2a4cbff5abc07e4d3ba2d5c4be0259636f3a624ed2c6",
+  "take": {
+   "as": "zip",
+   "what": [
+    "**"
+   ]
+  },
+  "line": {
+   "en": "The one still getting updates",
+   "pt": "A que ainda recebe atualizações"
+  }
+ },
+ {
+  "appid": 1091500,
+  "game": "Cyberpunk 2077",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 41060,
+  "game": "Serious Sam: The Second Encounter",
+  "name": "Serious Sam Android (Skyrimus)",
+  "repo": "Skyrimus/Serious-Sam-Android",
+  "needs": "windows",
+  "apk": "(?i)TSE.*\\.apk$",
+  "package": "com.skyrimus.serioussam.tse",
+  "signer": "28e290654e46ca834597c79eda101953365cc0642dc3e49c29c3adecb609b6c3",
+  "take": {
+   "as": "place",
+   "to": "SeriousSamTSE",
+   "what": [
+    "*.gro"
+   ]
+  },
+  "line": {
+   "en": "The newer of the two",
+   "pt": "A mais nova das duas"
+  }
+ },
+ {
+  "appid": 833140,
+  "game": "Supaplex",
+  "name": "Supaplex",
+  "repo": "SlopPort/supaplex-android",
+  "needs": "windows",
+  "package": "pl.offline.supaplex",
+  "signer": "6aa5d0e51d8d26924c6925a51863c9fd9f141036c7a2c2e6e9a47e147d3a7e69",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 70,
+  "game": "Half-Life",
+  "name": "Half-Life",
+  "repo": "harmssi/thor-halflife",
+  "needs": "windows",
+  "screens": 2,
+  "package": "de.harmssi.thorhalflife",
+  "signer": "0a3d63eada1600d70f5a09d317637be492b006f16d2b241bd1694b037c6fae97",
+  "take": {
+   "as": "place",
+   "to": "xash",
+   "what": [
+    "valve/**"
+   ]
+  }
+ },
+ {
+  "appid": 211600,
+  "game": "Thief: The Dark Project",
+  "name": "Thief: The Dark Project",
+  "repo": "inkmaker-droid/darkengine",
+  "needs": "windows",
+  "apk": "(?i)android-arm64.*\\.apk$",
+  "package": "io.github.inkmakerdroid.darkengine",
+  "signer": "e116131f270ba21e597d66fd47cc599df5a026ab6bc4398b5b54b9eeabf02aa9",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 2990,
+  "game": "FlatOut 2",
+  "name": "FlatOut 2",
+  "repo": "deivid22srk/flatout2-portmaster",
+  "needs": "own:GOG",
+  "package": "com.deivid22srk.flatout2",
+  "signer": "843d57ab21ed0a56a47269dcc0bf527ebc009b29f1854a1064122b974e453497"
+ },
+ {
+  "appid": 45760,
+  "game": "Ultra Street Fighter IV",
+  "name": "Ultra Street Fighter IV",
+  "repo": "BelmanteGu/UltraStreetFighterIVPCRecomp",
+  "needs": "windows",
+  "apk": "(?i)android-arm64\\.apk$",
+  "package": "io.github.belmantegu.usfivpc",
+  "signer": "e8b1a9f517888ec7b7b687b9a4ef5343739290d56a3985259010ad8bd207046e",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 686060,
+  "game": "Mewgenics",
+  "name": "MewDroid Duo",
+  "repo": "espi0207/mewdroid-duo",
+  "needs": "windows",
+  "screens": 2,
+  "package": "io.github.espi0207.mewdroidduo",
+  "signer": "2b1dbc7c6aec9a145b16e0504dde3e0c9415a2575192b6648db4a8cf14ae10e4",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 1162750,
+  "game": "Songs of Syx",
+  "name": "SyxDroid (SHAGAABI)",
+  "repo": "shagaabi/SyxDroid",
+  "needs": "windows",
+  "package": "com.syx.android",
+  "signer": "8896dafda38b30ee3aab6774e7cbfa44c31c3ce63c50202fdc45d24b11f36363",
+  "take": {
+   "as": "zip",
+   "what": [
+    "**"
+   ]
+  },
+  "line": {
+   "en": "Keeps more than one copy of the game",
+   "pt": "Guarda mais de uma cópia do jogo"
+  }
+ },
+ {
+  "appid": 211820,
+  "game": "Starbound",
+  "name": "OpenStarbound Mobile",
+  "repo": "RohanBhattacharyya/oSBM",
+  "needs": "windows",
+  "package": "com.devoflife.osbm.android",
+  "signer": "6f31138982351ca708662c36b745c29fa6e553bb885bc9daf3c8641245d0d4a5",
+  "take": {
+   "as": "file",
+   "what": [
+    "packed.pak"
+   ]
+  }
+ },
+ {
+  "appid": 22320,
+  "game": "The Elder Scrolls III: Morrowind",
+  "name": "OpenMW for Android",
+  "repo": "Andiweli/OpenMW-Android",
+  "needs": "windows",
+  "package": "com.ast.openmw",
+  "signer": "a3810c7ae720118333f68c55f49cd4145fd4a02ec01127f8cc6256d6a507f41a",
+  "take": {
+   "as": "folder",
+   "in": "Data Files"
+  },
+  "line": {
+   "en": "Better controls and newer visual effects",
+   "pt": "Controles melhores e efeitos visuais mais novos"
+  }
+ },
+ {
+  "appid": 3405340,
+  "game": "Megabonk",
+  "name": "OpenBonk",
+  "repo": "martin2844/OpenBonk",
+  "needs": "windows",
+  "package": "com.megabonk.nativeport.splittest",
+  "signer": "bb2167e814b376d57c1f6a685a9255953f07efe64a91725e56e59f6cebcd8774",
+  "take": {
+   "as": "zip",
+   "what": [
+    "Megabonk_Data/**"
+   ]
+  },
+  "line": {
+   "en": "With a mod catalog: maps, bosses and characters",
+   "pt": "Com catálogo de mods: mapas, chefes e personagens"
+  }
+ },
+ {
+  "appid": 13530,
+  "game": "Prince of Persia The Two Thrones",
+  "name": "Prince of Persia The Two Thrones",
+  "repo": "Cleverdee/pop-t2t-android",
+  "needs": "windows",
+  "package": "com.cleverdee.pop3",
+  "signer": "767a8f936663a9a2e5532a47c3cae9fc50d68b9fb39a42e5a8435e4fca40c2f5",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 212680,
+  "game": "Faster Than Light",
+  "name": "FTL for iPad",
+  "repo": "Sidd065/ftl-android",
+  "needs": "own:iPad",
+  "apk": "(?i)^ftl-android-[\\d.]+\\.apk$",
+  "package": "dev.ftlport",
+  "signer": "2cfd3a1b7ddbae22f4273eafeab3778271cab71e9d3c35598ed71922f8eb5262",
+  "line": {
+   "en": "The iPad game, with touch controls",
+   "pt": "O jogo do iPad, com controles por toque"
+  }
+ },
+ {
+  "appid": 892970,
+  "game": "Valheim",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "Runs the Mac version of the game",
+   "pt": "Roda a versão de Mac do jogo"
+  }
+ },
+ {
+  "appid": 232770,
+  "game": "Postal",
+  "name": "Postal",
+  "repo": "SDKflux11/Postal1-android",
+  "needs": "none",
+  "package": "org.libsdl.app",
+  "signer": "22f16e30d73571781533880cd38335f7c03209deae18b7e8db5c3571f5251532"
+ },
+ {
+  "appid": 781280,
+  "game": "Time Gate: Knight's Chase",
+  "name": "Time Gate: Knight's Chase",
+  "repo": "nayo186/TimeGateClassicReborn",
+  "needs": "windows",
+  "package": "com.classicreborn.timegate",
+  "signer": "8a07763653172747ca809e912e60cb98fb00d602ae71f483465898b687e042f2",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 3314060,
+  "game": "The Sims: Legacy Collection",
+  "name": "OpenDollhouse (Complete Collection)",
+  "repo": "zenaror/opendollhouse",
+  "needs": "windows",
+  "apk": "(?i)OpenDollhouse-arm64.*\\.apk$",
+  "package": "org.opendollhouse",
+  "signer": "2042a61eeb12c1725745b2f6cd71027e0a94b53dcb65bc336ee69e6d78f26450",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 2379780,
+  "game": "Balatro",
+  "name": "Balatro Royale",
+  "repo": "GOLDKatastrophe/balatro-royale",
+  "needs": "windows",
+  "screens": 2,
+  "package": "dev.balatroroyale",
+  "signer": "f3b4a265b47c3835b7b0980650b16ae891310b5bab624c83741074a3fc5111df",
+  "take": {
+   "as": "file",
+   "what": [
+    "Balatro.exe"
+   ]
+  },
+  "line": {
+   "en": "Steam Cloud saves and optional mods",
+   "pt": "Saves da Steam Cloud e mods opcionais"
+  }
+ },
+ {
+  "appid": 38400,
+  "game": "Fallout",
+  "name": "Fallout Community Edition",
+  "repo": "alexbatalov/fallout1-ce",
+  "needs": "windows",
+  "package": "com.alexbatalov.falloutce",
+  "signer": "293cb4e650cf7bc27bde72aee8ddafdaedee73e0c3bf6fe4d1a234f026e54412",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 1812390,
+  "game": "The Elder Scrolls II: Daggerfall",
+  "name": "Daggerfall Unity",
+  "repo": "Vwing/daggerfall-unity-android",
+  "needs": "windows",
+  "apk": "(?i)il2cpp-64bit.*\\.apk$",
+  "package": "net.dfworkshop.dfu",
+  "signer": "9b80a7680d4d2c1aab49cb4ef8f187ad1622a302c5dd5460a0846d70efe4e810",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 12100,
+  "game": "Grand Theft Auto III",
+  "name": "Grand Theft Auto III",
+  "repo": "codepdbh/re3-android-port-evolved",
+  "needs": "windows",
+  "package": "com.re3.game",
+  "signer": "53f31cba4e09e3d22206639f9705f78bc8aa887f649e465d3590fe70db12b4cf",
+  "take": {
+   "as": "place",
+   "to": "re3GTA",
+   "what": [
+    "**"
+   ]
+  }
+ },
+ {
+  "appid": 212680,
+  "game": "Faster Than Light",
+  "name": "Vortex",
+  "repo": "workarcho/vortex",
+  "needs": "windows",
+  "apk": "(?i)Vortex-android\\.apk$",
+  "package": "org.ftlproto.game",
+  "signer": "c4e6f4754b0350784bb48f7c718ee8095a58cea08a5e15fd0a5dcc3676984291",
+  "take": {
+   "as": "file",
+   "what": [
+    "ftl.dat"
+   ]
+  },
+  "line": {
+   "en": "Menus made for phones and foldables",
+   "pt": "Menus feitos para celulares e dobráveis"
+  }
+ },
+ {
+  "appid": 367520,
+  "game": "Hollow Knight",
+  "name": "Dual Souls",
+  "repo": "Darkaxt/HollowKnightAndroid",
+  "needs": "linux",
+  "screens": 2,
+  "package": "io.github.darkaxt.dualsouls",
+  "signer": "324b3a3e854b69d567d1527ae52e96a1051adf13550b485e320f8ce8cf678c38",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "Map and inventory on the second screen",
+   "pt": "Mapa e inventário na segunda tela"
+  }
+ },
+ {
+  "appid": 1627720,
+  "game": "Lies of P",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 39150,
+  "game": "Final Fantasy VIII",
+  "name": "Final Fantasy VIII",
+  "repo": "bhuiyah/ff8-recomp-android",
+  "needs": "windows",
+  "screens": 2,
+  "package": "com.ff8recomp",
+  "signer": "4fc01809121baf25f58c8f5e7a47c480c4f86c1ea0666e37c7411913404d1d7c",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 584400,
+  "game": "Sonic Mania",
+  "name": "Sonic Mania Mobile",
+  "repo": "awkto/sonicmania-mobile",
+  "needs": "windows",
+  "apk": "(?i)^mania-mobile-[\\d.]+\\.apk$",
+  "package": "dev.awkto.sonicmania",
+  "signer": "1c100d93df2d26b817643c077fef3b19b5ad810156333d1c7d1c56391aa434ce",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 508980,
+  "game": "Crashday Redline Edition",
+  "name": "Crashday Redline Edition",
+  "repo": "phys-winner/pc_decomp_cdre",
+  "needs": "windows",
+  "package": "org.crashday.port",
+  "signer": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
+  "take": {
+   "as": "zip",
+   "what": [
+    "data/**",
+    "user/**"
+   ]
+  }
+ },
+ {
+  "appid": 6910,
+  "game": "Deus Ex",
+  "name": "OpenDE",
+  "repo": "JMAccorsi/OpenDE-Android",
+  "needs": "windows",
+  "package": "com.opende.deusex",
+  "signer": "f4386ba9642d015cc2d2bfaa2ebe76d682b9c068444e5008b0ad426b0118104f",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "The original game, without mods for now",
+   "pt": "O jogo original, por enquanto sem mods"
+  }
+ },
+ {
+  "appid": 214730,
+  "game": "Space Rangers HD: A War Apart",
+  "name": "Space Rangers HD (FPC)",
+  "repo": "pakompom/SpaceRangersHD_FPC",
+  "needs": "windows",
+  "package": "io.github.pakompom.spacerangershd",
+  "signer": "a0d6b5dc460e287eb7ecffea3c9547fc12b0acd81d95ae77deae5fcb7d4aa6c9",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 250900,
+  "game": "The Binding of Isaac: Repentance+",
+  "name": "TboiDroid Duo",
+  "repo": "espi0207/tboidroid-duo",
+  "needs": "windows",
+  "apk": "(?i)^TboiDroidDuo-[\\d.]+\\.apk$",
+  "screens": 2,
+  "package": "io.github.espi0207.tboidroidduo",
+  "signer": "4f0ad0e4a5851f168c61d16c907878e0676757784c3ef12c7d6bef10d9e52451",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 10150,
+  "game": "Prototype",
+  "name": "Proto RE",
+  "repo": "VinTeRuS/proto-re",
+  "needs": "windows",
+  "package": "com.protore.game",
+  "signer": "267366da192828f1136630cedba20be4dc38f9ba04820983f6e5ba75ecde4de2",
+  "take": {
+   "as": "place",
+   "to": "Prototype",
+   "what": [
+    "prototypeenginef.dll",
+    "proto_uv.dat",
+    "*.rcf",
+    "*.p3d",
+    "art/**",
+    "audio/**",
+    "scripts/**"
+   ]
+  },
+  "line": {
+   "en": "Not tested to the end of the game yet",
+   "pt": "Ainda não foi testado até o fim do jogo"
+  }
+ },
+ {
+  "appid": 12120,
+  "game": "Grand Theft Auto: San Andreas",
+  "name": "reSA Android Evolved",
+  "repo": "codepdbh/resa-android-evolved",
+  "needs": "windows",
+  "apk": "^reSA-Android-Evolved-v[\\d.]+-arm64\\.apk$",
+  "package": "org.resa.evolved",
+  "signer": "e408cfb69b9a69ef7766475dfd8d1665e9d964eb27fc0277e32550e45de06f25",
+  "take": {
+   "as": "place",
+   "to": "reSA",
+   "what": [
+    "**"
+   ]
+  },
+  "line": {
+   "en": "Made from the PC game; still in development",
+   "pt": "Feita a partir do jogo de PC; ainda em desenvolvimento"
+  }
+ },
+ {
+  "appid": 2379780,
+  "game": "Balatro",
+  "name": "Balatro Dual Screen",
+  "repo": "rosbean/balatro-dualscreen",
+  "needs": "windows",
+  "screens": 2,
+  "package": "com.balatro.dualscreen",
+  "signer": "35b47e66449a600afb5c68888509e3dca5654aa7b18ac21d4729858ceda5702f",
+  "take": {
+   "as": "file",
+   "what": [
+    "Balatro.exe"
+   ]
+  },
+  "line": {
+   "en": "Your hand and the shop on the second screen",
+   "pt": "Sua mão e a loja na segunda tela"
+  }
+ },
+ {
+  "appid": 1255460,
+  "game": "Space Station 14",
+  "name": "Space Station 14",
+  "repo": "SolomonNumb1/space-station-14-mobile",
+  "needs": "none",
+  "package": "io.spacestation14.android",
+  "signer": "4899db06b66f36103781432fbda5507eeb378705f7b28d557bf717f95e12fdb5"
+ },
+ {
+  "appid": 262060,
+  "game": "Darkest Dungeon",
+  "name": "Darkest Dungeon",
+  "repo": "KatayR/darkest-dungeon-porter",
+  "needs": "linux",
+  "package": "org.ddport.darkest",
+  "signer": "963301da36b0b242bc56762d3f7aa6f2f6668507089d8fff232bc800b3196934",
+  "take": {
+   "as": "zip",
+   "what": [
+    "**"
+   ]
+  }
+ },
+ {
+  "appid": 39530,
+  "game": "Painkiller Black Edition",
+  "name": "Painkiller Black Edition",
+  "repo": "phys-winner/pc_decomp_pk",
+  "needs": "own:GOG",
+  "package": "org.painkiller.port",
+  "signer": "b9996154ad1d027a39281154900b009bbdfa691893407a7470b2e290a5bf33cb"
+ },
+ {
+  "appid": 108600,
+  "game": "Project Zomboid",
+  "name": "Zomdroid-",
+  "repo": "etonedemid/zomdroid-",
+  "needs": "linux",
+  "package": "com.zomdroid.minus",
+  "signer": "6fc51dcb60d8d734196709ff88915bfa94180b1d5083bf77dc0c16c457bc263a",
+  "take": {
+   "as": "zip",
+   "what": [
+    "**"
+   ]
+  },
+  "line": {
+   "en": "No longer updated",
+   "pt": "Não é mais atualizada"
+  }
+ },
+ {
+  "appid": 213610,
+  "game": "Sonic Adventure 2",
+  "name": "OpenSA2",
+  "repo": "kittycache9/OpenSA2",
+  "needs": "windows",
+  "package": "com.sa2recomp.app",
+  "signer": "606a30c0b0690bf6e7210ed555efc41cf10201dcd765fd357f10bd05e13fb112",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 323190,
+  "game": "Frostpunk",
+  "name": "Frostpunk",
+  "repo": "phys-winner/pc_decomp_frstp",
+  "needs": "windows",
+  "package": "com.frostpunk.staticrecomp",
+  "signer": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 881100,
+  "game": "Noita",
+  "name": "Noita",
+  "repo": "zhouwuqi/noitadroid",
+  "needs": "own:GOG",
+  "package": "io.github.zhouwuqi.noitadroid",
+  "signer": "1a5e5e789801e14815eb1962957bf16513f397bb97ffec45dcd45d8d987b51f5"
+ },
+ {
+  "appid": 2868840,
+  "game": "Slay the Spire 2",
+  "name": "StS2 Mobile Launcher",
+  "repo": "ModinMobileSTS/Sts2MobileLauncher",
+  "needs": "windows",
+  "package": "com.megacrit.sts2re",
+  "signer": "8ce9b3586ca50d55e5cb80643da2500fc99fb1b596bf057a144d583df43e4f95",
+  "take": {
+   "as": "zip",
+   "what": [
+    "**"
+   ]
+  },
+  "line": {
+   "en": "Mods and touch controls",
+   "pt": "Mods e controles na tela"
+  }
+ },
+ {
+  "appid": 285330,
+  "game": "RollerCoaster Tycoon 2",
+  "name": "OpenRCT2",
+  "repo": "OpenRCT2/OpenRCT2",
+  "needs": "windows",
+  "apk": "(?i)android.*\\.apk$",
+  "package": "io.openrct2",
+  "signer": "f22b57042c6d4114b40ce559216ac049cdae9b34b830f7b0f018bca090ef99a9",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 674520,
+  "game": "Fight'N Rage",
+  "name": "Fight'N Rage",
+  "repo": "Juanmote/fightnrage-android",
+  "needs": "windows",
+  "package": "com.juanmote.fightnrage",
+  "signer": "f1a31c0e2824954a3c685d7b99d12c989d5eedce912a4d4e45d978ce1949c8c5",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 48700,
+  "game": "Mount & Blade: Warband",
+  "name": "OpenWSE2",
+  "repo": "dariusaTUFFjr/openwse2",
+  "needs": "windows",
+  "apk": "(?i)^WSE2-Android-v[\\d.]+\\.apk$",
+  "package": "org.wse2.android",
+  "signer": "8861646f82ecc7611620997f7a412a5c26c4e00920b10d4c64579d012e1bbe1c",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "Runs mods made for WSE2",
+   "pt": "Roda mods feitos para o WSE2"
+  }
+ },
+ {
+  "appid": 12110,
+  "game": "Grand Theft Auto: Vice City",
+  "name": "reVC Android Evolved",
+  "repo": "codepdbh/revc-android-port-evolved",
+  "needs": "windows",
+  "package": "com.revc.game",
+  "signer": "53f31cba4e09e3d22206639f9705f78bc8aa887f649e465d3590fe70db12b4cf",
+  "take": {
+   "as": "place",
+   "to": "reVC",
+   "what": [
+    "**"
+   ]
+  },
+  "line": {
+   "en": "The original game, with improvements",
+   "pt": "O jogo original, com melhorias"
+  }
+ },
+ {
+  "appid": 32470,
+  "game": "Star Wars: Empire at War",
+  "name": "Empire at War: Browser Edition",
+  "repo": "Glenn332/Empire-At-War-Browser-Edition",
+  "needs": "windows",
+  "apk": "(?i)-android-arm64\\.apk$",
+  "package": "com.playeaw.browseredition",
+  "signer": "a8beabc20b6bebfeb96a5dcc491cdb0ec8ba04bebb0e29b9eb2ac03da7eb4f2e",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 584400,
+  "game": "Sonic Mania",
+  "name": "Sonic Mania (RSDKv5)",
+  "repo": "RSDKModding/RSDKv5-Decompilation",
+  "needs": "windows",
+  "apk": "(?i)android.*\\.zip$",
+  "package": "org.rems.rsdkv5",
+  "signer": "be55f5dcb20b5c43788de9de3b77afa87c70792c21cf2198184c6c1b0865fce9",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 305620,
+  "game": "The Long Dark",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 22320,
+  "game": "The Elder Scrolls III: Morrowind",
+  "name": "OpenMW Stable",
+  "repo": "Sisah2/openmw-android",
+  "needs": "windows",
+  "apk": "(?i)arm64.*\\.apk$",
+  "package": "is.xyz.omw_nightly.debug",
+  "signer": "892b0858fcf869b10f6e8bf72f81e8bfaf6db0e1b41aa457377b45fa9d6077ed",
+  "take": {
+   "as": "folder",
+   "in": "Data Files"
+  },
+  "line": {
+   "en": "Updated less often",
+   "pt": "Atualizada com menos frequência"
+  }
+ },
+ {
+  "appid": 22330,
+  "game": "The Elder Scrolls IV: Oblivion",
+  "name": "The Elder Scrolls IV: Oblivion",
+  "repo": "ttom795/Oblivion_Android",
+  "needs": "windows",
+  "package": "com.tj.oblivion",
+  "signer": "00163ba4a3e27b9c2641dc6a63468b2f1a5f29f491318b1ce710a797d8e35228",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 2280,
+  "game": "DOOM",
+  "name": "UZDoom",
+  "repo": "andreyvelsk/com.mobilerpgpack.phone",
+  "needs": "windows",
+  "screens": 2,
+  "package": "com.mobilerpgpack.phone.dualscreen",
+  "signer": "10206e1ffb03985897392c84f44a7a01f7027a22b0869020b55848cb9d720ed7",
+  "take": {
+   "as": "file",
+   "what": [
+    "DOOM.WAD",
+    "DOOM2.WAD"
+   ]
+  },
+  "line": {
+   "en": "Your game with modern graphics, on two screens",
+   "pt": "O seu jogo com gráficos modernos, em duas telas"
+  }
+ },
+ {
+  "appid": 2101960,
+  "game": "Cronos: The New Dawn",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 105600,
+  "game": "Terraria",
+  "name": "Terraria",
+  "repo": "FireworkSky/tML-Pocket-Launcher",
+  "needs": "account",
+  "apk": "(?i)^(?!.*(antutu|armeabi)).*\\.apk$",
+  "package": "app.com.tmlpocket",
+  "signer": "b5ce1f7c3a97477c61866f68651060492c05ba033f030d8cfed05515670aacab"
+ },
+ {
+  "appid": 249130,
+  "game": "LEGO Marvel Super Heroes",
+  "name": "LEGO Marvel PS3",
+  "repo": "IkehKimci/lego-marvel-ps3-android-obb",
+  "needs": "console:ps3",
+  "screens": 2,
+  "package": "com.ps3recomp.legomarvel",
+  "signer": "86d366c5fbfab1b77ea2e5d4741df7aa117aba814b3311417b47e5dd6d21e686",
+  "line": {
+   "en": "Made from the PS3 game, with co-op for two",
+   "pt": "Feita a partir do jogo de PS3, com cooperativo para dois"
+  }
+ },
+ {
+  "appid": 2396980,
+  "game": "Fate/stay night REMASTERED",
+  "name": "Fate/stay night REMASTERED Native",
+  "repo": "hakobi0/fsnr-native",
+  "needs": "page",
+  "apk": "(?i)^fsnr-native-android-.*\\.apk$",
+  "package": "org.fsnr.port",
+  "signer": "1ab7d38d3da382d55f8bd7fd5c460581d225292bf1aa770907404c45adadf480"
+ },
+ {
+  "appid": 32380,
+  "game": "Star Wars Jedi Knight: Dark Forces II",
+  "name": "OpenJKDF2",
+  "repo": "shinyquagsire23/OpenJKDF2",
+  "needs": "windows",
+  "package": "org.openjkdf2.app",
+  "signer": "783756fd67f69e8fa4ab79a50255bc3cc5d235429916ae2b35ef08a9a745f2b1",
+  "take": {
+   "as": "hand"
+  }
+ },
+ {
+  "appid": 10180,
+  "game": "Call of Duty: Modern Warfare 2",
+  "name": "IW4LJ",
+  "repo": "jesaias1/IW4LJ",
+  "needs": "windows",
+  "apk": "(?i)^IW4LJ\\.apk$",
+  "package": "dev.iw4j.iw4l",
+  "signer": "cfa4daaad0db210ebfa8661c45fc87957f6af0e74e0cd23feaa0192e26887a0c",
+  "take": {
+   "as": "place",
+   "to": "Android/media/dev.iw4j.iw4l/mw2",
+   "what": [
+    "zone/**",
+    "main/**"
+   ]
+  },
+  "line": {
+   "en": "Multiplayer only, with bots and a mod menu",
+   "pt": "Só o multiplayer, com bots e menu de mods"
+  }
+ },
+ {
+  "appid": 2280,
+  "game": "DOOM",
+  "name": "Crispy Doom",
+  "repo": "CanavarIT/CrispyDoom-Android-port",
+  "needs": "none",
+  "package": "com.crispy.doom",
+  "signer": "dea3831490821c32f3630e4c3893c8eb6d860b3b3dff5819900de8b8c1638353",
+  "line": {
+   "en": "Comes with the first episode, which is free",
+   "pt": "Já vem com o primeiro episódio, que é grátis"
+  }
+ },
+ {
+  "appid": 646570,
+  "game": "Slay the Spire",
+  "name": "Slay the Amethyst",
+  "repo": "ModinMobileSTS/SlayTheAmethystModded",
+  "needs": "windows",
+  "package": "io.stamethyst",
+  "signer": "749e091ca368b3517f6af2c8531df7d2cd481f2384909b109f294cb7312988ee",
+  "take": {
+   "as": "file",
+   "what": [
+    "desktop-1.0.jar"
+   ]
+  }
+ },
+ {
+  "appid": 242920,
+  "game": "Banished",
+  "name": "Banished",
+  "repo": "fran-cap/OpenBA",
+  "needs": "windows",
+  "package": "org.openba.game",
+  "signer": "317f588d22459379ccd8937e2de91281901171ed5a5694cb218d852ed17adeaa",
+  "take": {
+   "as": "hand",
+   "to": "Android/data/org.openba.game/files/WinData",
+   "what": [
+    "WinData/*.pkg"
+   ]
+  }
+ },
+ {
+  "appid": 19900,
+  "game": "Far Cry 2",
+  "name": "Far Cry 2",
+  "repo": "deivid22srk/FarCry2_Android",
+  "needs": "windows",
+  "package": "com.deivid22srk.fc2",
+  "signer": "462d4d656a52b9bbd0e0f3d7dd282ecbb79b438a04a6d0960bda7c41f42c99d5",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 65790,
+  "game": "ARMA: Cold War Assault",
+  "name": "ARMA: Cold War Assault",
+  "repo": "CWR-Ports/CWR-Ports",
+  "needs": "windows",
+  "package": "com.cwr.poseidon",
+  "signer": "b2275e80bb1dd215ecf8dee6c8123efdea20c74549d1ec77f99c742ae4353a6a",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 1942280,
+  "game": "Brotato",
+  "name": "Brotato",
+  "repo": "minic00pers/TwiceBaked",
+  "needs": "account",
+  "screens": 2,
+  "package": "com.twicebaked.launcher",
+  "signer": "dff156ecfaeb1483eea8f90bb2e31492776faafd9f14cc0b05c6ac0680b440da"
+ },
+ {
+  "appid": 354140,
+  "game": "Five Nights at Freddy's 3",
+  "name": "Five Nights at Freddy's 3",
+  "repo": "Maddex712/fnaf3-redone",
+  "needs": "windows",
+  "screens": 2,
+  "package": "dev.thor.fn3",
+  "signer": "340b1d96fab7c70fde3b39f82401cb1f925a5c1c6044073a94f8bd9554965570",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 299050,
+  "game": "Blood II: The Chosen",
+  "name": "Blood II: The Chosen",
+  "repo": "demonixis/OpenBlood2",
+  "needs": "windows",
+  "package": "net.demonixis.openblood2",
+  "signer": "27d4f114dcb89a1b9aecc3158cdd9bfe076c3077920910bf28197767bf998ec1",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 319510,
+  "game": "Five Nights at Freddy's",
+  "name": "Five Nights at Freddy's",
+  "repo": "Maddex712/fnaf-redone-again",
+  "needs": "windows",
+  "screens": 2,
+  "package": "dev.thor.fnaf.preview",
+  "signer": "645de44157522f1f28413bfa25d026fae5437bf1fdcf4441dd7f3d2d8de0fae6",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 2416450,
+  "game": "Mouse P.I For Hire",
+  "name": "Mouse P.I For Hire",
+  "repo": "cybric7/MouseDroid",
+  "needs": "windows",
+  "package": "dev.mousedroid",
+  "signer": "1173c7ee3c22912fbe8e9afb3a4b86f4f7dd9c2549e36b5cc459abfff219aa99",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 22320,
+  "game": "The Elder Scrolls III: Morrowind",
+  "name": "OpenMW-DS",
+  "repo": "Josh-Daniels/OpenMW-DS",
+  "needs": "windows",
+  "screens": 2,
+  "package": "org.openmw.ds",
+  "signer": "9cc00112006d514c2e64190dd172e5dfbbac3fbe433b9af985c323cb8d0aa56b",
+  "take": {
+   "as": "folder",
+   "in": "Data Files"
+  },
+  "line": {
+   "en": "Map, inventory and journal on the second screen",
+   "pt": "Mapa, inventário e diário na segunda tela"
+  }
+ },
+ {
+  "appid": 3405340,
+  "game": "Megabonk",
+  "name": "OpenBonkDS",
+  "repo": "Maddex712/OpenBonkDS",
+  "needs": "windows",
+  "apk": "(?i)^OpenBonkDS\\.apk$",
+  "screens": 2,
+  "package": "dev.thor.openbonk",
+  "signer": "340b1d96fab7c70fde3b39f82401cb1f925a5c1c6044073a94f8bd9554965570",
+  "take": {
+   "as": "zip",
+   "what": [
+    "Megabonk_Data/**"
+   ]
+  },
+  "line": {
+   "en": "Live map and upgrades on the second screen",
+   "pt": "Mapa ao vivo e melhorias na segunda tela"
+  }
+ },
+ {
+  "appid": 239120,
+  "game": "Final Fantasy III (3D Remake)",
+  "name": "Final Fantasy III (3D Remake)",
+  "repo": "ausnick2001/OpenFF3-Enhanced",
+  "needs": "windows",
+  "apk": "(?i)-android\\.apk$",
+  "screens": 2,
+  "package": "com.openff.ff3enhanced",
+  "signer": "eb3ca337f61f3b98d31b4b3b9f72f25c9ae82447bafc1aa5605671b40c30b39e",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 2229820,
+  "game": "Theme Hospital",
+  "name": "CorsixTH",
+  "repo": "alanwoolley/CorsixTH-Android",
+  "needs": "windows",
+  "package": "uk.co.armedpineapple.cth",
+  "signer": "9c659684f4ed7516d7922a3d40c09250bde09abf32fd68e401d252e9a38dc541",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "For a single screen",
+   "pt": "Para uma tela só"
+  }
+ },
+ {
+  "appid": 10180,
+  "game": "Call of Duty: Modern Warfare 2",
+  "name": "MW2 Crossplay",
+  "repo": "CyberLifeYT/mw2-crossplay",
+  "needs": "console:xbox360",
+  "apk": "(?i)campaign(-android-arm64-.*-tu0|-release)\\.apk$",
+  "package": "com.mw2.recomp.sp",
+  "signer": "13465132f5490822b9b5550c938f3201aa6f0bd5e325060fcbc8313dd7e13f94",
+  "line": {
+   "en": "Play on the same network with people on PC",
+   "pt": "Jogue na mesma rede com quem está no PC"
+  }
+ },
+ {
+  "appid": 884260,
+  "game": "Akane",
+  "name": "Akane",
+  "repo": "Juanmote/akane-android",
+  "needs": "windows",
+  "package": "com.juanmote.akane",
+  "signer": "63540735347ab500968e4c059b42f9719a90e3555d110c6d4899a3324e74e438",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 4150720,
+  "game": "Drunken Goddess Reflux",
+  "name": "Reflux Player",
+  "repo": "Hector6729/reflux-player",
+  "needs": "windows",
+  "apk": "(?i)^RefluxPlayer-[\\d.]+-android\\.apk$",
+  "package": "com.refluxplayer.app",
+  "signer": "ce76eca7ba2fc70958b15e34c69a6fde51781c0166220137e8780ff670d50060",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 289070,
+  "game": "Sid Meier's Civilization VI",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 6910,
+  "game": "Deus Ex",
+  "name": "DX RUST",
+  "repo": "Grissyelda/dx-rust",
+  "needs": "windows",
+  "apk": "(?i)android.*\\.apk$",
+  "package": "com.dxrust.game",
+  "signer": "f3f059e4799a9c1c73046333431367efdec082d783855001e3987452dc2b6505",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "Rebuilt from scratch, with co-op and deathmatch",
+   "pt": "Refeito do zero, com cooperativo e mata-mata"
+  }
+ },
+ {
+  "appid": 312520,
+  "game": "Rain World",
+  "name": "Rain World",
+  "repo": "BelmanteGu/RainWorldAndroid",
+  "needs": "windows",
+  "package": "io.github.belmantegu.rainworld",
+  "signer": "b7d520c390c2c54b1c8bbc2e64935d76104ded651ad5fe6a3d852f74c2faaae7",
+  "take": {
+   "as": "folder",
+   "in": "RainWorld_Data/StreamingAssets"
+  }
+ },
+ {
+  "appid": 2210,
+  "game": "Quake 4",
+  "name": "Quake 4",
+  "repo": "DarkMatter-Productions/openQ4",
+  "needs": "windows",
+  "apk": "(?i)-android-arm64.*\\.apk$",
+  "package": "com.darkmatter.openq4",
+  "signer": "330d54ddd4d7e38d87e5fdad9c6ee33a8ea95e7ddbdaf6e2e5e8c350658ffed0",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 1086940,
+  "game": "Baldur's Gate 3",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 2229820,
+  "game": "Theme Hospital",
+  "name": "Theme Hospital Thor Edition",
+  "repo": "mrmushrooms11/themehospitalthor",
+  "needs": "windows",
+  "screens": 2,
+  "package": "org.corsixth.thor",
+  "signer": "85bfd2677d8190c24f4cc93e4c16e3568d3da81a85ed54690fa94fb62d09442e",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "Rooms and staff on the second screen",
+   "pt": "Salas e equipe na segunda tela"
+  }
+ },
+ {
+  "appid": 1055540,
+  "game": "A Short Hike",
+  "name": "A Short Hike",
+  "repo": "Juanmote/a-short-hike-android",
+  "needs": "windows",
+  "package": "com.juanmote.ashorthike",
+  "signer": "429e7da5f7395b7f4b6942778b4d847bebdbbe9259e2a5f0ebbde0f4b3eb4ca9",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 4000,
+  "game": "Garry's Mod",
+  "name": "GDroid",
+  "repo": "tinsarfal/GDroid",
+  "needs": "windows",
+  "package": "com.gmodvr.flat",
+  "signer": "4ea5579e427cd59fb16305c35f25fbbd32ce119c34d061759b94ff2c8fe03166",
+  "take": {
+   "as": "place",
+   "to": "srceng",
+   "what": [
+    "garrysmod/**",
+    "sourceengine/**",
+    "platform/**"
+   ]
+  }
+ },
+ {
+  "appid": 1058020,
+  "game": "Star Wars: Battlefront (2004)",
+  "name": "Battlefront Eternal",
+  "repo": "KameradIngvarr/battlefront-android-eternal",
+  "needs": "page",
+  "apk": "^BattlefrontEternal-Rust-v[\\d.]+-arm64\\.apk$",
+  "package": "com.battlefront.eternal.rust",
+  "signer": "d561a450a9ef0f3ca1e3cf0ee29cf009120a29b549d76e989483328af3539f84"
+ },
+ {
+  "appid": 1030300,
+  "game": "Hollow Knight: Silksong",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "Runs the Mac version of the game",
+   "pt": "Roda a versão de Mac do jogo"
+  }
+ },
+ {
+  "appid": 10150,
+  "game": "Prototype",
+  "name": "ProtoDroid",
+  "repo": "Nazatric/ProtoDroid",
+  "needs": "windows",
+  "package": "com.protodroid",
+  "signer": "fd3e28301660166d25b00045ed3d7159b8e59f437e5e328421905209273145f0",
+  "take": {
+   "as": "place",
+   "to": "Prototype",
+   "what": [
+    "prototypeenginef.dll",
+    "proto_uv.dat",
+    "*.rcf",
+    "*.p3d",
+    "art/**",
+    "audio/**",
+    "scripts/**"
+   ]
+  },
+  "line": {
+   "en": "Touch buttons you can move and resize",
+   "pt": "Botões na tela que você move e redimensiona"
+  }
+ },
+ {
+  "appid": 367520,
+  "game": "Hollow Knight",
+  "name": "HK: Dual Souls",
+  "repo": "igawa6/dualsouls",
+  "needs": "page",
+  "screens": 2,
+  "package": "igawa6.dualsouls",
+  "signer": "664e3c5f0ee12c9e66a9edeb7784b8d36961c26fa027e9565ee504d55ad87521",
+  "line": {
+   "en": "Made for the AYN Thor",
+   "pt": "Feita para o AYN Thor"
+  }
+ },
+ {
+  "appid": 17390,
+  "game": "Spore",
+  "name": "Spore",
+  "repo": "VinTeRuS/spore-re",
+  "needs": "own:GOG",
+  "apk": "(?i)spore-v[\\d.]+\\.apk$",
+  "package": "com.sporere.game",
+  "signer": "267366da192828f1136630cedba20be4dc38f9ba04820983f6e5ba75ecde4de2"
+ },
+ {
+  "appid": 738470,
+  "game": "God of Thunder",
+  "name": "God of Thunder",
+  "repo": "wootbeer/gotandroid",
+  "needs": "windows",
+  "package": "wootbeer.gotandroid",
+  "signer": "8ce3c64140f16f88f05af4dddcc88e73c589256225fea8597faba236b50ee5aa",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 12200,
+  "game": "Bully: Scholarship Edition",
+  "name": "Bully: Scholarship Edition Recompiled",
+  "repo": "KMODs-dev/Bully-Scholarship-Edition-Recompiled-ARM64",
+  "needs": "windows",
+  "package": "com.kmods.bullypc",
+  "signer": "387606cbdc8fcb17df8be90828d36a267272516620226cc2aa1b3fc326bc8462",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 934700,
+  "game": "Dead Island 2",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 377840,
+  "game": "Final Fantasy IX",
+  "name": "Final Fantasy IX",
+  "repo": "bhuiyah/ff9-recomp-android",
+  "needs": "windows",
+  "screens": 2,
+  "package": "com.ff9recomp",
+  "signer": "4fc01809121baf25f58c8f5e7a47c480c4f86c1ea0666e37c7411913404d1d7c",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 250760,
+  "game": "Shovel Knight: Treasure Trove",
+  "name": "Shovel Knight: Treasure Trove",
+  "repo": "BelmanteGu/ShovelKnight-PC",
+  "needs": "own:GOG",
+  "package": "io.github.belmantegu.shovelknightpc",
+  "signer": "179513925707ce4ce3cffc91183342b4e61934e3f01b4294f6c1d9476c929401"
+ },
+ {
+  "appid": 22380,
+  "game": "Fallout: New Vegas",
+  "name": "Open Nevada Android",
+  "repo": "RedZeroGotcha/OpenNevada-Android",
+  "needs": "windows",
+  "package": "com.example.opennv",
+  "signer": "70d26b5564c315e9b9d0403f0f1b62868b93854149f7a76eb36b13baa5e25e22",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 763890,
+  "game": "Wildermyth",
+  "name": "Wildermyth",
+  "repo": "hung-eggie-do-covergo/wildermyth-android",
+  "needs": "account",
+  "screens": 2,
+  "package": "dev.eggnet.wildermyth",
+  "signer": "e96b59863968a944a29e3a382ef85b568b04c803b631fb2c4d8f75ed039b3cae"
+ },
+ {
+  "appid": 1681430,
+  "game": "RoboCop: Rogue City",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 212680,
+  "game": "Faster Than Light",
+  "name": "FTLDS",
+  "repo": "mrmushrooms11/FTLDS",
+  "needs": "windows",
+  "screens": 2,
+  "package": "com.pocketwormhole.thordeck13",
+  "signer": "dbab327be6f7035b77fdcb5d71c9e97a275394a47e347b0ce7a3d5e119fa11dc",
+  "take": {
+   "as": "file",
+   "what": [
+    "ftl.dat"
+   ]
+  },
+  "line": {
+   "en": "Enemy ship on the second screen; runs Multiverse",
+   "pt": "Nave inimiga na segunda tela; roda o Multiverse"
+  }
+ },
+ {
+  "appid": 2379780,
+  "game": "Balatro",
+  "name": "Balatro Lite",
+  "repo": "Guandor/Balatro-Lite",
+  "needs": "windows",
+  "apk": "^balatrolite-v[0-9][0-9A-Za-z.-]*\\.apk$",
+  "package": "io.github.guandor.balatrolite",
+  "signer": "171f6bcafc825afb0cc9a3216817589cdfdfa074f7a998dec83cd8d3bc36ae4e",
+  "take": {
+   "as": "file",
+   "what": [
+    "Balatro.exe"
+   ]
+  },
+  "line": {
+   "en": "Bigger cards and text for small screens",
+   "pt": "Cartas e textos maiores para telas pequenas"
+  }
+ },
+ {
+  "appid": 207490,
+  "game": "Rayman Origins",
+  "name": "Origins Recomp",
+  "repo": "edeegg/origins-recomp",
+  "needs": "console:xbox360",
+  "package": "com.raymanorigins.recomp",
+  "signer": "8aef00a59912b3b2584d001e3b3fd7877b058eb3eff99039ba20e4fa32de02fc",
+  "line": {
+   "en": "Made from the Xbox 360 game",
+   "pt": "Feita a partir do jogo de Xbox 360"
+  }
+ },
+ {
+  "appid": 294100,
+  "game": "RimWorld",
+  "name": "RimDroid",
+  "repo": "udarmolota/RimDroid",
+  "needs": "linux",
+  "apk": "(?i)^rimdroid-release-[^_]*\\.apk$",
+  "package": "com.rimdroid",
+  "signer": "f85a437a5090fb84b9eb2a4cbff5abc07e4d3ba2d5c4be0259636f3a624ed2c6",
+  "take": {
+   "as": "zip",
+   "what": [
+    "**"
+   ]
+  }
+ },
+ {
+  "appid": 3590,
+  "game": "Plants vs. Zombies",
+  "name": "PvZ Portable",
+  "repo": "wszqkzqk/PvZ-Portable",
+  "needs": "windows",
+  "package": "io.github.wszqkzqk.pvzportable",
+  "signer": "2ba3d82616ee808255ea5d941a53abf7a4c49f7a679137f9f698988ae81063a4",
+  "take": {
+   "as": "hand",
+   "to": "Android/data/{package}/files",
+   "what": [
+    "main.pak",
+    "properties/**"
+   ]
+  },
+  "line": {
+   "en": "Faithful to the original game",
+   "pt": "Fiel ao jogo original"
+  }
+ },
+ {
+  "appid": 404410,
+  "game": "Endless Sky",
+  "name": "Endless Sky",
+  "repo": "thewierdnut/endless-mobile",
+  "needs": "none",
+  "apk": "(?i)^endless-mobile-debug-v\\d+\\.apk$",
+  "package": "com.github.thewierdnut.endless_mobile",
+  "signer": "1f282de04a8ddacd4d7fa53ebeddc47b8084bd5c4262ececb581aa914c6fb8ca"
+ },
+ {
+  "appid": 368340,
+  "game": "CrossCode",
+  "name": "CrossCode",
+  "repo": "dain98/CrossDroid",
+  "needs": "account",
+  "apk": "(?i)CrossDroid-[\\d.]+\\.apk$",
+  "package": "de.radicalfishgames.crosscode",
+  "signer": "54de605758c3f996e00e4e9aec1d88c4c8b3ee9667d46e2dc964b9e23930478f"
+ },
+ {
+  "appid": 17480,
+  "game": "Command and Conquer: Red Alert 3",
+  "name": "Command and Conquer: Red Alert 3",
+  "repo": "blackorange-sketch/RA3-Native",
+  "needs": "windows",
+  "package": "org.ra3native.steamlab",
+  "signer": "ba20310d89e30bf2875a61c4464a76e19f62f4398cb043dd06c23a56ec33a0b3",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 1601580,
+  "game": "Frostpunk 2",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 13500,
+  "game": "Prince of Persia Warrior Within",
+  "name": "Prince of Persia Warrior Within",
+  "repo": "Cleverdee/pop-ww-android",
+  "needs": "windows",
+  "package": "com.cleverdee.popww",
+  "signer": "767a8f936663a9a2e5532a47c3cae9fc50d68b9fb39a42e5a8435e4fca40c2f5",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 12120,
+  "game": "Grand Theft Auto: San Andreas",
+  "name": "San Andreas PS2",
+  "repo": "batinium/gta-sa-ps2-recompiled",
+  "needs": "console:ps2",
+  "screens": 2,
+  "package": "io.github.batinium.sarecomp",
+  "signer": "ee92500e2016aac2cedb2d4b377a6d357537ad1605f1b7129df2e55f2078ff88",
+  "line": {
+   "en": "Made from the PlayStation 2 game, with mods",
+   "pt": "Feita a partir do jogo de PlayStation 2, com mods"
+  }
+ },
+ {
+  "appid": 38410,
+  "game": "Fallout 2",
+  "name": "Fallout 2 Community Edition",
+  "repo": "alexbatalov/fallout2-ce",
+  "needs": "windows",
+  "package": "com.alexbatalov.fallout2ce",
+  "signer": "293cb4e650cf7bc27bde72aee8ddafdaedee73e0c3bf6fe4d1a234f026e54412",
+  "take": {
+   "as": "folder"
+  },
+  "line": {
+   "en": "Like the original, with old bugs fixed",
+   "pt": "Como o original, com erros antigos corrigidos"
+  }
+ },
+ {
+  "appid": 208200,
+  "game": "DOOM 3",
+  "name": "idTech4A++",
+  "repo": "glKarin/com.n0n3m4.diii4a",
+  "needs": "windows",
+  "package": "com.karin.idTech4Amm",
+  "signer": "4e156787540c3391c1143a5d98f83cb90dd331302fa6d726681bef3f4437585e",
+  "take": {
+   "as": "place",
+   "to": "diii4a/doom3bfg",
+   "what": [
+    "base/**"
+   ]
+  }
+ },
+ {
+  "appid": 41050,
+  "game": "Serious Sam: The First Encounter",
+  "name": "Serious Sam: The First Encounter",
+  "repo": "Skyrimus/Serious-Sam-Android",
+  "needs": "windows",
+  "apk": "(?i)TFE.*\\.apk$",
+  "package": "com.skyrimus.serioussam.tfe",
+  "signer": "28e290654e46ca834597c79eda101953365cc0642dc3e49c29c3adecb609b6c3",
+  "take": {
+   "as": "place",
+   "to": "SeriousSamTFE",
+   "what": [
+    "Levels/**",
+    "*.gro"
+   ]
+  }
+ },
+ {
+  "appid": 275850,
+  "game": "No Man's Sky",
+  "name": "Machlator",
+  "repo": "K1rAQu/Machlator",
+  "needs": "mac",
+  "package": "com.K1rAQu.Machlator",
+  "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+  "apk": "^Machlator-[\\d.]+\\.apk$",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 332800,
+  "game": "Five Nights at Freddy's 2",
+  "name": "Five Nights at Freddy's 2",
+  "repo": "Maddex712/fnaf2-redone",
+  "needs": "windows",
+  "package": "dev.thor.fnaf2",
+  "signer": "645de44157522f1f28413bfa25d026fae5437bf1fdcf4441dd7f3d2d8de0fae6",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 3590,
+  "game": "Plants vs. Zombies",
+  "name": "PvZ DLC Edition",
+  "repo": "aks796/pvzdlc_nx",
+  "needs": "page",
+  "package": "io.github.aks796.pvzdlc",
+  "signer": "7ba0c4e9ee6bdd73d105247492995938512f4af685e06ddad4c04dac1b8d0456",
+  "line": {
+   "en": "Fan-made expansion, with a versus mode",
+   "pt": "Expansão feita por fãs, com modo versus"
+  }
+ },
+ {
+  "appid": 223330,
+  "game": "SeaDogs: To Each His Own",
+  "name": "SeaDogs: To Each His Own",
+  "repo": "maxyo/seawolves",
+  "needs": "windows",
+  "package": "com.dustoff.seawolves",
+  "signer": "31c67a4b0d1471f1e800dc498b07b0c65d5268167bfc7b578fb8dd5f6e7879ea",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 13600,
+  "game": "Prince of Persia: The Sands of Time",
+  "name": "reSOT",
+  "repo": "FulGerNet/rePOP",
+  "needs": "console:xbox",
+  "package": "com.fulger.resot",
+  "signer": "d96fbfb5607a0fa189f1422d061d071e050910b7c478c5bf4ebd98cae6d92bb4",
+  "line": {
+   "en": "Made from the Xbox game; plays to the end",
+   "pt": "Feita a partir do jogo de Xbox; dá para zerar"
+  }
+ },
+ {
+  "appid": 418370,
+  "game": "Resident Evil 7: Biohazard",
+  "name": "Resident Evil 7: Biohazard",
+  "repo": "XHYN-PH/project-biohazard",
+  "needs": "windows",
+  "package": "ch.plum.re7recomp",
+  "signer": "2d09ac8ed0997c7484c85acddb23c0e6362c366a27bbac553305026d24565aad",
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 108600,
+  "game": "Project Zomboid",
+  "name": "Zomdroid (original)",
+  "repo": "liamelui/zomdroid",
+  "needs": "linux",
+  "package": "com.zomdroid",
+  "signer": "588698845a617a5ba8383aaa82544d5fab025dfa8950d0e669c60121f69dd013",
+  "take": {
+   "as": "zip",
+   "what": [
+    "**"
+   ]
+  },
+  "line": {
+   "en": "The first one; updates are on hold",
+   "pt": "A primeira; atualizações pausadas"
+  }
+ }
+]

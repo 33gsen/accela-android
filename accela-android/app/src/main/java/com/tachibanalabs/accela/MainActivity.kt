@@ -26,7 +26,7 @@ import com.tachibanalabs.accela.ui.AppLaunch
  * Edge-to-edge (dark system bars) and intent handling:
  *  - `ACTION_VIEW` / `ACTION_SEND` with a zip Uri → Home enqueues it;
  *  - QA/debug extras: `--es accela_route home|hubcap|library|settings|status|credits|depots|cloudflare|palco`
- *    and `--es accela_demo idle|processing|success|error|hubcap|settings|status`.
+ *    and `--es accela_demo idle|running|processing|success|error|hubcap|settings|status`.
  *
  * Safety: nothing here auto-opens the Palco, starts a second screen, runs RootProbe or starts any
  * service. The second screen is opt-in in Ajustes (default OFF) and only opens from an explicit

@@ -15,14 +15,24 @@ class SettingsLayoutTest {
         val phone = SettingsLayout.sections(false, pending)
         assertEquals(SettingsSectionId.ACCOUNT, phone.first())
         assertEquals(SettingsSectionId.ABOUT, phone.last())
-        assertTrue("new Feel section (haptics + blur) is always there", SettingsSectionId.FEEL in phone)
     }
 
     @Test
-    fun `updates come right before about on every device`() {
+    fun `the list is short and updates are not a row`() {
         for (stage in listOf(true, false)) for (rows in listOf(pending, emptyList())) {
-            assertEquals(listOf(SettingsSectionId.UPDATES, SettingsSectionId.ABOUT), SettingsLayout.sections(stage, rows).takeLast(2))
+            val list = SettingsLayout.sections(stage, rows)
+            assertFalse(SettingsSectionId.UPDATES in list)
+            assertTrue(list.size <= 6)
         }
+        assertEquals(
+            listOf(SettingsSectionId.ACCOUNT, SettingsSectionId.DOWNLOADS, SettingsSectionId.LOOK, SettingsSectionId.ABOUT),
+            SettingsLayout.sections(stageAvailable = false, systemRows = emptyList()),
+        )
+    }
+
+    @Test
+    fun `updates open without a row`() {
+        assertEquals(SettingsSectionId.UPDATES, SettingsLayout.shown(SettingsSectionId.UPDATES, SettingsLayout.sections(false, emptyList())))
     }
 
     private fun rows(known: Boolean = true, files: Boolean = true, notifications: Boolean = true, battery: Boolean = true) =
@@ -55,19 +65,9 @@ class SettingsLayoutTest {
     @Test
     fun `settling the last item moves the open pane to its neighbour`() {
         val settled = SettingsLayout.sections(stageAvailable = false, systemRows = emptyList())
-        assertEquals(SettingsSectionId.LANGUAGE, SettingsLayout.shown(SettingsSectionId.SYSTEM, settled))
+        assertEquals(SettingsSectionId.LOOK, SettingsLayout.shown(SettingsSectionId.SYSTEM, settled))
         assertEquals(SettingsSectionId.COMPANION, SettingsLayout.shown(SettingsSectionId.SYSTEM, SettingsLayout.sections(true, emptyList())))
         assertEquals(SettingsSectionId.ABOUT, SettingsLayout.shown(SettingsSectionId.ABOUT, settled))
-    }
-
-    @Test
-    fun `navigator follows the scroll and the last section wins at the end`() {
-        val s = SettingsLayout.sections(false, pending)
-        assertEquals(SettingsSectionId.ACCOUNT, SettingsLayout.activeFor(0, s, firstSectionIndex = 2, atEnd = false))
-        assertEquals(SettingsSectionId.ACCOUNT, SettingsLayout.activeFor(2, s, 2, false))
-        assertEquals(s[3], SettingsLayout.activeFor(5, s, 2, false))
-        assertEquals(SettingsSectionId.ABOUT, SettingsLayout.activeFor(4, s, 2, atEnd = true))
-        assertEquals(2 + s.indexOf(SettingsSectionId.FEEL), SettingsLayout.indexOf(SettingsSectionId.FEEL, s, 2))
     }
 
     @Test

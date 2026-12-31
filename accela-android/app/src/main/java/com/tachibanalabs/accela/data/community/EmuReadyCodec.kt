@@ -15,6 +15,9 @@ import java.time.Instant
 /** Answer of the lookup by AppID, plus the chip IDs seen in its reports (name → ID). */
 data class GameLookup(val game: CommunityGame, val socIds: Map<String, String> = emptyMap())
 
+/** Answer of the lookup of many AppIDs: AppID → EmuReady's ID, and the chip IDs seen along the way. */
+data class BatchLookup(val games: Map<String, String>, val socIds: Map<String, String>)
+
 data class ReportsPage(val reports: List<CommunityReport>, val nextCursor: String?)
 
 /**
@@ -64,11 +67,27 @@ object EmuReadyCodec {
                 total = maxOf(game["_count"].obj()?.int("listings") ?: 0, reports.size),
                 reports = reports,
             ),
-            socIds = listings.mapNotNull { l ->
-                val soc = l["device"].obj()?.get("soc").obj() ?: return@mapNotNull null
-                (soc.text("name") ?: return@mapNotNull null) to (soc.text("id") ?: return@mapNotNull null)
-            }.toMap(),
+            socIds = listings.mapNotNull { it.soc() }.toMap(),
         )
+    }
+
+    /** Only Windows games: the same title on a console says nothing about the PC version. */
+    fun batch(payload: JsonElement): BatchLookup {
+        val results = payload.obj()?.get("results") as? JsonArray ?: throw malformed()
+        val games = LinkedHashMap<String, String>()
+        val socs = HashMap<String, String>()
+        results.items().forEach { result ->
+            val game = result["game"].obj() ?: return@forEach
+            game["listings"].items().forEach { l -> l.soc()?.let { (name, id) -> socs[name] = id } }
+            if (game["system"].obj()?.text("key") != WINDOWS) return@forEach
+            games[result.text("steamAppId") ?: return@forEach] = game.text("id") ?: return@forEach
+        }
+        return BatchLookup(games, socs)
+    }
+
+    private fun JsonObject.soc(): Pair<String, String>? {
+        val soc = this["device"].obj()?.get("soc").obj() ?: return null
+        return (soc.text("name") ?: return null) to (soc.text("id") ?: return null)
     }
 
     fun page(payload: JsonElement): ReportsPage {
@@ -139,6 +158,7 @@ object EmuReadyCodec {
     private fun JsonObject.time(key: String): Long? =
         text(key)?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
 
+    private const val WINDOWS = "microsoft_windows"
     private const val MAX_NOTES = 4_000
     private const val MAX_VALUE = 1_000
 }

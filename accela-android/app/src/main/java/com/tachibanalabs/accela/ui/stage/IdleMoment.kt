@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
@@ -54,7 +53,6 @@ import com.tachibanalabs.accela.ui.components.expressiveClickable
 import com.tachibanalabs.accela.ui.i18n.AppLanguage
 import com.tachibanalabs.accela.ui.i18n.AppText
 import com.tachibanalabs.accela.ui.i18n.tr
-import com.tachibanalabs.accela.ui.theme.AccelaMotion
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
@@ -110,7 +108,7 @@ internal fun IdleMoment(scene: CompanionScene, ctx: StageContext) {
     val c = MaterialTheme.colorScheme
     val stats = scene.state.stats
     val reduced = rememberReducedMotion()
-    StageFill(textHeight = 310.dp, artMin = 0.dp) {
+    StageFill(textHeight = 260.dp, artMin = 0.dp) {
         Spacer(Modifier.weight(1f))
         Text(
             text = tr("Enter\nthe Wired", "Entre\nno Wired"),
@@ -119,15 +117,8 @@ internal fun IdleMoment(scene: CompanionScene, ctx: StageContext) {
             color = c.onBackground,
             modifier = Modifier.focusReveal(0, reduced),
         )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = tr("What you open on the main screen shows up here.", "O que você abrir na tela principal aparece aqui."),
-            style = MaterialTheme.typography.bodyLarge,
-            color = c.onSurface.copy(alpha = 0.78f),
-            modifier = Modifier.widthIn(max = 300.dp).focusReveal(1, reduced),
-        )
         Spacer(Modifier.height(22.dp))
-        Row(modifier = Modifier.fillMaxWidth().focusReveal(2, reduced), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().focusReveal(1, reduced), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             IdleDoor(
                 icon = Icons.Rounded.Search,
                 title = tr("Search", "Buscar"),
@@ -144,7 +135,7 @@ internal fun IdleMoment(scene: CompanionScene, ctx: StageContext) {
             ) { PalcoActions.onOpenLibrary() }
         }
         Spacer(Modifier.height(18.dp))
-        PresentDay(Modifier.focusReveal(3, reduced))
+        PresentDay(Modifier.focusReveal(2, reduced))
     }
 }
 

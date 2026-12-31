@@ -154,9 +154,6 @@ class FocusVersionTest {
     @Test
     fun `the size is the game's and is left out while unknown`() {
         val fresh = hubcap.copy(downloaded = false)
-        assertEquals("≈ 4.0 GB · Build 200", downloadLine(fresh))
-        assertEquals("Build 200", downloadLine(fresh.copy(sizeLabel = "")))
-        assertEquals("", downloadLine(PalcoHubcapFocus("10", "Game")))
         val sizeTile = hubcapSpecs(fresh).first()
         assertEquals("Game size", sizeTile.label)
         assertEquals("≈ 4.0 GB", sizeTile.value)

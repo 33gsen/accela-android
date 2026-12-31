@@ -2,7 +2,10 @@
 
 package com.tachibanalabs.accela.ui.hubcap
 
+import androidx.compose.material.icons.rounded.Android
+import com.tachibanalabs.accela.ui.ports.searchResults
 import androidx.compose.ui.text.TextStyle
+import com.tachibanalabs.accela.data.SteamStoreRepository
 import com.tachibanalabs.accela.ui.components.expressiveClickable
 import com.tachibanalabs.accela.ui.components.pressScale
 import com.tachibanalabs.accela.ui.components.PressDefaults
@@ -22,53 +25,38 @@ import com.tachibanalabs.accela.ui.components.LockTabSwipe
 import com.tachibanalabs.accela.ui.components.HideDock
 import com.tachibanalabs.accela.ui.components.OnTabReselect
 import com.tachibanalabs.accela.ui.components.rememberOriginTracker
+import com.tachibanalabs.accela.ui.i18n.AppText
+import com.tachibanalabs.accela.ui.stage.PalcoArrival
+import com.tachibanalabs.accela.ui.stage.rememberCoverRequest
+import com.tachibanalabs.accela.ui.stage.stageGameKey
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
 import com.tachibanalabs.accela.ui.components.isSingleScreen
-import com.tachibanalabs.accela.ui.components.ScrollCenteredColumn
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
-import com.tachibanalabs.accela.data.steamHeaderUrl
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -77,13 +65,11 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.flow.map
@@ -106,7 +92,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -117,63 +102,37 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
-import com.tachibanalabs.accela.R
 import com.tachibanalabs.accela.ui.components.AccelaButton
 import com.tachibanalabs.accela.ui.components.coverRatio
 import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
-import com.tachibanalabs.accela.ui.components.AccelaCard
-import com.tachibanalabs.accela.ui.components.AccelaChip
-import com.tachibanalabs.accela.ui.components.AccelaDialog
-import com.tachibanalabs.accela.ui.components.AccelaDot
 import com.tachibanalabs.accela.ui.components.AccelaLoadingLine
-import com.tachibanalabs.accela.ui.components.AccelaPill
-import com.tachibanalabs.accela.ui.components.AccelaProgressBar
-import com.tachibanalabs.accela.ui.components.AccelaScreenHeader
-import com.tachibanalabs.accela.ui.components.AccelaSearchField
-import com.tachibanalabs.accela.ui.components.AccelaSegmented
-import com.tachibanalabs.accela.ui.components.AccelaSmallIconButton
 import com.tachibanalabs.accela.ui.components.EmptyState
-import com.tachibanalabs.accela.ui.components.Hairline
 import com.tachibanalabs.accela.ui.components.LainGif
 import com.tachibanalabs.accela.ui.components.LainGifs
 import com.tachibanalabs.accela.ui.components.MiniProgressBar
-import com.tachibanalabs.accela.ui.components.SettingSwitchRow
 import com.tachibanalabs.accela.ui.components.StatusBadge
 import com.tachibanalabs.accela.ui.components.copyText
 import com.tachibanalabs.accela.ui.components.tonalPlaceholder
 import com.tachibanalabs.accela.ui.i18n.tr
-import com.tachibanalabs.accela.ui.stage.CompanionScreen
-import com.tachibanalabs.accela.ui.stage.PalcoMode
-import com.tachibanalabs.accela.ui.stage.PalcoUiState
-import com.tachibanalabs.accela.ui.theme.AccelaTheme
+import com.tachibanalabs.accela.ui.ports.AndroidMark
 import com.tachibanalabs.accela.ui.stage.PalcoBridge
 import com.tachibanalabs.accela.ui.stage.PalcoHubcapFocus
-import com.tachibanalabs.accela.ui.stage.PalcoManifestFetch
 import com.tachibanalabs.accela.ui.stage.DownloadHandoffPolicy
-import com.tachibanalabs.accela.ui.stage.manifestFetch
 import com.tachibanalabs.accela.ui.stage.toPalcoFocus
-import com.tachibanalabs.accela.ui.stage.withVersion
 import com.tachibanalabs.accela.ui.state.AppController
 import com.tachibanalabs.accela.ui.state.AppUiState
 import com.tachibanalabs.accela.ui.state.HubcapErrorKind
-import com.tachibanalabs.accela.ui.state.HubcapFailure
 import com.tachibanalabs.accela.ui.state.HubcapResult
 import com.tachibanalabs.accela.ui.state.HubcapUiState
 import com.tachibanalabs.accela.ui.state.JobSource
-import com.tachibanalabs.accela.ui.state.SearchSort
 import com.tachibanalabs.accela.ui.state.SearchState
 import com.tachibanalabs.accela.ui.state.TestState
-import com.tachibanalabs.accela.ui.state.communityOf
-import com.tachibanalabs.accela.ui.state.formatInt
 import com.tachibanalabs.accela.ui.theme.GameCardShape
 import com.tachibanalabs.accela.ui.theme.LocalAccelaColors
 import com.tachibanalabs.accela.ui.theme.PillShape
 import com.tachibanalabs.accela.ui.theme.StatusTone
 import com.tachibanalabs.accela.ui.theme.monoMeta
 import com.tachibanalabs.accela.ui.theme.monoSmall
-import com.tachibanalabs.accela.ui.theme.eyebrow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -213,7 +172,7 @@ fun HubcapScreen(
     val phone = isSingleScreen()
     val tabActive = LocalTabActive.current
 
-    var showFilterInfo by remember { mutableStateOf(false) }
+    var showOptions by remember { mutableStateOf(false) }
     var selectedAppId by rememberSaveable { mutableStateOf<String?>(null) }
     // No Companion: tapping a result opens an amplified game detail on the main screen (with an
     // explicit Download button) instead of starting a download on tap.
@@ -255,12 +214,15 @@ fun HubcapScreen(
         syncedKey = hash
     }
 
+    // With "Android" on, only the games that have an Android version.
+    val found = remember(hubcap.results, state.ports.searchAndroid, state.ports.games) { state.searchResults() }
+    var publishing by remember { mutableStateOf(false) }
     // Publish the focused Hubcap result to the Companion (screen 2). Hubcap has no persistent
     // selection: the result currently being downloaded (if any) wins, otherwise the first result.
     // Updates whenever the result list, query, sort or search state changes.
     LaunchedEffect(
         hubcap.searchState,
-        hubcap.results,
+        found,
         hubcap.query,
         hubcap.lastSearchedQuery,
         hubcap.sort,
@@ -269,10 +231,13 @@ fun HubcapScreen(
         tabActive,
     ) {
         if (!tabActive) {
-            PalcoBridge.clearHubcapFocus()
+            // Only its own: a game chosen in Home stays on the second screen.
+            if (publishing) PalcoBridge.clearHubcapFocus()
+            publishing = false
             return@LaunchedEffect
         }
-        val results = hubcap.results
+        publishing = true
+        val results = found
         val focused = if (palcoActive) {
             results.firstOrNull { it.appId == selectedAppId }
                 ?: results.firstOrNull { it.appId == hubcap.downloadingAppId }
@@ -338,6 +303,9 @@ fun HubcapScreen(
     }
 
     val origin = rememberOriginTracker()
+    // The art a card turns into has to be known before the card is tapped.
+    val shownIds = remember(hubcap.results) { hubcap.results.map { it.appId } }
+    LaunchedEffect(shownIds, AppText.language) { SteamStoreRepository.prepare(shownIds) }
     var fieldFocused by remember { mutableStateOf(false) }
     val clearFocus: () -> Unit = { focusManager.clearFocus() }
     val fieldState = remember { SearchFieldState(hubcap.query) }
@@ -408,7 +376,7 @@ fun HubcapScreen(
         val result = controller.state.value.hubcap.results.firstOrNull { it.appId == focus.appId }
             ?: detailResult?.takeIf { it.appId == focus.appId }
         if (result != null) {
-            controller.downloadFromHubcap(result) { ok ->
+            controller.downloadFromHubcap(result, android = focus.port?.android == true) { ok ->
                 if (!ok) {
                     haptics.perform(AccelaHaptic.Reject)
                     return@downloadFromHubcap
@@ -507,7 +475,10 @@ fun HubcapScreen(
                     fieldFocused = fieldFocused,
                     onFieldFocusChange = { fieldFocused = it },
                     clearFocus = clearFocus,
-                    onSelect = { selectedAppId = it.appId },
+                    onSelect = { result ->
+                        selectedAppId = result.appId
+                        if (palcoActive) PalcoBridge.arrival.value = PalcoArrival(stageGameKey(result.appId, result.name))
+                    },
                     onOpenDetail = openDetail,
                     onDownload = handleDownload,
                     onOpenCloudflare = onOpenCloudflare,
@@ -515,7 +486,7 @@ fun HubcapScreen(
                     onOpenBrowser = openBrowser,
                     onOpenSettings = onOpenSettings,
                     onCopy = { text -> copyText(context, text); onSnackbar(tr("Copied", "Copiado")) },
-                    onShowFilterInfo = { showFilterInfo = true },
+                    onShowOptions = { showOptions = true },
                     onExitActive = exitToLanding,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -532,6 +503,7 @@ fun HubcapScreen(
             originCorner = 22.dp,
             card = origin,
             releaseInstantly = DownloadHandoffPolicy.releaseWithoutCollapse(handingOff),
+            fillsIn = true,
             onCovered = {
                 detailCovers = it
                 if (!it) origin.refresh()
@@ -542,61 +514,23 @@ fun HubcapScreen(
                 editAfterDetail = false
             },
         ) { shown ->
-            // Installed → its build and update state come along, live (same mapping as the Companion).
-            val focus = state.withVersion(shown.toPalcoFocus())
-            val fetch = if (handoffAppId == shown.appId) {
-                PalcoManifestFetch(appId = shown.appId, stage = PalcoManifestFetch.Stage.QUEUED)
-            } else {
-                hubcap.manifestFetch()
-            }
-            val gifs = state.settings.gifEnabled
-            val community = state.communityOf(shown.appId)
-            val embedState = remember(focus, fetch, gifs, community) {
-                PalcoUiState(mode = PalcoMode.IDLE, hubcapFocus = focus, manifestFetch = fetch, community = community, gifsEnabled = gifs)
-            }
-            AccelaTheme(
-                mode = state.settings.themeModeEnum(),
-                accent = state.settings.accentPreset(),
-                pureBlack = state.settings.pureBlack,
-                brandTypography = false,
-                hapticsEnabled = state.settings.hapticsEnabled,
-            ) {
-                CompanionScreen(
-                    state = embedState,
-                    embedded = true,
-                    onBack = { detailResult = null },
-                    onDownloadHubcap = startDetailDownload,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+            GamePage(
+                state = state,
+                game = shown,
+                queued = handoffAppId == shown.appId,
+                onBack = { detailResult = null },
+                onDownload = startDetailDownload,
+                onLeft = { controller.ports.leave(shown.appId) },
+            )
         }
     }
 
-    if (showFilterInfo) {
-        AccelaDialog(
-            title = tr("What the filter hides", "O que o filtro esconde"),
-            body = tr(
-                "ACCELA applies the same filters as the desktop before showing results: it removes OSTs/soundtracks, DLCs, demos, servers, tools, artbooks and trailers; drops media variants and entries without a manifest; removes duplicate names and sorts by relevance (or A–Z). The Hubcap total still shows in the footer.",
-                "O ACCELA aplica os mesmos filtros do desktop antes de mostrar os resultados: remove OST/soundtracks, DLCs, demos, servidores, tools, artbooks e trailers; descarta variantes de mídia e entradas sem manifest; remove duplicatas por nome e ordena por relevância (ou A–Z). O total do Hubcap continua aparecendo no rodapé.",
-            ),
-            confirmLabel = tr("Got it", "Entendi"),
-            dismissLabel = null,
-            icon = Icons.Outlined.Info,
-            onConfirm = { showFilterInfo = false },
-            onDismiss = { showFilterInfo = false },
-            extraContent = {
-                SettingSwitchRow(
-                    title = tr("Show OST/DLC/demos", "Mostrar OST/DLC/demos"),
-                    subtitle = tr("Turns off the ACCELA filter for this search (opt-in)", "Desliga o filtro ACCELA nesta busca (opt-in)"),
-                    icon = Icons.Outlined.Info,
-                    checked = hubcap.includeHidden,
-                    onCheckedChange = {
-                        controller.toggleIncludeHidden()
-                        showFilterInfo = false
-                    },
-                    divider = false,
-                )
-            },
+    if (showOptions) {
+        SearchOptionsSheet(
+            hubcap = hubcap,
+            onSort = controller::setSort,
+            onToggleGamesOnly = controller::toggleIncludeHidden,
+            onDismiss = { showOptions = false },
         )
     }
 }
@@ -967,6 +901,13 @@ internal fun HubcapGameCard(
     downloading: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** On what travels when the card opens: its cover and its name. */
+    coverModifier: Modifier = Modifier,
+    nameModifier: Modifier = Modifier,
+    /** On what is over the cover and stays. */
+    stampsModifier: Modifier = Modifier,
+    /** The game also has an Android version, and the results mix both kinds. */
+    androidMark: Boolean = false,
 ) {
     val palette = MaterialTheme.colorScheme
     val extra = LocalAccelaColors.current
@@ -1004,64 +945,76 @@ internal fun HubcapGameCard(
                     .coverRatio()
                     .background(palette.surfaceContainerLowest),
             ) {
-                ResultCover(
-                    result = result,
-                    placeholder = palette.primary,
-                    monogramColor = extra.accentText.copy(alpha = 0.9f),
-                    monogramStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
-                )
-                Row(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (selected) {
-                        Surface(shape = CircleShape, color = palette.primary) {
-                            Icon(
-                                Icons.Outlined.Check,
-                                contentDescription = tr("Focused on Companion", "Em foco no Companion"),
-                                tint = palette.onPrimary,
-                                modifier = Modifier.padding(4.dp).size(15.dp),
-                            )
-                        }
-                    }
-                    if (result.downloaded) {
-                        Surface(shape = RoundedCornerShape(50), color = Color.Black.copy(alpha = 0.62f)) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(Icons.Outlined.Check, contentDescription = null, tint = extra.success, modifier = Modifier.size(13.dp))
-                                Text(
-                                    text = tr("In library", "Na biblioteca"),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                    color = Color.White,
+                Box(Modifier.fillMaxSize().then(coverModifier)) {
+                    ResultCover(
+                        result = result,
+                        placeholder = palette.primary,
+                        monogramColor = extra.accentText.copy(alpha = 0.9f),
+                        monogramStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black),
+                    )
+                }
+                Box(Modifier.fillMaxSize().then(stampsModifier)) {
+                    Row(
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (selected) {
+                            Surface(shape = CircleShape, color = palette.primary) {
+                                Icon(
+                                    Icons.Outlined.Check,
+                                    contentDescription = tr("Focused on Companion", "Em foco no Companion"),
+                                    tint = palette.onPrimary,
+                                    modifier = Modifier.padding(4.dp).size(15.dp),
                                 )
                             }
                         }
+                        if (result.downloaded) {
+                            Surface(shape = RoundedCornerShape(50), color = Color.Black.copy(alpha = 0.62f)) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Check, contentDescription = null, tint = extra.success, modifier = Modifier.size(13.dp))
+                                    Text(
+                                        text = tr("In library", "Na biblioteca"),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        color = Color.White,
+                                    )
+                                }
+                            }
+                        }
                     }
-                }
-                if (downloading) {
-                    androidx.compose.material3.LinearWavyProgressIndicator(
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                        color = palette.primary,
-                        trackColor = Color.Black.copy(alpha = 0.45f),
-                    )
-                }
-                // Real game size. It floats over the cover, so arriving late moves nothing.
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = !downloading && result.sizeLabel.isNotBlank(),
-                    enter = androidx.compose.animation.fadeIn(),
-                    exit = androidx.compose.animation.fadeOut(),
-                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
-                ) {
-                    Surface(shape = RoundedCornerShape(50), color = Color.Black.copy(alpha = 0.62f)) {
-                        Text(
-                            text = result.sizeLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    if (downloading) {
+                        androidx.compose.material3.LinearWavyProgressIndicator(
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                            color = palette.primary,
+                            trackColor = Color.Black.copy(alpha = 0.45f),
                         )
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = !downloading && androidMark,
+                        enter = androidx.compose.animation.fadeIn(),
+                        exit = androidx.compose.animation.fadeOut(),
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    ) {
+                        AndroidMark(tr("Has an Android version", "Tem versão para Android"))
+                    }
+                    // Real game size. It floats over the cover, so arriving late moves nothing.
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = !downloading && result.sizeLabel.isNotBlank(),
+                        enter = androidx.compose.animation.fadeIn(),
+                        exit = androidx.compose.animation.fadeOut(),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+                    ) {
+                        Surface(shape = RoundedCornerShape(50), color = Color.Black.copy(alpha = 0.62f)) {
+                            Text(
+                                text = result.sizeLabel,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -1071,7 +1024,7 @@ internal fun HubcapGameCard(
                 color = palette.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp).then(nameModifier),
             )
         }
     }
@@ -1103,10 +1056,17 @@ internal fun HubcapCardSkeleton() {
 }
 
 @Composable
-internal fun HubcapResultsFooter(hubcap: HubcapUiState) {
+internal fun HubcapResultsFooter(
+    hubcap: HubcapUiState,
+    /** Games with an Android version, when only those are listed. */
+    android: Int? = null,
+) {
     val extra = LocalAccelaColors.current
     Text(
-        text = buildString {
+        text = if (android != null) {
+            if (android == 1) tr("1 game with an Android version", "1 jogo com versão para Android")
+            else tr("$android games with an Android version", "$android jogos com versão para Android")
+        } else buildString {
             append(tr("Showing ${hubcap.results.size} of ${hubcap.totalCount}", "Mostrando ${hubcap.results.size} de ${hubcap.totalCount}"))
             if (hubcap.hiddenCount > 0) append(tr(" · ${hubcap.hiddenCount} filtered", " · ${hubcap.hiddenCount} filtrados"))
             else if (hubcap.includeHidden) append(tr(" · filter off", " · filtro desativado"))
@@ -1322,11 +1282,8 @@ private enum class CoverPhase { LOADING, SHOWN, FAILED }
  */
 @Composable
 private fun ResultCover(result: HubcapResult, placeholder: Color, monogramColor: Color, monogramStyle: TextStyle) {
-    val context = LocalContext.current
-    val request = remember(result.headerUrl, context) {
-        ImageRequest.Builder(context).data(result.headerUrl).crossfade(true).build()
-    }
-    var phase by remember(request) { mutableStateOf(CoverPhase.LOADING) }
+    val request = rememberCoverRequest(result.appId, result.headerUrl)
+    var phase by remember(result.headerUrl) { mutableStateOf(CoverPhase.LOADING) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         if (phase != CoverPhase.SHOWN) {
             Box(Modifier.fillMaxSize().tonalPlaceholder(placeholder, if (phase == CoverPhase.FAILED) 0.22f else 0.16f))

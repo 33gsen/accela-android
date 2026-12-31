@@ -17,20 +17,11 @@ internal object AccountCopy {
         HubcapStatus.UNKNOWN -> tr("Not checked", "Não verificado")
     }
 
-    /**
-     * What the user has to know first: a refused key, then who is signed in, then the key itself. A
-     * name already known stays during a check, so a silent refresh doesn't make the line blink.
-     */
-    fun summary(hasKey: Boolean, account: HubcapAccount): String {
-        val saved = tr("Hubcap key saved", "Chave do Hubcap salva")
-        val name = account.username
-        return when {
-            !hasKey -> tr("No Hubcap key yet", "Sem chave do Hubcap ainda")
-            account.status == HubcapStatus.KEY_REFUSED -> status(HubcapStatus.KEY_REFUSED)
-            account.status == HubcapStatus.OFFLINE || account.status == HubcapStatus.CLOUDFLARE -> "$saved · ${status(account.status)}"
-            name != null -> tr("Signed in as $name", "Conectado como $name")
-            account.status == HubcapStatus.CHECKING -> status(HubcapStatus.CHECKING)
-            else -> saved
-        }
+    /** The account in two words, for its row: what is left matters more than who is signed in. */
+    fun short(hasKey: Boolean, account: HubcapAccount): String = when {
+        !hasKey -> status(HubcapStatus.NO_KEY)
+        account.status in setOf(HubcapStatus.KEY_REFUSED, HubcapStatus.OFFLINE, HubcapStatus.CLOUDFLARE) -> status(account.status)
+        account.dailyLimit > 0 -> "${account.dailyUsage} / ${account.dailyLimit}"
+        else -> account.username ?: status(account.status)
     }
 }

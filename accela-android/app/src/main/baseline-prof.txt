@@ -1,0 +1,25 @@
+# What Android compiles ahead of time instead of learning while the app runs: everything that draws and moves
+# the screens. By package on purpose: R8 has already taken out what ACCELA doesn't use, and a list of
+# methods would be out of date after the next change. Checked with `cmd package compile -m speed-profile`.
+HPLcom/tachibanalabs/accela/**;->**(**)**
+Lcom/tachibanalabs/accela/**;
+HPLandroidx/compose/animation/**;->**(**)**
+Landroidx/compose/animation/**;
+HPLandroidx/compose/foundation/**;->**(**)**
+Landroidx/compose/foundation/**;
+HPLandroidx/compose/material3/**;->**(**)**
+Landroidx/compose/material3/**;
+HPLandroidx/compose/runtime/**;->**(**)**
+Landroidx/compose/runtime/**;
+HPLandroidx/compose/ui/**;->**(**)**
+Landroidx/compose/ui/**;
+HPLandroidx/collection/**;->**(**)**
+Landroidx/collection/**;
+HPLandroidx/graphics/shapes/**;->**(**)**
+Landroidx/graphics/shapes/**;
+HPLcoil3/**;->**(**)**
+Lcoil3/**;
+HPLdev/chrisbanes/haze/**;->**(**)**
+Ldev/chrisbanes/haze/**;
+HPLkotlinx/coroutines/**;->**(**)**
+Lkotlinx/coroutines/**;

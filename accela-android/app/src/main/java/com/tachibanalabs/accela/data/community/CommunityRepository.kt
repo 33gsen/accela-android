@@ -129,6 +129,49 @@ class CommunityRepository(
         }
     }
 
+    // ---- many games ------------------------------------------------------------------------------
+
+    @Serializable
+    private data class StoredRatings(val device: String, val games: Map<String, GameRating>)
+
+    /** How these games run here, as far as it was asked before. */
+    suspend fun cachedRatings(identity: DeviceIdentity): Map<String, GameRating> =
+        storedRatings(storedDevice(identity)?.value?.device)
+
+    /**
+     * How these games run here. Asked about twice a week per game, a hundred at a time and one request
+     * after the other; games nobody reported are remembered too (rank null). When it stops answering
+     * halfway, what it said until then counts, and the rest is asked for the next time.
+     */
+    suspend fun ratings(steamAppIds: List<String>, identity: DeviceIdentity): Map<String, GameRating> = shared("ratings", force = false) {
+        val device = optional { device(identity) } ?: storedDevice(identity)?.value?.device
+        val known = storedRatings(device)
+        val missing = steamAppIds.filterNot { id -> known[id]?.let { within(it.fetchedAtMs, RATING_TTL_MS) } == true }
+        val now = clock()
+        val asked = HashMap<String, GameRating>()
+        for (ids in missing.chunked(EmuReadyApi.BATCH)) {
+            val verdicts = try {
+                api.ratings(ids, device?.exact?.id, device?.takeIf { it.exact == null }?.soc)
+            } catch (e: CommunityException) {
+                if (asked.isEmpty()) throw e
+                break
+            }
+            ids.associateWithTo(asked) { id -> verdicts[id].let { GameRating(it?.rank, it?.scope, now) } }
+        }
+        val games = steamAppIds.mapNotNull { id -> (asked[id] ?: known[id])?.let { id to it } }.toMap()
+        if (asked.isNotEmpty()) store(CommunityCache.RATINGS, StoredRatings.serializer(), StoredRatings(ratingsOf(device), games))
+        games
+    }
+
+    private suspend fun storedRatings(device: CommunityDevice?): Map<String, GameRating> =
+        withContext(io) { cache.read(CommunityCache.RATINGS, StoredRatings.serializer()) }
+            ?.value?.takeIf { it.device == ratingsOf(device) }?.games.orEmpty()
+
+    /** The number goes up when silence comes to mean something else: 2 = nobody played it, on any device. */
+    private fun ratingsOf(device: CommunityDevice?): String = "2:" + keyOf(device)
+
+    private fun keyOf(device: CommunityDevice?): String = (device ?: CommunityDevice()).verdictKey
+
     // ---- configuration --------------------------------------------------------------------------
 
     suspend fun gameNativeConfig(reportId: String): String {
@@ -219,6 +262,7 @@ class CommunityRepository(
         const val DEVICE_TTL_MS = 30 * DAY
         const val UNKNOWN_DEVICE_TTL_MS = 7 * DAY
         const val CONFIG_TTL_MS = 7 * DAY
+        const val RATING_TTL_MS = 3 * DAY
         const val RETRY_MS = MINUTE
         private const val MAX_PAUSE_MS = 60 * MINUTE
         private const val DEVICE_KEY = CommunityCache.DEVICE

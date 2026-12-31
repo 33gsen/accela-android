@@ -174,11 +174,3 @@ internal fun releaseFacts(info: UpdateInfo): String = listOfNotNull(
 ).joinToString(" · ").ifEmpty { tr("Published on GitHub", "Publicada no GitHub") }
 
 private fun checkedLabel(atMs: Long, now: Long): String = formatWhen(atMs, now).let { tr("Checked $it", "Verificado $it") }
-
-/** One line for the section header, the section list and the About row. */
-internal fun appUpdateSummary(ui: AppUpdateState): String = when {
-    ui.phase is AppUpdatePhase.Downloading -> tr("Downloading ${ui.latest?.versionName}", "Baixando ${ui.latest?.versionName}")
-    ui.available -> tr("${ui.latest?.versionName} available", "${ui.latest?.versionName} disponível")
-    ui.phase == AppUpdatePhase.UpToDate && ui.latest != null -> tr("Up to date", "Atualizado")
-    else -> tr("From GitHub", "Pelo GitHub")
-}

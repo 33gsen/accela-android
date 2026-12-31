@@ -9,11 +9,15 @@ object LibraryLayout {
         games.filter { it.settled }.maxWithOrNull(compareBy<LibraryGameUi> { it.installedAtMillis }.thenByDescending { it.name.lowercase() })
 
     /**
-     * The user is *finding* something (typing, has a query, or narrowed the filter): the spotlight
-     * recedes and the grid takes the room — the same intent morph as Search.
+     * The user is *finding* something (typing, has a query, narrowed the filter or asked for another order): the
+     * spotlight recedes and the grid takes the room — the same intent morph as Search.
      */
-    fun finding(fieldFocused: Boolean, query: String, filter: LibraryFilter): Boolean =
-        fieldFocused || query.isNotBlank() || filter != LibraryFilter.ALL
+    fun finding(fieldFocused: Boolean, query: String, filter: LibraryFilter, sort: LibrarySort = LibrarySort.RECENT): Boolean =
+        fieldFocused || query.isNotBlank() || filter != LibraryFilter.ALL || sort != LibrarySort.RECENT
+
+    /** The game in the spotlight is already on screen: the grid has the others. */
+    fun grid(games: List<LibraryGameUi>, spotlight: LibraryGameUi?, finding: Boolean): List<LibraryGameUi> =
+        if (spotlight == null || finding) games else games.filter { it.id != spotlight.id }
 
     /** Which body the grid shows (drives the state morph). */
     fun body(state: LibraryUiState): LibraryBody = when {

@@ -1,8 +1,11 @@
 package com.tachibanalabs.accela.ui.stage
 
+import com.tachibanalabs.accela.data.ports.PortNeed
 import com.tachibanalabs.accela.ui.library.UpdateAction
 import com.tachibanalabs.accela.ui.library.UpdateTone
 import com.tachibanalabs.accela.ui.library.UpdateView
+import com.tachibanalabs.accela.ui.ports.PortView
+import com.tachibanalabs.accela.ui.state.PortStep
 
 /**
  * Manifest fetch for a focused Hubcap game, surfaced to the game detail / Companion so the
@@ -36,8 +39,10 @@ enum class FocusCta {
     RETRY,
     /** Hubcap: genuinely installed (Library scan) → open the Library. */
     OPEN_LIBRARY,
-    /** Library: ready → open in an installed runner. */
+    /** Library: ready → open in an installed runner. An Android version: open its app. */
     PLAY,
+    /** An Android version is here, and Android has to be asked to install it. */
+    INSTALL,
     /** No manifest on Hubcap / Library game not ready yet. */
     UNAVAILABLE,
     /** Installed, and Steam has newer files. */
@@ -63,6 +68,14 @@ enum class FocusSide {
     /** Open the Library, while "Update" holds the main spot. */
     LIBRARY,
     CANCEL_UPDATE,
+    /** The other Android versions of the game. */
+    VERSIONS,
+    /** The page of an Android version that explains its own steps. */
+    PAGE,
+    /** A newer app for the installed Android version. */
+    UPDATE_APP,
+    /** Stop getting an Android version ready. */
+    CANCEL_APP,
 }
 
 /** Pure decisions for the focus CTA (JVM-tested). */
@@ -88,6 +101,35 @@ object FocusCtaPolicy {
         }
     }
 
+    /** The button on the Android side of a page. */
+    fun android(port: PortView, manifestAvailable: Boolean, fetch: PalcoManifestFetch?): FocusCta {
+        val mine = fetch?.takeIf { it.appId == port.appId }
+        val step = port.step
+        return when {
+            mine?.stage == PalcoManifestFetch.Stage.FETCHING -> FocusCta.FETCHING
+            mine?.stage == PalcoManifestFetch.Stage.QUEUED -> FocusCta.QUEUED
+            step is PortStep.Working -> FocusCta.FETCHING
+            port.failure != null -> FocusCta.RETRY
+            step is PortStep.Get && step.content -> when {
+                !manifestAvailable -> FocusCta.UNAVAILABLE
+                mine?.stage == PalcoManifestFetch.Stage.FAILED -> FocusCta.RETRY
+                else -> FocusCta.DOWNLOAD
+            }
+            step is PortStep.Get -> FocusCta.DOWNLOAD
+            step == PortStep.Open -> FocusCta.PLAY
+            else -> FocusCta.INSTALL
+        }
+    }
+
+    /** Null = whatever the button has beside it the rest of the time (the trailer). */
+    fun androidSide(port: PortView, cta: FocusCta): FocusSide? = when {
+        port.step is PortStep.Working -> FocusSide.CANCEL_APP
+        cta == FocusCta.PLAY && port.outdated -> FocusSide.UPDATE_APP
+        cta != FocusCta.DOWNLOAD && FocusCtaPolicy.acceptsTap(cta, false) && port.count > 1 -> FocusSide.VERSIONS
+        port.version.need == PortNeed.PAGE -> FocusSide.PAGE
+        else -> null
+    }
+
     fun library(ready: Boolean, update: UpdateView? = null): FocusCta =
         update(update) ?: if (ready) FocusCta.PLAY else FocusCta.UNAVAILABLE
 
@@ -106,7 +148,7 @@ object FocusCtaPolicy {
      */
     fun acceptsTap(cta: FocusCta, otherFetchInFlight: Boolean): Boolean = when (cta) {
         FocusCta.DOWNLOAD, FocusCta.RETRY, FocusCta.UPDATE, FocusCta.UPDATE_FAILED -> !otherFetchInFlight
-        FocusCta.OPEN_LIBRARY, FocusCta.PLAY -> true
+        FocusCta.OPEN_LIBRARY, FocusCta.PLAY, FocusCta.INSTALL -> true
         FocusCta.FETCHING, FocusCta.QUEUED, FocusCta.UNAVAILABLE, FocusCta.UPDATE_FETCHING, FocusCta.UPDATING -> false
     }
 

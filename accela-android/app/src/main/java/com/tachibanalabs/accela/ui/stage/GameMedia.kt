@@ -65,6 +65,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.tachibanalabs.accela.ui.theme.readable
 import kotlinx.coroutines.delay
 import com.tachibanalabs.accela.R
 import com.tachibanalabs.accela.ui.components.LinkCopy
@@ -80,9 +81,7 @@ import com.tachibanalabs.accela.ui.i18n.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -439,7 +438,7 @@ fun TrailerOverlay(
                         update = { view -> player.setVideoTextureView(view) },
                     )
                     if (buffering) {
-                        LoadingIndicator(modifier = Modifier.size(64.dp), color = accent)
+                        LoadingIndicator(modifier = Modifier.size(64.dp), color = accent.readable())
                     }
                     androidx.compose.animation.AnimatedVisibility(
                         visible = !playing && !buffering,
@@ -494,7 +493,7 @@ fun TrailerOverlay(
                 LinearWavyProgressIndicator(
                     progress = { if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f },
                     modifier = Modifier.weight(1f).height(12.dp),
-                    color = accent,
+                    color = accent.readable(),
                     trackColor = Color.White.copy(alpha = 0.18f),
                     amplitude = { if (!playing || reduced) 0f else 1f },
                 )

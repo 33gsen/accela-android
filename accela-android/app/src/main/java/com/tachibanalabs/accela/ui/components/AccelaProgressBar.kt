@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -70,6 +71,7 @@ fun AccelaProgressBar(
             modifier = modifier.fillMaxWidth().heightIn(min = 10.dp),
             color = fillStart,
             trackColor = trackColor,
+            waveSpeed = if (surfaceVisible()) WavyProgressIndicatorDefaults.LinearDeterminateWavelength else 0.dp,
         )
     }
 }

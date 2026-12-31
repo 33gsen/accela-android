@@ -57,6 +57,7 @@ import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.state.EngineCopy
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
 import com.tachibanalabs.accela.ui.theme.PillShape
+import com.tachibanalabs.accela.ui.theme.readable
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import kotlin.math.abs
 
@@ -153,7 +154,7 @@ private fun DepotTotal(d: PalcoDepotSelection, ctx: StageContext) {
             text = if (bytes >= 0L) fmtBytes(bytes) else "${-bytes}",
             style = MaterialTheme.typography.displaySmall.copy(fontSize = 44.sp, lineHeight = 48.sp, letterSpacing = (-1).sp, fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.Black,
-            color = if (bytes != 0L) ctx.colors.accent else c.onSurfaceVariant,
+            color = if (bytes != 0L) ctx.colors.accent.readable() else c.onSurfaceVariant,
             maxLines = 1,
         )
     }

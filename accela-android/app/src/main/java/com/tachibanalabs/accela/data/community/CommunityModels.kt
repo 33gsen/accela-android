@@ -50,6 +50,10 @@ data class CommunityVerdict(
     val bestRunner: String? = null,
 )
 
+/** [CommunityVerdict] in short, for a game in a list. [rank] null = nobody reported it. */
+@Serializable
+data class GameRating(val rank: Int? = null, val scope: VerdictScope? = null, val fetchedAtMs: Long = 0L)
+
 /**
  * What the community says about one Steam game. [gameId] null = EmuReady does not list it.
  * As EmuReady answers it, every platform included: screens read it through [PcReports].

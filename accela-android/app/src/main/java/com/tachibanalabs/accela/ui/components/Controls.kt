@@ -403,6 +403,11 @@ fun <T> AccelaSegmented(
     modifier: Modifier = Modifier,
     height: Dp = 40.dp,
     enabled: Boolean = true,
+    icon: ((T) -> ImageVector)? = null,
+    accent: Color = MaterialTheme.colorScheme.primary,
+    onAccent: Color = MaterialTheme.colorScheme.onPrimary,
+    /** How much of the width an option takes, against the others. */
+    share: (T) -> Float = { 1f },
 ) {
     val haptics = LocalAccelaHaptics.current
     Row(
@@ -421,7 +426,7 @@ fun <T> AccelaSegmented(
                     }
                 },
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(share(option))
                     .heightIn(min = height)
                     .semantics { role = Role.RadioButton },
                 enabled = enabled,
@@ -434,9 +439,15 @@ fun <T> AccelaSegmented(
                 colors = ToggleButtonDefaults.colors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    checkedContainerColor = accent,
+                    checkedContentColor = onAccent,
                 ),
                 contentPadding = PaddingValues(horizontal = 8.dp),
             ) {
+                if (icon != null) {
+                    Icon(icon(option), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                }
                 Text(
                     text = label(option),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium),

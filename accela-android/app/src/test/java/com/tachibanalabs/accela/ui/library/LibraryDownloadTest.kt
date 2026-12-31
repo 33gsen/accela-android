@@ -95,9 +95,9 @@ class LibraryDownloadTest {
         val game = state.games.single { it.path == folder }
         assertEquals(LibraryStatus.DOWNLOADING, LibraryStatus.of(game, null))
         assertNotNull("the scan had no cover for it", game.headerUrl)
-        assertEquals(2, state.totalCount)
-        assertEquals(1, state.readyCount)
-        assertEquals(0, state.noGoldbergCount)
+        assertEquals(2, state.games.size)
+        assertEquals(1, state.games.count { it.ready })
+        assertFalse(LibraryFilter.NO_GOLDBERG in state.filters)
         assertEquals(listOf(old.id), state.copy(filter = LibraryFilter.READY).visibleGames.map { it.id })
         assertEquals(emptyList<String>(), state.copy(filter = LibraryFilter.NO_GOLDBERG).visibleGames.map { it.id })
         assertEquals("first under Recent, whatever its date", listOf(folder, old.id), state.visibleGames.map { it.id })

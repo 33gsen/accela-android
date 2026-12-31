@@ -50,6 +50,22 @@ fun surfaceVisible(): Boolean = LocalSurfaceVisible.current.value
 val LocalDockInsets = compositionLocalOf { PaddingValues(0.dp) }
 
 /**
+ * What the sides of the window take from a tab page. The shell doesn't pad the page itself, so a page's
+ * backdrop reaches both edges: only the content steps aside.
+ */
+data class SideInsets(
+    /** Rail (phone landscape) and punch-hole: for whatever is on screen together with the rail. */
+    val rail: PaddingValues = PaddingValues(0.dp),
+    /** Punch-hole alone: for a game page, which sends the rail away. */
+    val cutout: PaddingValues = PaddingValues(0.dp),
+)
+
+val LocalSideInsets = compositionLocalOf { SideInsets() }
+
+/** Keeps a tab's content clear of the rail. */
+fun Modifier.besideRail(): Modifier = composed { padding(LocalSideInsets.current.rail) }
+
+/**
  * Room under a page that moves with the dock. [bottom] is only read where the padding is measured, so
  * while the dock slides away (keyboard, detail) the pages are laid out again but not recomposed.
  */

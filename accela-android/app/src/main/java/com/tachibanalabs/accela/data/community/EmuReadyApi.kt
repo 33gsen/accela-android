@@ -31,6 +31,12 @@ interface CommunityApi {
     /** Verdict for a device, else for its chip, else for every device. */
     suspend fun verdict(gameId: String, deviceId: String?, socId: String?): CommunityVerdict?
 
+    /**
+     * Verdicts for many games at once (at most [EmuReadyApi.BATCH] AppIDs), Windows games only. The chip goes
+     * by name: its ID comes along with the games. A game without reports is not in the answer.
+     */
+    suspend fun ratings(steamAppIds: List<String>, deviceId: String?, soc: String?): Map<String, CommunityVerdict>
+
     /** Reports newest first (with dates, without chip and settings). */
     suspend fun reports(gameId: String, cursor: String?): ReportsPage
 
@@ -88,6 +94,32 @@ class EmuReadyApi(
         })
         return EmuReadyCodec.verdict(payload, gameId)
     }
+
+    override suspend fun ratings(steamAppIds: List<String>, deviceId: String?, soc: String?): Map<String, CommunityVerdict> {
+        val found = EmuReadyCodec.batch(
+            post("games.batchBySteamAppIds", buildJsonObject {
+                putJsonArray("steamAppIds") { steamAppIds.forEach { add(it) } }
+                put("maxListingsPerGame", 1)
+                put("showNsfw", false)
+            }),
+        )
+        val socId = soc?.takeIf { deviceId == null }?.let(found.socIds::get)
+        val here = verdicts(found.games, deviceId, socId)
+        if (deviceId == null && socId == null) return here
+        // Silent about this device isn't silent: someone may have played it on another one.
+        return here + verdicts(found.games - here.keys, null, null)
+    }
+
+    private suspend fun verdicts(games: Map<String, String>, deviceId: String?, socId: String?): Map<String, CommunityVerdict> =
+        games.entries.chunked(VERDICTS).flatMap { some ->
+            val payload = post("games.verdicts", buildJsonObject {
+                putJsonArray("gameIds") { some.forEach { add(it.value) } }
+                put("kind", "handheld")
+                if (deviceId != null) put("deviceId", deviceId)
+                if (socId != null) put("socId", socId)
+            })
+            some.mapNotNull { (appId, gameId) -> EmuReadyCodec.verdict(payload, gameId)?.let { appId to it } }
+        }.toMap()
 
     override suspend fun reports(gameId: String, cursor: String?): ReportsPage =
         EmuReadyCodec.page(
@@ -162,6 +194,10 @@ class EmuReadyApi(
         const val BASE_URL = "https://www.emuready.com/api/mobile/trpc"
         const val SITE_URL = "https://www.emuready.com"
         const val PAGE = 50
+
+        /** What EmuReady takes in one request. */
+        const val BATCH = 100
+        private const val VERDICTS = 50
         private const val MAX_BODY = 6L * 1024 * 1024
         private val JSON = "application/json; charset=utf-8".toMediaType()
 

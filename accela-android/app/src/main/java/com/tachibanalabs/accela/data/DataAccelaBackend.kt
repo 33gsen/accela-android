@@ -444,13 +444,16 @@ fun HubcapException.toHubcapFailure(): HubcapFailure = when (this) {
  * games the Biblioteca lists (including pre-existing games without meta), so Hubcap's
  * "In library" can never point at an empty Library.
  */
+private val GameItem.isPcGame: Boolean get() = (meta?.system ?: GameSystem.WINDOWS) == GameSystem.WINDOWS
+
 internal fun LibraryScanResult.toLibrarySummary(): LibrarySummary = LibrarySummary(
     count = games.size,
     totalBytes = totalBytes,
     root = root,
     loading = false,
-    installedAppIds = games.mapNotNull { g -> g.appId?.trim()?.takeIf { it.isNotEmpty() } }.toSet(),
-    installedNameKeys = games.flatMap { g -> listOf(g.name, g.dir.name, g.meta?.name) }
+    // A Linux or macOS copy only serves an Android version: the PC game is still to be downloaded.
+    installedAppIds = games.filter { it.isPcGame }.mapNotNull { g -> g.appId?.trim()?.takeIf { it.isNotEmpty() } }.toSet(),
+    installedNameKeys = games.filter { it.isPcGame }.flatMap { g -> listOf(g.name, g.dir.name, g.meta?.name) }
         .map(LibraryInstallIndex::nameKey)
         .filter { it.isNotEmpty() }
         .toSet(),

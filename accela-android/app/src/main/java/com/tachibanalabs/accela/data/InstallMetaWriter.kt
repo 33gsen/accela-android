@@ -26,6 +26,9 @@ data class InstallRecord(
     /** True when the job updated an installed game: depots it did not touch are kept. */
     val isUpdate: Boolean = false,
     val toBuild: String? = null,
+    val system: GameSystem = GameSystem.WINDOWS,
+    /** Android version this copy was downloaded for, if that is what it was for. */
+    val port: String? = null,
 )
 
 /** Builds and saves `<game>/.accela/meta.json` from the engine's `DONE` payload. */
@@ -74,6 +77,8 @@ object InstallMetaWriter {
         if (record.availableDepotIds.isNotEmpty()) {
             values["available_depots"] = buildJsonArray { record.availableDepotIds.distinct().forEach { add(JsonPrimitive(it)) } }
         }
+        if (record.system != GameSystem.WINDOWS) put("system", record.system.id)
+        record.port?.let { put("port", it) }
         return JsonObject(values)
     }
 
@@ -89,13 +94,26 @@ object InstallMetaWriter {
             null
         }
         val meta = build(done, record, existing, nowIso)
-        val tmp = File(dir, "meta.json.tmp")
+        save(target, meta)
+        return meta
+    }
+
+    /** Notes that the files of the Android version [port] were made from this game, as it is now. */
+    @Throws(IOException::class)
+    fun markPrepared(gameDir: File, port: String) {
+        val target = File(gameDir, ".accela/meta.json")
+        val meta = json.parseToJsonElement(target.readText()) as? JsonObject ?: throw IOException("Unreadable ${target.path}")
+        val made = (meta["prepared"] as? JsonObject).orEmpty() + (port to JsonPrimitive(meta.text("buildid").orEmpty()))
+        save(target, JsonObject(meta + ("prepared" to JsonObject(made))))
+    }
+
+    private fun save(target: File, meta: JsonObject) {
+        val tmp = File(target.path + ".tmp")
         tmp.writeText(pretty.encodeToString(JsonElement.serializer(), meta))
         if (!tmp.renameTo(target)) {
             tmp.copyTo(target, overwrite = true)
             tmp.delete()
         }
-        return meta
     }
 
     private fun depotEntry(raw: JsonObject): JsonObject? {

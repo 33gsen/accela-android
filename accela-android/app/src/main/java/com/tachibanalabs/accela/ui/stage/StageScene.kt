@@ -1,7 +1,7 @@
 package com.tachibanalabs.accela.ui.stage
 
+import com.tachibanalabs.accela.data.StoreItem
 import androidx.compose.runtime.Immutable
-import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.state.EngineCopy
 import com.tachibanalabs.accela.ui.state.LibraryInstallIndex
 
@@ -81,6 +81,8 @@ internal data class CompanionScene(
     val mediaLoading: Boolean = false,
     val gallery: List<String> = emptyList(),
     val selectedIndex: Int = 0,
+    /** Tags and standing cover, once Steam answers. */
+    val store: StoreItem? = null,
 )
 
 /** Scene id. Jobs are identified by their zip (the AppID may only be discovered mid-job). */

@@ -2,8 +2,8 @@
 
 package com.tachibanalabs.accela.ui.stage
 
-import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
@@ -14,10 +14,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -25,7 +27,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,11 +37,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -71,8 +72,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.tachibanalabs.accela.R
+import androidx.compose.runtime.collectAsState
+import com.tachibanalabs.accela.data.SteamStoreRepository
+import com.tachibanalabs.accela.ui.components.LocalDockInsets
+import com.tachibanalabs.accela.ui.components.LocalPageEntrance
+import com.tachibanalabs.accela.ui.components.PageEntrance
+import com.tachibanalabs.accela.ui.components.play
 import com.tachibanalabs.accela.ui.components.LocalSingleScreen
+import com.tachibanalabs.accela.ui.components.ArrivingArt
 import com.tachibanalabs.accela.ui.components.accelaTopInset
 import com.tachibanalabs.accela.ui.community.CommunityPage
 import com.tachibanalabs.accela.ui.community.CommunitySheet
@@ -82,6 +89,7 @@ import com.tachibanalabs.accela.ui.state.CommunityFocus
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
 import com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics
+import com.tachibanalabs.accela.ui.theme.PillShape
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
 
@@ -116,6 +124,10 @@ fun CompanionScreen(
     onDismissResult: (() -> Unit)? = null,
     /** Who starts the Hubcap download (the Search detail hands off to Home). */
     onDownloadHubcap: ((PalcoHubcapFocus) -> Unit)? = null,
+    /** Room the content leaves at the sides; the backdrop still reaches the edges. */
+    sideInsets: PaddingValues = PaddingValues(0.dp),
+    /** The art goes on behind the dock; everything else stays above it. */
+    overDock: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
@@ -125,7 +137,10 @@ fun CompanionScreen(
     val appId = stageAppIdOf(state, moment)
     val title = stageTitleOf(state, moment)
     val gameKey = stageGameKey(appId, title)
-    val cover = when (moment) {
+    // At full size when Steam said where that is. Not a moment later: the gallery would be built again.
+    // The gallery's photos are 16:9, and so is one of the game's own pictures: there the title isn't cut.
+    val large = remember(appId, moment.isFocus) { SteamStoreRepository.peek(appId)?.let { if (moment.isFocus) it.sceneUrl ?: it.headerUrl else it.headerUrl } }
+    val cover = large ?: when (moment) {
         CompanionMoment.HUBCAP -> state.hubcapFocus?.headerUrl
         CompanionMoment.LIBRARY -> state.libraryFocus?.headerUrl
         CompanionMoment.DEPOTS -> state.depots?.headerUrl
@@ -148,15 +163,25 @@ fun CompanionScreen(
     val photo = gallery.getOrNull(photoIndex)
     val backdrop = if (photoIndex == 0) media?.backdropUrl ?: photo else photo
 
+    // Picked on the main display: the backdrop turns into the new game's and the page fills in over it.
+    val arrival = if (embedded) null else PalcoBridge.arrival.collectAsState().value
+    val arriving = remember(arrival, reduced) { if (arrival == null || reduced) null else PageEntrance({ 1f }, Animatable(0f), { false }, null) }
+    LaunchedEffect(arriving) { arriving?.play() }
+
+    // Until something of the page wears its colour, it is free to change at once.
+    val opening = if (embedded) LocalPageEntrance.current else arriving
+    val unseen by remember(opening, reduced) { derivedStateOf { opening != null && !reduced && !opening.coloured } }
+
     val colors = rememberStageColors(
         source = photo?.takeIf { it.startsWith("http") } ?: backdrop?.takeIf { it.startsWith("http") },
         owner = gameKey,
         reduced = reduced,
+        unseen = unseen,
     )
     // The room goes red with an error; the game's own accent stays on the buttons.
     val glow = animateColorAsState(
         targetValue = if (moment == CompanionMoment.ERROR) c.errorContainer else colors.target,
-        animationSpec = if (reduced) snap() else tween(720, easing = FastOutSlowInEasing),
+        animationSpec = if (reduced || (unseen && embedded)) snap() else tween(720, easing = FastOutSlowInEasing),
         label = "stage-glow",
     )
 
@@ -176,7 +201,8 @@ fun CompanionScreen(
         if (community == null || reports?.gameKey != gameKey) reports = null
     }
 
-    val scene = remember(moment, state, media, mediaLoading, gallery, photoIndex) {
+    val store = rememberStoreItem(appId)
+    val scene = remember(moment, state, media, mediaLoading, gallery, photoIndex, store) {
         CompanionScene(
             moment = moment,
             id = stageSceneId(state, moment),
@@ -186,6 +212,7 @@ fun CompanionScreen(
             mediaLoading = mediaLoading,
             gallery = gallery,
             selectedIndex = photoIndex,
+            store = store,
         )
     }
 
@@ -205,7 +232,18 @@ fun CompanionScreen(
                 // Thor Screen-2 is 1240×1080 px = 538×468 dp: landscape ratio even though < 700 dp wide.
                 val wide = maxWidth >= 480.dp && maxWidth > maxHeight
                 val side = if (wide) 28.dp else 24.dp
-                val ctx = remember(embedded, phone, wide, onBack != null, onCancelJob != null, onOpenQueue != null, colors) {
+                // The landscape game page scrolls: it runs to the bottom edge instead of being cut above it.
+                val toBottom = phone && wide && onBack != null
+                val isJob = embedded && (moment == CompanionMoment.PROCESSING || moment == CompanionMoment.SUCCESS || moment == CompanionMoment.ERROR)
+                val arrangement = when {
+                    phone -> if (wide) StageArrangement.PANORAMA else StageArrangement.TALL
+                    else -> stageArrangementOf(maxWidth.value, maxHeight.value)
+                }
+                val lying = arrangement == StageArrangement.PANORAMA
+                val picture = if (isJob && arrangement != StageArrangement.STAGE) rememberJobPicture(scene, lying) else null
+                val words = remember(arrangement) { mutableStateOf(JobStage.Words) }
+                val job = remember(isJob, arrangement, picture) { if (isJob && arrangement != StageArrangement.STAGE) JobStage(lying, picture, words) else null }
+                val ctx = remember(embedded, phone, wide, onBack != null, onCancelJob != null, onOpenQueue != null, colors, job) {
                     StageContext(
                         embedded = embedded,
                         phone = phone,
@@ -222,16 +260,24 @@ fun CompanionScreen(
                         onOpenImage = { openPhoto(it) },
                         onPlayTrailer = { playTrailer(it) },
                         onOpenCommunity = { openReports(it) },
+                        job = job,
                     )
                 }
-                AmbientBackdrop(
+                val edge = when {
+                    !embedded -> 18.dp
+                    wide -> 22.dp
+                    job != null -> 14.dp
+                    else -> 20.dp
+                }
+                val dock = if (overDock) LocalDockInsets.current else PaddingValues(0.dp)
+                if (job?.picture != null) {
+                    JobArtwork(job, dock.calculateBottomPadding() + edge, drained = moment == CompanionMoment.ERROR, name = title) { openPhoto(photoIndex) }
+                } else AmbientBackdrop(
                     url = backdrop,
                     glow = { glow.value },
                     reduced = reduced,
-                    // Modifier.blur is a no-op before Android 12: there the sharp artwork would sit
-                    // behind the title, so it is dimmed much further.
-                    layerAlpha = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) 0.30f else 0.68f,
                 )
+                if (embedded) ArrivingArt()
                 if (!embedded) IdleArt(visible = moment == CompanionMoment.IDLE)
 
                 val covered = trailer != null || lightbox != null || (!embedded && reports != null)
@@ -242,28 +288,31 @@ fun CompanionScreen(
                         .then(if (phone) Modifier.accelaTopInset() else Modifier)
                         // Nothing under a fullscreen photo or trailer should be reachable by TalkBack.
                         .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)
-                        .padding(
-                            horizontal = side,
-                            vertical = when {
-                                !embedded -> 18.dp
-                                wide -> 22.dp
-                                else -> 20.dp
-                            },
-                        ),
+                        .padding(dock)
+                        .padding(sideInsets)
+                        .padding(horizontal = side)
+                        .padding(top = edge, bottom = if (toBottom) 0.dp else edge),
                 ) {
                     if (!embedded) {
-                        StageTopBar(scene, ctx, chrome, onClose)
-                        Spacer(Modifier.height(14.dp))
+                        StageTopLine(scene, ctx, onClose)
                     } else if (onBack != null) {
                         FocusTopBar(onBack = onBack, source = sourceOf(moment), accent = colors.accent)
                         Spacer(Modifier.height(if (phone) 14.dp else 10.dp))
                     }
-                    StageScenes(scene, ctx, reduced, travel = onBack == null)
+                    StageScenes(scene, ctx, reduced, travel = onBack == null, arriving = arriving?.let { arrival?.gameKey to it })
+                }
+
+                if (!embedded) {
+                    CollapsedTitle(
+                        title = chrome.collapsedTitle.takeIf { moment.isFocus },
+                        onReturn = { chrome.onReturn() },
+                        modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
                 }
 
                 // Phones: controls stay clear of the punch-hole, and system Back closes the overlay
                 // first. The Presentation has no back dispatcher, hence the phone check.
-                val overlayModifier = Modifier.fillMaxSize().then(if (phone) Modifier.accelaTopInset() else Modifier)
+                val overlayModifier = Modifier.fillMaxSize().then(if (phone) Modifier.accelaTopInset() else Modifier).padding(dock).padding(sideInsets)
                 if (phone && trailer != null) BackHandler { trailer = null }
                 StageOverlay(trailer) { request ->
                     TrailerOverlay(
@@ -333,14 +382,14 @@ private data class LightboxRequest(val gameKey: String?, val title: String, val 
  * the theme.
  */
 @Composable
-private fun rememberStageColors(source: String?, owner: String?, reduced: Boolean): StageColors {
+internal fun rememberStageColors(source: String?, owner: String?, reduced: Boolean, unseen: Boolean = false): StageColors {
     val c = MaterialTheme.colorScheme
     var palette by remember { mutableStateOf(CoverPaletteRepository.peek(source)) }
     var paletteOwner by remember { mutableStateOf(if (palette != null) owner else null) }
     LaunchedEffect(source, owner) {
         val loaded = CoverPaletteRepository.peek(source) ?: if (!source.isNullOrBlank()) {
             // Fast swipes skip intermediate photos instead of decoding every one of them.
-            delay(120)
+            if (!unseen) delay(120)
             CoverPaletteRepository.load(source)
         } else {
             null
@@ -349,7 +398,7 @@ private fun rememberStageColors(source: String?, owner: String?, reduced: Boolea
         palette = next
         paletteOwner = nextOwner
     }
-    val spec = if (reduced) snap<Color>() else tween<Color>(durationMillis = 720, easing = FastOutSlowInEasing)
+    val spec = if (reduced || unseen) snap<Color>() else tween<Color>(durationMillis = 720, easing = FastOutSlowInEasing)
     val target = palette?.accent ?: c.primary
     val accent = animateColorAsState(target, spec, label = "stage-accent")
     val onAccent = animateColorAsState(palette?.onAccent ?: c.onPrimary, spec, label = "stage-on-accent")
@@ -372,7 +421,6 @@ private fun Modifier.stageEntrance(reduced: Boolean): Modifier {
 }
 
 private fun sourceOf(moment: CompanionMoment): FocusSource? = when (moment) {
-    CompanionMoment.HUBCAP -> HubcapSource
     CompanionMoment.LIBRARY -> LibrarySource
     else -> null
 }
@@ -382,7 +430,14 @@ private fun sourceOf(moment: CompanionMoment): FocusSource? = when (moment) {
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun StageScenes(scene: CompanionScene, ctx: StageContext, reduced: Boolean, travel: Boolean) {
+private fun StageScenes(
+    scene: CompanionScene,
+    ctx: StageContext,
+    reduced: Boolean,
+    travel: Boolean,
+    /** The game that just came down, and how far its page is. */
+    arriving: Pair<String?, PageEntrance>?,
+) {
     if (travel) {
         SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
             val shared = this
@@ -394,7 +449,10 @@ private fun StageScenes(scene: CompanionScene, ctx: StageContext, reduced: Boole
                 modifier = Modifier.fillMaxSize(),
             ) { shown ->
                 val morph = remember(shared, this) { StageMorph(shared, this) }
-                CompositionLocalProvider(LocalStageMorph provides morph) { SceneContent(shown, ctx) }
+                CompositionLocalProvider(
+                    LocalStageMorph provides morph,
+                    LocalPageEntrance provides arriving?.second?.takeIf { shown.moment.isFocus && shown.gameKey == arriving.first },
+                ) { SceneContent(shown, ctx) }
             }
         }
     } else {
@@ -449,103 +507,84 @@ private fun AnimatedContentTransitionScope<CompanionScene>.stageTransition(reduc
 // Top bar
 // ---------------------------------------------------------------------------------------------
 
-private enum class BarSlot { NONE, RETURN, SOURCE, STATUS }
-
 /**
- * One quiet line: the wired eye and ACCELA on the left, what is going on on the right. When a
- * focus is scrolled past its title, the bar takes the title over and offers the way back.
+ * What is going on, when the scene under it doesn't say it by itself: that it is paused, what comes next.
+ * Most of the time there is nothing to say and the line isn't there.
  */
 @Composable
-private fun StageTopBar(scene: CompanionScene, ctx: StageContext, chrome: StageChrome, onClose: (() -> Unit)?) {
+private fun StageTopLine(scene: CompanionScene, ctx: StageContext, onClose: (() -> Unit)?) {
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
     val haptics = LocalAccelaHaptics.current
-    val collapsed = chrome.collapsedTitle.takeIf { scene.moment.isFocus }
-    val status = stageStatusOf(scene)
-    val source = sourceOf(scene.moment)
-    // What the slot showed last, so a chip that is leaving keeps its text.
-    var lastStatus by remember { mutableStateOf(status) }
-    var lastSource by remember { mutableStateOf(source) }
-    if (status != null) lastStatus = status
-    if (source != null) lastSource = source
-    val slot = when {
-        collapsed != null -> BarSlot.RETURN
-        source != null -> BarSlot.SOURCE
-        status != null -> BarSlot.STATUS
-        else -> BarSlot.NONE
+    // The rail already names the step being worked on, the headline how it ended, and a game's page its state.
+    val status = stageStatusOf(scene).takeIf { scene.moment == CompanionMoment.DEPOTS || scene.state.mode == PalcoMode.PAUSED }
+    val next = nextInQueue(scene.state.queue).takeIf { scene.moment == CompanionMoment.PROCESSING && !scene.state.gameOnTop }?.let {
+        val more = waitingAfterNext(scene.state.queue)
+        tr("Next: $it", "A seguir: $it") + if (more > 0) " +$more" else ""
     }
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        // The eye GIF has a black matte: seated in a black circle it stays deliberate over the art.
-        Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(Color.Black), contentAlignment = Alignment.Center) {
-            StageLain(gifRes = R.raw.fauux_wired_eye, modifier = Modifier.size(28.dp))
-        }
-        AnimatedContent(
-            targetState = collapsed ?: "ACCELA",
-            transitionSpec = {
-                if (reduced) {
-                    fadeIn(tween(90)) togetherWith fadeOut(tween(60))
-                } else {
-                    // The title comes up from below as it scrolls away, and goes back down there.
-                    val up = if (targetState == "ACCELA") -1 else 1
-                    (fadeIn(tween(200)) + slideInVertically { it / 2 * up }) togetherWith (fadeOut(tween(120)) + slideOutVertically { -it / 2 * up })
+    // What was said last, so that what is leaving keeps its text.
+    var lastStatus by remember { mutableStateOf(status) }
+    var lastNext by remember { mutableStateOf(next) }
+    if (status != null) lastStatus = status
+    if (next != null) lastNext = next
+    val enter = if (reduced) fadeIn(tween(90)) else fadeIn(tween(220, delayMillis = 60)) + expandVertically(AccelaMotion.morph())
+    val exit = if (reduced) fadeOut(tween(60)) else fadeOut(tween(120)) + shrinkVertically(AccelaMotion.morph())
+    AnimatedVisibility(visible = status != null || next != null || onClose != null, enter = enter, exit = exit) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp).heightIn(min = 40.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AnimatedVisibility(visible = status != null) { lastStatus?.let { StatusChip(it, ctx.colors.accent) } }
+            AnimatedVisibility(visible = next != null, modifier = Modifier.weight(1f, fill = false)) { lastNext?.let { QuietChip(it) } }
+            if (onClose != null) {
+                Spacer(Modifier.weight(1f))
+                FilledTonalIconButton(
+                    onClick = {
+                        haptics.perform(AccelaHaptic.Tap)
+                        onClose()
+                    },
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = c.surfaceContainerHigh.copy(alpha = 0.78f),
+                        contentColor = c.onSurface,
+                    ),
+                ) {
+                    Icon(Icons.Rounded.Close, contentDescription = tr("Close companion", "Fechar companion"))
                 }
-            },
-            label = "bar-title",
-            modifier = Modifier.weight(1f),
-        ) { text ->
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = c.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        val next = nextInQueue(scene.state.queue).takeIf { scene.moment == CompanionMoment.PROCESSING }
-        if (next != null) {
-            val more = waitingAfterNext(scene.state.queue)
-            val label = tr("Next: $next", "A seguir: $next")
-            QuietChip(if (more > 0) "$label +$more" else label, Modifier.widthIn(max = 190.dp))
-        }
-        AnimatedContent(
-            targetState = slot,
-            transitionSpec = {
-                if (reduced) {
-                    fadeIn(tween(90)) togetherWith fadeOut(tween(60))
-                } else {
-                    (fadeIn(tween(200, delayMillis = 60)) + scaleIn(AccelaMotion.morphScale, initialScale = 0.86f)) togetherWith
-                        (fadeOut(tween(110)) + scaleOut(tween(110), targetScale = 0.92f)) using SizeTransform(clip = false)
-                }
-            },
-            contentAlignment = Alignment.CenterEnd,
-            label = "bar-slot",
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        ) { shown ->
-            when (shown) {
-                BarSlot.NONE -> Spacer(Modifier.size(1.dp))
-                BarSlot.RETURN -> GlidePill(tr("Photos", "Fotos"), Icons.Rounded.ExpandLess) { chrome.onReturn() }
-                BarSlot.SOURCE -> lastSource?.let { SourceChip(it, ctx.colors.accent) }
-                BarSlot.STATUS -> lastStatus?.let { StatusChip(it, ctx.colors.accent) }
             }
         }
-        if (onClose != null) {
-            FilledTonalIconButton(
-                onClick = {
-                    haptics.perform(AccelaHaptic.Tap)
-                    onClose()
-                },
-                shapes = IconButtonDefaults.shapes(),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = c.surfaceContainerHigh.copy(alpha = 0.78f),
-                    contentColor = c.onSurface,
-                ),
+    }
+}
+
+/** A game's page scrolled past its title: the name floats over what is being read, with the way back to the photos. */
+@Composable
+private fun CollapsedTitle(title: String?, onReturn: () -> Unit, modifier: Modifier) {
+    val c = MaterialTheme.colorScheme
+    val reduced = rememberReducedMotion()
+    var last by remember { mutableStateOf(title) }
+    if (title != null) last = title
+    AnimatedVisibility(
+        visible = title != null,
+        enter = if (reduced) fadeIn(tween(90)) else fadeIn(tween(200)) + slideInVertically(AccelaMotion.morph()) { -it },
+        exit = if (reduced) fadeOut(tween(60)) else fadeOut(tween(140)) + slideOutVertically(tween(200)) { -it },
+        modifier = modifier,
+    ) {
+        Surface(shape = PillShape, color = c.surfaceContainerHigh, contentColor = c.onSurface, shadowElevation = 6.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 22.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(Icons.Rounded.Close, contentDescription = tr("Close companion", "Fechar companion"))
+                Text(
+                    text = last.orEmpty(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                GlidePill(tr("Photos", "Fotos"), Icons.Rounded.ExpandLess, onClick = onReturn)
             }
         }
     }

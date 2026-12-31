@@ -6,10 +6,13 @@ import com.tachibanalabs.accela.data.DepotList
 import com.tachibanalabs.accela.data.DepotListParser
 import com.tachibanalabs.accela.data.InstallMetaWriter
 import com.tachibanalabs.accela.data.InstallRecord
+import com.tachibanalabs.accela.data.SteamAppInfo
 import com.tachibanalabs.accela.data.SteamAppInfoCodec
 import com.tachibanalabs.accela.data.SteamInfoBatch
 import com.tachibanalabs.accela.data.SteamInfoException
 import com.tachibanalabs.accela.data.UnfinishedDownload
+import com.tachibanalabs.accela.data.chosenFor
+import com.tachibanalabs.accela.data.has
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.state.AppSettings
 import com.tachibanalabs.accela.ui.state.EngineBridge
@@ -31,6 +34,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -145,7 +149,12 @@ class RealEngineBridge(
     // run job
     // -----------------------------------------------------------------------------------------
 
-    override fun run(job: QueueJob, settings: AppSettings, nextJobName: String?): Flow<EngineEvent> = flow {
+    override fun run(
+        job: QueueJob,
+        settings: AppSettings,
+        nextJobName: String?,
+        steamInfo: suspend (appId: String) -> SteamAppInfo?,
+    ): Flow<EngineEvent> = flow {
         val startedAt = System.currentTimeMillis()
         runLock.lock()
         try {
@@ -202,7 +211,26 @@ class RealEngineBridge(
                     )
                     return@flow
                 }
-                val listing = runCatching { DepotListParser.parse(listRes.stdout) }.getOrNull()
+                val offered = runCatching { DepotListParser.parse(listRes.stdout) }.getOrNull()
+                val steamId = offered?.appId?.takeIf { it.isNotBlank() } ?: appId
+                val listing = offered?.chosenFor(
+                    system = job.system,
+                    steam = steamId?.let { id -> withTimeoutOrNull(STEAM_WAIT_MS) { steamInfo(id) } },
+                )
+                if (listing != null && !listing.has(job.system)) {
+                    emit(
+                        EngineEvent.Failed(
+                            title = tr("The files this version needs aren't there", "Faltam os arquivos que esta versão usa"),
+                            message = tr(
+                                "Hubcap doesn't have the ${job.system.label} copy of ${job.displayName}.",
+                                "O Hubcap não tem a cópia de ${job.system.label} de ${job.displayName}.",
+                            ),
+                            code = "E_NO_SYSTEM",
+                            elapsedMs = System.currentTimeMillis() - startedAt,
+                        ),
+                    )
+                    return@flow
+                }
                 if (listing == null || listing.depots.isEmpty()) {
                     emit(
                         EngineEvent.Failed(
@@ -237,7 +265,7 @@ class RealEngineBridge(
             }
 
             val safeName = sanitizeDirName(gameName).ifBlank { "App_${appId ?: "unknown"}" }
-            val fallbackDest = "${settings.destination.trimEnd('/')}/$safeName"
+            val fallbackDest = "${settings.destination.trimEnd('/')}/$safeName${job.system.folderSuffix}"
             val dest = job.destinationOverride?.takeIf { it.isNotBlank() } ?: fallbackDest
             val eventsFile = File(logsDir, "job-${job.id}.events").apply { runCatching { writeText("") } }
             // A folder created by THIS job is removed again if the job doesn't finish (failure or
@@ -697,6 +725,8 @@ class RealEngineBridge(
                 availableDepotIds = availableIds,
                 isUpdate = job.isUpdate,
                 toBuild = job.update?.toBuild,
+                system = job.system,
+                port = job.port?.repo,
             ),
             nowIso = Instant.now().toString(),
         )
@@ -712,5 +742,7 @@ class RealEngineBridge(
         val RETRY_NUMBER = Regex("\\(#?(\\d+)\\)")
         /** `info` may try Steam twice (45 s each) on top of the proot/.NET startup. */
         const val INFO_TIMEOUT_S = 130L
+        /** How long a download waits for Steam's list of systems. Search already asked, so it is usually there. */
+        const val STEAM_WAIT_MS = 45_000L
     }
 }

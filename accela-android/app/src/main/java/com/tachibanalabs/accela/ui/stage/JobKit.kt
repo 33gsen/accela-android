@@ -57,6 +57,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -66,6 +68,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Context
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.tachibanalabs.accela.ui.components.ScrollCenteredColumn
 import com.tachibanalabs.accela.ui.components.pressScale
 import com.tachibanalabs.accela.ui.components.surfaceVisible
@@ -88,6 +93,7 @@ internal data class JobAction(
     val icon: ImageVector,
     val onClick: () -> Unit,
     val haptic: AccelaHaptic = AccelaHaptic.Tap,
+    val enabled: Boolean = true,
 )
 
 // ---------------------------------------------------------------------------------------------
@@ -110,22 +116,42 @@ internal fun StageFill(textHeight: Dp, artMin: Dp = 110.dp, content: @Composable
     }
 }
 
+/** Shape of the art beside a job's info. The cover has the game's name drawn on it, so its frame is never another shape. */
+internal enum class JobArt(val ratio: Float) {
+    /** Steam's lying cover. */
+    HEADER(460f / 215f),
+
+    /** No cover at all: Lain. */
+    LAIN(1.47f),
+}
+
+internal fun posterRequest(context: Context, url: String): ImageRequest =
+    ImageRequest.Builder(context).data(url).memoryCacheKey(url).size(600, 900).crossfade(false).build()
+
 /** Main-display job scenes: art beside the info (landscape, Thor main) or above it (phone portrait). */
 @Composable
-internal fun JobFrame(panorama: Boolean, art: @Composable (Modifier) -> Unit, info: @Composable () -> Unit) {
+internal fun JobFrame(panorama: Boolean, shape: JobArt = JobArt.HEADER, art: @Composable (Modifier) -> Unit, info: @Composable () -> Unit) {
     if (panorama) {
-        Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                // 16:9 when there is height to spare, taller than that never leaves a strip under it.
-                art(Modifier.fillMaxWidth().height(minOf(maxHeight, maxWidth * 0.68f)))
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val gap = 28.dp
+            val width = minOf((maxWidth - gap) * 0.48f, maxHeight * shape.ratio)
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                art(Modifier.size(width, width / shape.ratio))
+                ScrollCenteredColumn(modifier = Modifier.weight(1f).fillMaxHeight()) { info() }
             }
-            ScrollCenteredColumn(modifier = Modifier.weight(1.1f).fillMaxHeight()) { info() }
         }
     } else {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val artHeight = minOf(maxWidth * 0.62f, maxHeight * 0.38f).coerceAtLeast(150.dp)
+            val width = when (shape) {
+                JobArt.HEADER -> maxWidth
+                JobArt.LAIN -> minOf(maxWidth, (maxHeight * 0.38f).coerceAtLeast(150.dp) * shape.ratio)
+            }
             ScrollCenteredColumn(modifier = Modifier.fillMaxSize()) {
-                art(Modifier.fillMaxWidth().height(artHeight))
+                art(Modifier.align(Alignment.CenterHorizontally).size(width, width / shape.ratio))
                 Spacer(Modifier.height(24.dp))
                 info()
                 Spacer(Modifier.height(12.dp))
@@ -135,7 +161,7 @@ internal fun JobFrame(panorama: Boolean, art: @Composable (Modifier) -> Unit, in
 }
 
 // ---------------------------------------------------------------------------------------------
-// Lain: the orb (ring + art) and the badge that rides on the photo
+// Lain: the orb (ring + art) and the badge it folds into on the second screen
 // ---------------------------------------------------------------------------------------------
 
 /** What the ring around Lain says. */
@@ -202,7 +228,7 @@ private fun LainDisc(gifRes: Int, tint: Color, shape: Shape, modifier: Modifier,
     }
 }
 
-/** Lain seated in an M3E cookie on the photo's corner; [done] pops a check out of it. */
+/** Lain seated in an M3E cookie; [done] pops a check out of it. */
 @Composable
 internal fun LainBadge(gifRes: Int, ctx: StageContext, size: Dp, done: Boolean, modifier: Modifier = Modifier) {
     val reduced = rememberReducedMotion()
@@ -235,26 +261,6 @@ internal fun LainBadge(gifRes: Int, ctx: StageContext, size: Dp, done: Boolean, 
             ) {
                 Icon(Icons.Rounded.Check, contentDescription = null, tint = ctx.colors.onAccent, modifier = Modifier.size(size * 0.24f))
             }
-        }
-    }
-}
-
-/** The game's photo with the Lain badge on its corner; without photos Lain is the art. */
-@Composable
-internal fun BadgedPhoto(
-    scene: CompanionScene,
-    ctx: StageContext,
-    gifRes: Int,
-    modifier: Modifier,
-    badge: Dp = 72.dp,
-    slideshow: Boolean = false,
-    drained: Boolean = false,
-    done: Boolean = false,
-) {
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        StagePhoto(scene, ctx, fallbackGif = gifRes, modifier = Modifier.fillMaxSize(), slideshow = slideshow, drained = drained)
-        if (scene.gallery.isNotEmpty() || done) {
-            LainBadge(gifRes, ctx, badge, done, Modifier.align(Alignment.BottomStart).padding(12.dp))
         }
     }
 }
@@ -336,10 +342,16 @@ private fun JobPrimary(action: JobAction, colors: StageColors, modifier: Modifie
             haptics.perform(action.haptic)
             action.onClick()
         },
+        enabled = action.enabled,
         modifier = modifier.heightIn(min = 56.dp).pressScale(source),
         interactionSource = source,
         shapes = ButtonDefaults.shapes(),
-        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = colors.accent,
+            contentColor = colors.onAccent,
+            disabledContainerColor = colors.accent.copy(alpha = 0.28f),
+            disabledContentColor = MaterialTheme.colorScheme.onSurface,
+        ),
         contentPadding = PaddingValues(horizontal = 18.dp),
     ) {
         Icon(action.icon, contentDescription = null, modifier = Modifier.size(22.dp))

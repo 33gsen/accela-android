@@ -2,6 +2,9 @@
 
 package com.tachibanalabs.accela.ui
 
+import com.tachibanalabs.accela.ui.ports.PortCopy
+import com.tachibanalabs.accela.ui.ports.PortSheet
+import com.tachibanalabs.accela.ui.stage.PortAction
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -58,6 +61,9 @@ import com.tachibanalabs.accela.ui.components.DockMath
 import com.tachibanalabs.accela.ui.components.DockSurfaceMode
 import com.tachibanalabs.accela.ui.components.LivePadding
 import com.tachibanalabs.accela.ui.components.LocalDockInsets
+import com.tachibanalabs.accela.ui.components.LocalSideInsets
+import com.tachibanalabs.accela.ui.components.SideInsets
+import com.tachibanalabs.accela.ui.components.besideRail
 import com.tachibanalabs.accela.ui.components.LocalSurfaceVisible
 import com.tachibanalabs.accela.ui.components.LocalTabActive
 import com.tachibanalabs.accela.ui.components.LocalTabReselect
@@ -91,6 +97,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -362,6 +371,10 @@ private fun AccelaShell(
     }
     val currentRoute = secondaryRoute ?: settledTab
 
+    // Web pages open in the browser on the main display; without one, the link can still be copied.
+    val openLink: (String) -> Boolean = { url ->
+        context.openLink(url).also { opened -> if (!opened) scope.launch { snackbarHostState.offerLink(context, url) } }
+    }
     // Companion (second screen) actions: same controller/session as the main screen.
     SideEffect {
         PalcoActions.community = controller.community
@@ -375,11 +388,11 @@ private fun AccelaShell(
         }
         PalcoActions.onDismissResult = { controller.dismissLast() }
         PalcoActions.onDownloadHubcap = { focus ->
-            val result = controller.state.value.hubcap.results.firstOrNull { it.appId == focus.appId }
+            val result = controller.state.value.hubcap.results.firstOrNull { it.appId == focus.appId } ?: controller.suggested(focus.appId)
             if (result != null) {
                 // The Companion's CTA morphs from `manifestFetch` (progress → Retry); the main
                 // screen confirms with a haptic + snackbar.
-                controller.downloadFromHubcap(result) { ok ->
+                controller.downloadFromHubcap(result, android = focus.port?.android == true) { ok ->
                     haptics.perform(if (ok) AccelaHaptic.Confirm else AccelaHaptic.Reject)
                     scope.launch {
                         snackbarHostState.showSnackbar(
@@ -406,7 +419,48 @@ private fun AccelaShell(
                 }
             }
         }
-        PalcoActions.onOpenGame = { focus -> controller.runners.open(focus.gameName, focus.path, focus.appId) }
+        PalcoActions.onOpenGame = { focus -> controller.openGame(focus.gameName, focus.path, focus.appId) }
+        PalcoActions.portConfirmed = controller.ports.confirmed
+        PalcoActions.onPortSide = controller.ports::setSide
+        PalcoActions.onPort = { appId, action ->
+            val version = controller.state.value.let { it.ports.version(appId, it.library) }
+            when (action) {
+                PortAction.MAIN -> controller.ports.act(appId)
+                PortAction.VERSIONS -> controller.ports.choose(appId)
+                PortAction.PAGE -> version?.let { openLink(it.page) }
+                PortAction.UPDATE -> controller.ports.updateApp(appId)
+                PortAction.CANCEL -> version?.let { controller.ports.cancel(appId, it) }
+            }
+        }
+    }
+    // The Library has no room for what an Android version is doing or what went wrong; its game page does.
+    val libraryShown by rememberUpdatedState(currentRoute == "library")
+    LaunchedEffect(controller) {
+        var known = controller.state.value.ports.failures
+        controller.state.map { it.ports.failures }.distinctUntilChanged().collect { failures ->
+            val new = failures.filter { (key, failure) -> known[key] != failure }.values.firstOrNull()
+            known = failures
+            if (new != null && libraryShown) launch { snackbarHostState.showSnackbar("${new.title.text}. ${new.body.text}") }
+        }
+    }
+    LaunchedEffect(controller) {
+        var known = controller.state.value.ports.work
+        controller.state.map { it.ports.work }.distinctUntilChanged().collect { work ->
+            // Tapping "Open" doesn't always open: the app may be missing, or its files. Say which.
+            val new = work.filter { (key, doing) -> known[key]?.stage != doing.stage }.values.firstOrNull()
+            known = work
+            if (new != null && libraryShown) launch { snackbarHostState.showSnackbar(PortCopy.doing(new.stage)) }
+        }
+    }
+    // On the second screen a page has no "close": another game taking its place is what leaves it.
+    val companionOn = palcoSnap.palcoVisible
+    LaunchedEffect(companionOn) {
+        if (!companionOn) return@LaunchedEffect
+        var shown: String? = null
+        PalcoBridge.hubcapFocus.map { it?.appId }.distinctUntilChanged().collect { next ->
+            shown?.let(controller.ports::leave)
+            shown = next
+        }
     }
 
     // Leaving a screen clears its focus, so the companion never shows a stale selection.
@@ -504,10 +558,6 @@ private fun AccelaShell(
         Unit
     }
     val openPalco: () -> Unit = { palco?.onPalcoButton() }
-    // Web pages open in the browser on the main display; without one, the link can still be copied.
-    val openLink: (String) -> Boolean = { url ->
-        context.openLink(url).also { opened -> if (!opened) scope.launch { snackbarHostState.offerLink(context, url) } }
-    }
     // The real Hubcap site (the "hubcap" route is the Search tab).
     val openHubcapSite: () -> Boolean = { openLink(HUBCAP_SITE_URL) }
 
@@ -518,6 +568,7 @@ private fun AccelaShell(
             controller.refreshRecentZip()
         }
         controller.runners.refresh()
+        controller.ports.refresh()
         controller.appUpdate.onResumed()
     }
     // Opening the app is what starts the silent update check (at most once a day).
@@ -598,19 +649,7 @@ private fun AccelaShell(
     }
 
     val homeActions = remember(controller) {
-        HomeActions(
-            onOpenHubcap = { goTop("hubcap") },
-            onOpenLibrary = { goTop("library") },
-            onOpenStatus = { push("status") },
-            onOpenPalco = { palco?.onPalcoButton() },
-            onOpenSettings = { goTop("settings") },
-            onSnackbar = { msg ->
-                scope.launch {
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(msg)
-                }
-            },
-        )
+        HomeActions(onOpenHubcap = { goTop("hubcap") })
     }
 
     // ---- Dock / rail geometry, keyboard and content insets ---------------------------------------
@@ -624,6 +663,16 @@ private fun AccelaShell(
     val tabInsets = remember(dockBottom) { LivePadding { dockBottom.value } }
     val pushedInsets = remember(navBottom) { PaddingValues(bottom = navBottom) }
     val railStart = if (phoneRail) DockDimens.RailWidth + DockDimens.Margin * 2 else 0.dp
+    val cutout = WindowInsets.displayCutout.asPaddingValues()
+    val direction = LocalLayoutDirection.current
+    val cutoutStart = if (singleScreen) cutout.calculateStartPadding(direction) else 0.dp
+    val cutoutEnd = if (singleScreen) cutout.calculateEndPadding(direction) else 0.dp
+    val sideInsets = remember(railStart, cutoutStart, cutoutEnd) {
+        SideInsets(
+            rail = PaddingValues(start = cutoutStart + railStart, end = cutoutEnd),
+            cutout = PaddingValues(start = cutoutStart, end = cutoutEnd),
+        )
+    }
     val surfaceMode = DockSurfaceMode.resolve(Build.VERSION.SDK_INT, state.settings.reduceDynamicBlur)
     val hazeState = rememberHazeState()
     val swipeEnabled = TabSwipePolicy.enabled(
@@ -684,7 +733,6 @@ private fun AccelaShell(
                 controller = controller,
                 snackbarHostState = snackbarHostState,
                 actions = homeActions,
-                palcoHint = palcoSnap.shortStatus,
                 palcoActive = palcoSnap.palcoVisible,
             )
             "hubcap" -> HubcapScreen(
@@ -737,6 +785,7 @@ private fun AccelaShell(
                 palcoActive = palcoSnap.palcoVisible,
                 palcoStatus = palcoSnap.shortStatus,
                 openSection = settingsSection,
+                modifier = Modifier.besideRail(),
                 onSectionOpened = { settingsSection = null },
             )
         }
@@ -885,6 +934,7 @@ private fun AccelaShell(
                     LocalTabActive provides active,
                     LocalSurfaceVisible provides visible,
                     LocalDockInsets provides tabInsets,
+                    LocalSideInsets provides sideInsets,
                 ) {
                     Box(
                         modifier = Modifier
@@ -913,15 +963,7 @@ private fun AccelaShell(
                                     if (d > 0.001f) drawRect(veil, alpha = 0.3f * d)
                                 }
                             }
-                            .background(MaterialTheme.colorScheme.background)
-                            .padding(start = railStart)
-                            .then(
-                                if (singleScreen) {
-                                    Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(if (phoneRail) WindowInsetsSides.End else WindowInsetsSides.Horizontal))
-                                } else {
-                                    Modifier
-                                },
-                            ),
+                            .background(MaterialTheme.colorScheme.background),
                     ) {
                         pageStateHolder.SaveableStateProvider(route) { TabPage(route) }
                     }
@@ -1087,7 +1129,17 @@ private fun AccelaShell(
         PalcoOverlay(controller = palco)
 
         // "Open in…" for any game, tapped on either screen.
-        state.runnerSheet?.let { RunnerSheet(it, controller.runners) }
+        state.runnerSheet?.let { sheet ->
+            RunnerSheet(sheet, controller.runners, state.runnerPort) { port ->
+                controller.runners.dismiss()
+                controller.ports.play(port.appId, port.version)
+            }
+        }
+
+        // Download on a game with several Android versions, tapped on either screen.
+        state.portSheet?.let { sheet ->
+            PortSheet(sheet, onDismiss = controller.ports::closeSheet, onConfirm = { controller.ports.confirm(sheet.appId, it) })
+        }
 
         if (showGlobalConsole) {
             val lines by controller.logs.collectAsStateWithLifecycle()
@@ -1126,7 +1178,6 @@ private fun HomePage(
     controller: AppController,
     snackbarHostState: SnackbarHostState,
     actions: HomeActions,
-    palcoHint: String?,
     palcoActive: Boolean,
 ) {
     val visible = surfaceVisible()
@@ -1142,7 +1193,6 @@ private fun HomePage(
         controller = controller,
         snackbarHostState = snackbarHostState,
         actions = actions,
-        palcoHint = palcoHint,
         palcoActive = palcoActive,
         companionState = companionState,
     )

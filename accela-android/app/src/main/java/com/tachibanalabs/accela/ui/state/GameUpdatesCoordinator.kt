@@ -2,15 +2,18 @@ package com.tachibanalabs.accela.ui.state
 
 import com.tachibanalabs.accela.data.CachedSteamApp
 import com.tachibanalabs.accela.data.GameLibraryScanner
+import com.tachibanalabs.accela.data.GameSystem
 import com.tachibanalabs.accela.data.GameUpdatePolicy
 import com.tachibanalabs.accela.data.InstalledGame
 import com.tachibanalabs.accela.data.SteamAppInfoRepository
+import com.tachibanalabs.accela.data.SteamDepotSelection
 import com.tachibanalabs.accela.data.UpdatePlan
 import com.tachibanalabs.accela.data.UpdateSpace
 import com.tachibanalabs.accela.data.UpdateZipVerifier
 import com.tachibanalabs.accela.data.ZipCheck
 import com.tachibanalabs.accela.data.withMeta
 import com.tachibanalabs.accela.ui.i18n.tr
+import com.tachibanalabs.accela.ui.ports.systems
 import com.tachibanalabs.accela.util.DestinationIssue
 import com.tachibanalabs.accela.util.StoragePaths
 import kotlinx.coroutines.CancellationException
@@ -66,16 +69,24 @@ class GameUpdatesCoordinator(
             combine(
                 steam.apps,
                 state.map { it.library.installed }.distinctUntilChanged(),
-            ) { apps, installed -> apps to installed }.collect { (apps, installed) ->
+                state.map { it.ports.games }.distinctUntilChanged(),
+            ) { apps, installed, _ -> apps to installed }.collect { (apps, installed) ->
                 state.update { st ->
                     st.copy(
                         updates = st.updates.copy(rows = rows(installed, apps, st.updates)).withLastCheck(),
                         hubcap = st.hubcap.copy(results = st.hubcap.results.map { it.withSteam(apps[it.appId]?.info) }),
+                        ports = st.ports.copy(gameBytes = portSizes(st.ports, apps)),
                     )
                 }
             }
         }
     }
+
+    /** An Android version may use the Linux or the macOS copy, which has a size of its own. */
+    private fun portSizes(ports: PortsUiState, apps: Map<String, CachedSteamApp>): Map<Pair<String, GameSystem>, Long> =
+        apps.flatMap { (appId, app) ->
+            ports.systems(appId).mapNotNull { system -> app.info?.let { SteamDepotSelection.gameSize(it, system) }?.let { (appId to system) to it.diskBytes } }
+        }.toMap()
 
     fun info(appId: String?) = appId?.let { steam.apps.value[it]?.info }
 

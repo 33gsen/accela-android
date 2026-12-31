@@ -5,6 +5,25 @@ User-facing release notes live under [`release/notes/`](release/notes/). Each Gi
 in its body and in `latest.json` (English and Português). The app bundles the current version's notes for
 its What's New screen, so every release must include them.
 
+## 1.8.0
+
+- **Android versions of PC games.** Search results switch between PC and Android; 143 games have an Android
+  version so far. ACCELA downloads the game and its Android app together, checks the app's signature,
+  prepares the files and opens Android's installer. The Library starts the game and shows when its project
+  has a new version.
+- **Choosing a version.** Each one shows what is different, its stars and downloads, and the copy of the
+  game it uses. Anything ACCELA can't provide is named before the download.
+- **Home.** Lain first, then trending games, games that run great on the device, six genres and a longer
+  list. It updates by itself.
+- **Downloads.** The game's art fills the screen. On AYN Thor, the game is on top and the progress below.
+- **Library and Settings.** One button to sort and filter; Settings is a short list with a page per row.
+- **Performance.** Smoother scrolling, tabs and game pages, also at 120 Hz on AYN Thor. The release build
+  is now optimized, and the APK went from 115 MB to 99 MB.
+- Fixes Mac files downloaded with the PC version, sudden background color changes, unreadable text on dark
+  covers and a download service that stayed open.
+
+Full notes: [English](release/notes/1.8.0.en.md) · [Português](release/notes/1.8.0.pt-BR.md).
+
 ## 1.7.0
 
 - **SD card as the games folder.** Pick a card in the folder picker; ACCELA tests writing to it, shows its

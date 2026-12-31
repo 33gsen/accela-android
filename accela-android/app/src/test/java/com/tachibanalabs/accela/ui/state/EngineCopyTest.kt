@@ -8,6 +8,7 @@ import com.tachibanalabs.accela.ui.stage.PalcoPhase
 import com.tachibanalabs.accela.ui.stage.PalcoProcessing
 import com.tachibanalabs.accela.ui.stage.depotCountLabel
 import com.tachibanalabs.accela.ui.stage.detailLine
+import com.tachibanalabs.accela.ui.stage.freshDetail
 import com.tachibanalabs.accela.ui.stage.librarySpecs
 import com.tachibanalabs.accela.ui.stage.phaseLabel
 import kotlinx.serialization.json.Json
@@ -106,6 +107,10 @@ class EngineCopyTest {
         assertEquals("Content 1 of 2", detailLine(p.copy(detail = "Content 1 of 2")))
         assertTrue(detailLine(p).endsWith("0 of 2 content items"))
         assertEquals("Build 1 → 2 · 0 of 2 content items", detailLine(p.copy(detail = "Content 1 of 2", updateLabel = "Build 1 → 2")))
+        // The rail already says "Downloading": only what adds to it is repeated under the title.
+        assertEquals("Content 1 of 2", freshDetail(p.copy(detail = "Content 1 of 2")))
+        assertEquals("Connecting to the server", freshDetail(p.copy(detail = "Conectando ao servidor")))
+        assertEquals(null, freshDetail(p.copy(detail = "Baixando conteúdo", filesLabel = null)))
     }
 
     // ---- Console -------------------------------------------------------------------------------

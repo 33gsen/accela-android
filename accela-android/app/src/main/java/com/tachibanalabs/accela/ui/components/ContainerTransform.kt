@@ -1,12 +1,15 @@
 package com.tachibanalabs.accela.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,7 +19,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -120,10 +125,25 @@ data class CardLook(
     val border: BorderStroke? = null,
 )
 
-/** A card that can become a page: where it is and, while it is the one travelling, what it looks like. */
+/**
+ * A card that can become a page: where it is and, while it is the one travelling, what it looks like.
+ * One that marks its [title] or its [tags], or says what its art is, is taken apart instead: the card is only the art, which turns
+ * into the backdrop, and the texts fly to their places on the page (see [PageEntrance]).
+ */
 @Stable
 class OriginCard internal constructor(private val tracker: OriginTracker) {
     internal var coords: LayoutCoordinates? = null
+    internal var titleCoords: LayoutCoordinates? = null
+    internal var tagsCoords: LayoutCoordinates? = null
+
+    val title: Modifier = Modifier.photographed(this, tracker.title, { !tracker.textsFly }) { titleCoords = it }
+    val tags: Modifier = Modifier.photographed(this, tracker.tags, { !tracker.textsFly }) { tagsCoords = it }
+
+    /** On what is stamped over the art (size, status, a button): it stays behind and fades meanwhile. */
+    val stamps: Modifier = Modifier.composed {
+        val alpha by animateFloatAsState(if (travelling) 0f else 1f, tween(140), label = "stamps")
+        graphicsLayer { this.alpha = alpha }
+    }
 
     /** Only the card that travels is recorded, and only while it does. */
     var travelling by mutableStateOf(false)
@@ -157,7 +177,19 @@ fun rememberOriginCard(tracker: OriginTracker, look: CardLook = CardLook()): Ori
  * (works inside the scaled/translated tab pager).
  */
 @Stable
-class OriginTracker(internal val picture: GraphicsLayer) {
+class OriginTracker(internal val picture: GraphicsLayer, internal val title: FlightPart, internal val tags: FlightPart) {
+    internal val parts = listOf(title, tags)
+
+    /** What the art of the card that travels grows into. */
+    internal var art: CardArt? by mutableStateOf(null)
+        private set
+
+    /** The card that travels is taken apart. */
+    internal val flight: Boolean get() = art != null || title.from != null || tags.from != null
+
+    /** The card's texts are the ones flying over the page that opens, so they aren't on the card. */
+    internal var textsFly by mutableStateOf(false)
+
     private var host: LayoutCoordinates? = null
     private var source: LayoutCoordinates? = null
     var origin: Rect? by mutableStateOf(null)
@@ -171,11 +203,18 @@ class OriginTracker(internal val picture: GraphicsLayer) {
     /** Call from the tapped element with its own coordinates. */
     fun capture(coords: LayoutCoordinates?) {
         source = coords
-        origin = bounds(coords)
+        origin = boundsOf(coords)
+        parts.forEach {
+            it.from = null
+            it.to = null
+        }
     }
 
-    fun capture(from: OriginCard) {
+    fun capture(from: OriginCard, art: CardArt? = null) {
         capture(from.coords)
+        this.art = art
+        title.from = boundsOf(from.titleCoords)
+        tags.from = boundsOf(from.tagsCoords)
         card?.travelling = false
         from.travelling = true
         card = from
@@ -193,10 +232,13 @@ class OriginTracker(internal val picture: GraphicsLayer) {
      * moved it meanwhile. A card that is gone keeps its last place.
      */
     fun refresh() {
-        bounds(source)?.let { origin = it }
+        boundsOf(source)?.let { origin = it }
+        val from = card ?: return
+        boundsOf(from.titleCoords)?.let { title.from = it }
+        boundsOf(from.tagsCoords)?.let { tags.from = it }
     }
 
-    private fun bounds(coords: LayoutCoordinates?): Rect? {
+    internal fun boundsOf(coords: LayoutCoordinates?): Rect? {
         val h = host
         return if (h != null && coords != null && h.isAttached && coords.isAttached) {
             runCatching { h.localBoundingBoxOf(coords, clipBounds = false) }.getOrNull()
@@ -209,7 +251,9 @@ class OriginTracker(internal val picture: GraphicsLayer) {
 @Composable
 fun rememberOriginTracker(): OriginTracker {
     val picture = rememberGraphicsLayer()
-    return remember(picture) { OriginTracker(picture) }
+    val title = rememberGraphicsLayer()
+    val tags = rememberGraphicsLayer()
+    return remember(picture, title, tags) { OriginTracker(picture, FlightPart(title), FlightPart(tags)) }
 }
 
 /**
@@ -236,6 +280,13 @@ fun <T : Any> ContainerTransform(
      * (Download → Home hand-off), so nothing collapses off-screen or on the next visit.
      */
     releaseInstantly: Boolean = false,
+    /**
+     * When the target clears while this is true, the page fades where it is: what it leaves behind is
+     * already another screen and there is no card to go back into (Home, once the download started).
+     */
+    dissolve: Boolean = false,
+    /** The page puts itself together once it is open ([PageEntrance]) instead of arriving whole. */
+    fillsIn: Boolean = false,
     /** True while the settled destination hides everything under it, so nobody needs to draw that. */
     onCovered: (Boolean) -> Unit = {},
     /** The way back ended and the destination is gone. */
@@ -246,23 +297,39 @@ fun <T : Any> ContainerTransform(
     var held by remember { mutableStateOf(target) }
     if (target != null) held = target
     val progress = remember { Animatable(if (target != null) 1f else 0f) }
+    val fade = remember { Animatable(1f) }
+    val clock = remember { Animatable(if (target != null) 1f else 0f) }
+    val leaving by rememberUpdatedState(target == null)
+    val entrance = remember(card, fillsIn, reduced) { if (fillsIn && !reduced) PageEntrance({ progress.value }, clock, { leaving }, card) else null }
     val instant by rememberUpdatedState(releaseInstantly)
+    val dissolves by rememberUpdatedState(dissolve)
     val covered by rememberUpdatedState(onCovered)
     val released by rememberUpdatedState(onReleased)
+    LaunchedEffect(target != null, entrance) {
+        if (entrance == null || target == null) return@LaunchedEffect
+        clock.animateTo(1f, tween((EntranceMath.FILL_MS * (1f - clock.value)).toInt(), easing = LinearEasing))
+    }
+    fun inPartsNow() = entrance?.flies == true
     LaunchedEffect(target != null) {
         val goal = if (target != null) 1f else 0f
         if (goal == 0f) covered(false)
-        if (goal == 0f && instant) {
+        if (goal == 0f && dissolves) fade.animateTo(0f, tween(if (reduced) 120 else 360))
+        if (goal == 0f && (instant || dissolves)) {
             progress.snapTo(0f)
+            clock.snapTo(0f)
             if (held != null) released()
             held = null
             return@LaunchedEffect
         }
+        fade.snapTo(1f)
+        // Its first frame is the heaviest: the trip begins after it (until then it looks like the card).
+        if (goal == 1f && inPartsNow()) repeat(2) { withFrameNanos { } }
         progress.animateTo(
             goal,
-            if (reduced) tween(120) else if (goal == 1f) AccelaMotion.settle else AccelaMotion.settleBack,
+            if (reduced) tween(120) else if (goal == 0f) AccelaMotion.settleBack else if (inPartsNow()) AccelaMotion.voyage else AccelaMotion.settle,
         )
         if (goal == 0f) {
+            clock.snapTo(0f)
             if (held != null) released()
             held = null
         } else {
@@ -270,11 +337,12 @@ fun <T : Any> ContainerTransform(
         }
     }
     val shown = held ?: return
-    val fromCard = card != null
+    val inParts = entrance?.flies == true
+    val fromCard = card != null && !inParts
     val plainCard = MaterialTheme.colorScheme.surfaceContainerLow
     fun window(size: Size, p: Float): Rect {
         val full = size.toRect()
-        return ContainerTransformMath.rectAt(originBounds ?: ContainerTransformMath.fallbackOrigin(full), full, p)
+        return ContainerTransformMath.rectAt(originBounds ?: ContainerTransformMath.fallbackOrigin(full), full, if (inParts) EntranceMath.window(p) else p)
     }
     fun Density.cornerAt(p: Float): Float =
         ContainerTransformMath.lerp((card?.card?.look?.corner ?: Dp.Unspecified).takeOrElse { originCorner }.toPx(), 0f, p)
@@ -284,6 +352,13 @@ fun <T : Any> ContainerTransform(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .graphicsLayer {
+                alpha = fade.value
+                if (!reduced && fade.value < 1f) {
+                    scaleX = 1f + 0.04f * (1f - fade.value)
+                    scaleY = scaleX
+                }
+            }
             .drawBehind {
                 // Settled, the destination hides it all: don't fill the screen twice.
                 val p = progress.value
@@ -312,7 +387,7 @@ fun <T : Any> ContainerTransform(
                     val p = progress.value.coerceIn(0f, 1f)
                     alpha = when {
                         reduced -> p
-                        fromCard -> 1f
+                        fromCard || inParts -> 1f
                         else -> ContainerTransformMath.containerAlpha(p)
                     }
                     if (!reduced && p < 1f) {
@@ -356,6 +431,8 @@ fun <T : Any> ContainerTransform(
                     .graphicsLayer {
                         // Reduced motion: the whole page fades in place.
                         if (reduced) return@graphicsLayer
+                        // In parts: the page is where it will be from the start, and the window opens over it.
+                        if (inParts) return@graphicsLayer
                         val p = progress.value.coerceIn(0f, 1f)
                         val at = ContainerTransformMath.pageAt(window(size, p), size.toRect(), p, fromCard)
                         alpha = if (fromCard) ContainerTransformMath.pageAlpha(p) else ContainerTransformMath.contentAlpha(p)
@@ -367,8 +444,16 @@ fun <T : Any> ContainerTransform(
                     }
                     .drawBehind { if (fromCard && !reduced) drawRect(containerColor) },
             ) {
-                content(shown)
+                CompositionLocalProvider(LocalPageEntrance provides entrance) { content(shown) }
             }
+        }
+        // Outside the window that opens: on most cards the name is under the art, not over it.
+        if (inParts && card != null) {
+            DisposableEffect(card) {
+                card.textsFly = true
+                onDispose { card.textsFly = false }
+            }
+            FlightOverlay(card) { progress.value }
         }
     }
 }

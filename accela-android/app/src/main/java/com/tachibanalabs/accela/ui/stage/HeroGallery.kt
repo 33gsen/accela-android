@@ -65,11 +65,14 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.tachibanalabs.accela.ui.components.PressDefaults
+import com.tachibanalabs.accela.ui.components.FillFrom
 import com.tachibanalabs.accela.ui.components.expressiveClickable
+import com.tachibanalabs.accela.ui.components.fillsIn
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
 import com.tachibanalabs.accela.ui.theme.PillShape
+import com.tachibanalabs.accela.ui.theme.readable
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.launch
 
@@ -258,7 +261,7 @@ internal fun PhotoCounter(focused: Int, count: Int, colors: StageColors, modifie
                     text = "$n",
                     style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Bold,
-                    color = colors.accent,
+                    color = colors.accent.readable(),
                 )
             }
             Text(
@@ -317,7 +320,7 @@ internal fun PhoneGallery(
     val c = MaterialTheme.colorScheme
     val count = images.size
     val state = rememberHeroGalleryState(count, selectedIndex, ctx.onSelectMedia)
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = Modifier.fillsIn(order = 3).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = tr("Gallery", "Galeria"),
             style = MaterialTheme.typography.titleMedium,
@@ -353,11 +356,11 @@ internal fun PhoneGallery(
                 onOpenImage = ctx.onOpenImage,
                 bleed = bleed,
                 fillHeight = fillHeight,
-                modifier = if (fillHeight) Modifier.height(minOf(room, byWidth).coerceAtLeast(1.dp)) else Modifier,
+                modifier = Modifier.fillsIn(order = 3, from = FillFrom.END).then(if (fillHeight) Modifier.height(minOf(room, byWidth).coerceAtLeast(1.dp)) else Modifier),
             )
             if (count > 1) {
                 Spacer(Modifier.height(10.dp))
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.fillsIn(order = 5).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     PhotoPills(state, count, ctx.colors)
                 }
             }

@@ -1,6 +1,8 @@
 package com.tachibanalabs.accela.bridge
 
+import com.tachibanalabs.accela.data.GameSystem
 import com.tachibanalabs.accela.ui.state.AppSettings
+import com.tachibanalabs.accela.ui.state.JobPort
 import com.tachibanalabs.accela.ui.state.JobUpdate
 import com.tachibanalabs.accela.ui.state.QueueJob
 import org.junit.Assert.assertEquals
@@ -35,5 +37,15 @@ class EngineArgsTest {
             listOf("--steamless", "--apply-goldberg"),
             downloadPostProcessArgs(AppSettings(runSteamless = false), updating),
         )
+    }
+
+    @Test
+    fun `an Android version gets the files as they are published`() {
+        val settings = AppSettings(runSteamless = true)
+        for (system in listOf(GameSystem.LINUX, GameSystem.MAC)) {
+            assertEquals(listOf("--no-steamless", "--no-goldberg"), downloadPostProcessArgs(settings, job.copy(system = system, port = JobPort("a/b", "B", clean = true))))
+        }
+        assertEquals("--no-steamless", downloadPostProcessArgs(settings, job.copy(port = JobPort("a/b", "B"))).first())
+        assertEquals("--steamless", downloadPostProcessArgs(AppSettings(runSteamless = false), job.copy(port = JobPort("a/b", "B", clean = true))).first())
     }
 }

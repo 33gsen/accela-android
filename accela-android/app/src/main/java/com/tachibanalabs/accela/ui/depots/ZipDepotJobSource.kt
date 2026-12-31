@@ -1,7 +1,9 @@
 package com.tachibanalabs.accela.ui.depots
 
 import com.tachibanalabs.accela.data.DepotList
+import com.tachibanalabs.accela.data.GameSystem
 import com.tachibanalabs.accela.data.SteamAppInfo
+import com.tachibanalabs.accela.data.chosenFor
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.state.AppController
 import java.io.File
@@ -27,8 +29,8 @@ class ZipDepotJobSource(
             ?: throw DepotListException(tr("No zip found. Choose one to see the game's content.", "Nenhum zip encontrado. Escolha um para ver o conteúdo do jogo."))
         val list = readZip(zip)?.takeIf { it.depots.isNotEmpty() }
             ?: throw DepotListException(tr("Couldn't read the content of ${zip.name}.", "Não foi possível ler o conteúdo de ${zip.name}."))
-        val needsSteam = list.appId.isNotBlank() && list.depots.any { it.sizeBytes <= 0L }
-        return depotJob(list, zip.name, if (needsSteam) steamInfo(list.appId) else null)
+        val info = list.appId.takeIf { it.isNotBlank() }?.let { steamInfo(it) }
+        return depotJob(list.chosenFor(GameSystem.WINDOWS, info), zip.name, info)
     }
 }
 

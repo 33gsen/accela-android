@@ -40,6 +40,7 @@ private const val EXTRA_NOTIFS = "notifs"
 private const val EXTRA_SOUND = "sound"
 private const val EXTRA_SUCCESS = "success"
 private const val EXTRA_MESSAGE = "message"
+private const val EXTRA_TO_INSTALL = "to_install"
 private const val EXTRA_CANCELLED = "cancelled"
 
 /**
@@ -176,6 +177,8 @@ object AccelaDownloads {
         notificationsEnabled: Boolean,
         soundEnabled: Boolean,
         cancelled: Boolean = false,
+        /** Everything is here, but Android still has to install the game's app. */
+        toInstall: Boolean = false,
     ) {
         val intent = Intent(context, AccelaDownloadService::class.java).apply {
             action = ACTION_FINISH
@@ -186,6 +189,7 @@ object AccelaDownloads {
             putExtra(EXTRA_NOTIFS, notificationsEnabled)
             putExtra(EXTRA_SOUND, soundEnabled)
             putExtra(EXTRA_CANCELLED, cancelled)
+            putExtra(EXTRA_TO_INSTALL, toInstall)
         }
         runCatching { context.startService(intent) }
     }
@@ -210,7 +214,6 @@ class AccelaDownloadService : Service() {
     )
 
     private var snapshot: Snapshot? = null
-    private var activeStartId: Int = 0
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastNotifyAt: Long = 0L
     private var lastPct: Int = -1
@@ -235,7 +238,6 @@ class AccelaDownloadService : Service() {
         }
         when (intent.action) {
             ACTION_START -> {
-                activeStartId = startId
                 snapshot = Snapshot(
                     jobId = intent.getStringExtra(EXTRA_JOB_ID).orEmpty(),
                     title = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "Download" },
@@ -303,9 +305,10 @@ class AccelaDownloadService : Service() {
                 releaseWakeLock()
                 snapshot = null
                 if (notificationsEnabled && cur != null) {
-                    postResultNotification(title, success, message, soundEnabled, cancelled)
+                    postResultNotification(title, success, message, soundEnabled, cancelled, toInstall = intent.getBooleanExtra(EXTRA_TO_INSTALL, false))
                 }
-                stopSelf(if (activeStartId > 0) activeStartId else startId)
+                // Android only heeds the newest id: a download that starts meanwhile keeps the service.
+                stopSelf(startId)
             }
 
             ACTION_CANCEL -> {
@@ -392,16 +395,19 @@ class AccelaDownloadService : Service() {
         message: String,
         soundEnabled: Boolean,
         cancelled: Boolean,
+        toInstall: Boolean = false,
     ) {
         ensureChannels()
         val channel = if (soundEnabled) CHANNEL_RESULTS else CHANNEL_RESULTS_SILENT
         val notifTitle = when {
             cancelled -> tr("Download cancelled: $title", "Download cancelado: $title")
+            success && toInstall -> tr("Downloaded: $title", "Baixado: $title")
             success -> tr("Ready to play: $title", "Pronto para jogar: $title")
             else -> tr("Download failed: $title", "Falha no download: $title")
         }
         val body = when {
             cancelled -> message.ifBlank { tr("The download was cancelled.", "O download foi cancelado.") }
+            success && toInstall -> tr("Tap to install it.", "Toque para instalar.")
             success -> message.ifBlank { tr("Tap to open the Library.", "Toque para abrir a Biblioteca.") }
             else -> message.ifBlank { tr("Tap to see the error and try again.", "Toque para ver o erro e tentar de novo.") }
         }

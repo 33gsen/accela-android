@@ -36,6 +36,7 @@ internal class FakeApi : CommunityApi {
         GameLookup(CommunityGame(id, "g$id", total = 2, reports = listOf(report("a", soc = "Snapdragon 8 Elite"), report("b"))), mapOf("Snapdragon 8 Elite" to "soc-elite"))
     }
     var onVerdict: suspend () -> CommunityVerdict? = { CommunityVerdict(VerdictScope.DEVICE, 2, 1) }
+    var onRatings: suspend (List<String>) -> Map<String, CommunityVerdict> = { ids -> ids.associateWith { CommunityVerdict(VerdictScope.DEVICE, 1, 1) } }
     var onReports: suspend (String?) -> ReportsPage = { ReportsPage(listOf(report("a", at = 5L), report("c", at = 4L)), null) }
     var onConfig: suspend () -> String = { "{}" }
 
@@ -47,6 +48,10 @@ internal class FakeApi : CommunityApi {
     override suspend fun verdict(gameId: String, deviceId: String?, socId: String?): CommunityVerdict? {
         calls += "verdict device=$deviceId soc=$socId"
         return onVerdict()
+    }
+    override suspend fun ratings(steamAppIds: List<String>, deviceId: String?, soc: String?): Map<String, CommunityVerdict> {
+        calls += "ratings ${steamAppIds.size} device=$deviceId soc=$soc"
+        return onRatings(steamAppIds)
     }
     override suspend fun reports(gameId: String, cursor: String?): ReportsPage {
         calls += "reports $cursor"

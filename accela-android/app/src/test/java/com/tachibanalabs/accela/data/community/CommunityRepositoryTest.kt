@@ -282,4 +282,49 @@ class CommunityRepositoryTest {
         File(dir, "game-10.json").writeText("{\"schema\":1,")
         assertNull(repo.cachedGame("10"))
     }
+
+    @Test
+    fun `many games are rated a hundred at a time, once a day, and silence is remembered`() = test {
+        api.onRatings = { ids -> ids.filter { it == "7" }.associateWith { CommunityVerdict(VerdictScope.DEVICE, 2, 3) } }
+        val ids = (1..230).map(Int::toString)
+        val ratings = repository().ratings(ids, S25)
+        assertEquals(3, api.count("ratings"))
+        assertTrue("ratings 100 device=$S25_ID soc=null" in api.calls)
+        assertEquals(2, ratings["7"]?.rank)
+        assertEquals(null, ratings.getValue("8").rank)
+
+        // A new process: only the game that wasn't there yet is asked about.
+        now += 60_000
+        val again = repository()
+        assertEquals(ratings, again.cachedRatings(S25))
+        again.ratings(ids + "900", S25)
+        assertTrue("ratings 1 device=$S25_ID soc=null" in api.calls)
+
+        now += CommunityRepository.RATING_TTL_MS
+        again.ratings(ids, S25)
+        assertEquals(7, api.count("ratings"))
+    }
+
+    @Test
+    fun `what was answered before it stopped counts, and the rest is asked the next time`() = test {
+        val ids = (1..230).map(Int::toString)
+        api.onRatings = { some -> if ("150" in some) throw CommunityException(CommunityFailure.LIMITED, "slow down") else emptyMap() }
+        val repository = repository()
+        assertEquals(100, repository.ratings(ids, S25).size)
+        api.onRatings = { emptyMap() }
+        assertEquals(230, repository.ratings(ids, S25).size)
+        assertTrue("ratings 30 device=$S25_ID soc=null" in api.calls)
+        assertEquals(4, api.count("ratings"))
+    }
+
+    @Test
+    fun `ratings belong to one device and go away with the switch`() = test {
+        val repository = repository()
+        repository.ratings(listOf("1"), S25)
+        repository.clear()
+        assertEquals(emptyMap<String, GameRating>(), repository.cachedRatings(S25))
+        on = false
+        failure { repository.ratings(listOf("1"), S25) }
+        assertEquals(1, api.count("ratings"))
+    }
 }

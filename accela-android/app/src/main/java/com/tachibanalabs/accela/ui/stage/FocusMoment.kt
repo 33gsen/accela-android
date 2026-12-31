@@ -42,7 +42,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -62,6 +61,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -77,6 +77,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -91,14 +92,22 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.tachibanalabs.accela.R
+import com.tachibanalabs.accela.ui.components.FillFrom
+import com.tachibanalabs.accela.ui.components.LocalPageEntrance
 import com.tachibanalabs.accela.ui.components.expressiveClickable
+import com.tachibanalabs.accela.ui.components.fillsIn
 import com.tachibanalabs.accela.ui.community.CommunityCard
 import com.tachibanalabs.accela.ui.community.CommunityPill
 import com.tachibanalabs.accela.ui.components.surfaceVisible
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.library.UpdateAction
+import com.tachibanalabs.accela.ui.ports.PlatformSwitch
+import com.tachibanalabs.accela.ui.ports.PortCopy
+import com.tachibanalabs.accela.ui.ports.PortView
+import com.tachibanalabs.accela.ui.state.PortStep
 import com.tachibanalabs.accela.ui.runner.stageOpenLabel
 import com.tachibanalabs.accela.ui.theme.PillShape
+import com.tachibanalabs.accela.ui.theme.readable
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -114,12 +123,12 @@ import kotlinx.coroutines.launch
  * "Photos ⌃" glides back.
  */
 
-internal val HubcapSource: FocusSource get() = FocusSource(tr("Hubcap", "Hubcap"), Icons.Rounded.CloudDownload)
 internal val LibrarySource: FocusSource get() = FocusSource(tr("Library", "Biblioteca"), Icons.Rounded.LibraryMusic)
 
 /** Everything the focus composition draws, resolved from the scene (Hubcap or Library). */
 private class FocusModel(
-    val source: FocusSource,
+    /** Null for a game that isn't here yet: there is nothing to say about where it is. */
+    val source: FocusSource?,
     val title: String,
     val fallbackRes: Int,
     val cta: FocusCta,
@@ -127,7 +136,7 @@ private class FocusModel(
     val fill: Float?,
     val enabled: Boolean,
     val onPrimary: () -> Unit,
-    /** Quiet outlined chips beside the status (size / install extras). */
+    /** Quiet outlined chips beside the status: what kind of game it is, and the size of an installed one. */
     val metaChips: List<String>,
     /** The line under the status on the second screen (the "runs on Home" copy is for phones). */
     val stageCaption: String,
@@ -135,6 +144,10 @@ private class FocusModel(
     val resting: FocusSide?,
     val onUpdateAction: (UpdateAction) -> Unit,
     val specs: List<FocusSpec>,
+    /** The game also has Android versions: the page is about one of the two sides. */
+    val port: PortView? = null,
+    /** What an Android version puts beside its button, when it isn't the trailer. */
+    val portSide: FocusSide? = null,
 )
 
 @Composable
@@ -145,38 +158,70 @@ internal fun HubcapMoment(scene: CompanionScene, ctx: StageContext) {
     val fetch = state.manifestFetch
     val mine = fetch?.takeIf { it.appId == focus.appId }
     val version = focus.version
-    val cta = FocusCtaPolicy.hubcap(focus.appId, focus.downloaded, focus.manifestAvailable, fetch, version.update)
-    val view = if (cta.isUpdate) updateCtaView(cta, version) else hubcapCtaView(cta, mine, focus.sizeLabel, version)
+    val port = focus.port
+    val android = port?.takeIf { it.android }
+    val cta = if (android != null) FocusCtaPolicy.android(android, focus.manifestAvailable, fetch)
+    else FocusCtaPolicy.hubcap(focus.appId, focus.downloaded, focus.manifestAvailable, fetch, version.update)
+    val view = when {
+        android != null -> portCtaView(cta, android, mine)
+        cta.isUpdate -> updateCtaView(cta, version)
+        else -> hubcapCtaView(cta, mine, focus.sizeLabel, version).let {
+            // Next to an Android version, the PC game has to say what it is.
+            if (port != null && cta == FocusCta.DOWNLOAD) it.copy(caption = PortCopy.pcSentence()) else it
+        }
+    }
+    val goOn: () -> Unit = {
+        val step = android?.step
+        when {
+            step is PortStep.Get && step.content -> ctx.onDownload(focus)
+            else -> PalcoActions.onPort(focus.appId, PortAction.MAIN)
+        }
+    }
+    val confirmed by rememberUpdatedState { ctx.onDownload(focus) }
+    LaunchedEffect(focus.appId) { PalcoActions.portConfirmed.collect { if (it == focus.appId) confirmed() } }
     val otherFetch = if (cta.isUpdate) version.held else fetch?.stage == PalcoManifestFetch.Stage.FETCHING && mine == null
     val onUpdateAction = updateHandler(version)
     GameFocusMoment(
         scene = scene,
         ctx = ctx,
         model = FocusModel(
-            source = HubcapSource,
+            source = null,
             title = focus.name,
             fallbackRes = R.raw.fauux_lain,
             cta = cta,
             view = view,
-            fill = FocusCtaPolicy.fill(cta, if (cta.isUpdate) version.update?.progress else mine?.fraction),
+            fill = FocusCtaPolicy.fill(
+                cta,
+                when {
+                    cta.isUpdate -> version.update?.progress
+                    mine != null -> mine.fraction
+                    else -> (android?.step as? PortStep.Working)?.work?.fraction
+                },
+            ),
             enabled = FocusCtaPolicy.acceptsTap(cta, otherFetch),
             onPrimary = {
                 when (cta) {
                     FocusCta.OPEN_LIBRARY -> PalcoActions.onOpenLibrary()
-                    FocusCta.DOWNLOAD, FocusCta.RETRY -> ctx.onDownload(focus)
+                    FocusCta.DOWNLOAD, FocusCta.RETRY -> when {
+                        android == null -> ctx.onDownload(focus)
+                        cta == FocusCta.DOWNLOAD && android.asks -> PalcoActions.onPort(focus.appId, PortAction.VERSIONS)
+                        else -> goOn()
+                    }
+                    FocusCta.INSTALL, FocusCta.PLAY -> goOn()
                     FocusCta.UPDATE, FocusCta.UPDATE_FAILED -> version.update?.action?.let(onUpdateAction)
                     else -> Unit
                 }
             },
-            metaChips = listOfNotNull(focus.sizeLabel.takeIf { it.isNotBlank() }),
+            metaChips = scene.store?.tags.orEmpty(),
             stageCaption = when {
-                cta == FocusCta.DOWNLOAD -> downloadLine(focus)
                 cta.isUpdate -> updateStageCaption(cta, version, view)
                 else -> view.caption
             },
             resting = FocusSide.LIBRARY,
             onUpdateAction = onUpdateAction,
             specs = hubcapSpecs(focus),
+            port = port,
+            portSide = android?.let { FocusCtaPolicy.androidSide(it, cta) },
         ),
     )
 }
@@ -188,7 +233,12 @@ internal fun LibraryMoment(scene: CompanionScene, ctx: StageContext) {
     val extras = listOfNotNull(size)
     val version = focus.version
     val cta = FocusCtaPolicy.library(focus.ready, version.update)
-    val view = if (cta.isUpdate) updateCtaView(cta, version) else libraryCtaView(cta, stageOpenLabel(scene.state.runners, scene.state.choosingRunner, ctx.embedded), extras, version)
+    val view = if (cta.isUpdate) updateCtaView(cta, version) else libraryCtaView(
+        cta,
+        if (focus.forAndroid) tr("Open", "Abrir") else stageOpenLabel(scene.state.runners, scene.state.choosingRunner, ctx.embedded),
+        extras,
+        version,
+    )
     val onUpdateAction = updateHandler(version)
     GameFocusMoment(
         scene = scene,
@@ -208,7 +258,7 @@ internal fun LibraryMoment(scene: CompanionScene, ctx: StageContext) {
                     else -> Unit
                 }
             },
-            metaChips = extras.take(1),
+            metaChips = extras.take(1) + scene.store?.tags.orEmpty(),
             stageCaption = if (cta.isUpdate) updateStageCaption(cta, version, view) else view.caption,
             resting = FocusSide.PLAY.takeIf { focus.ready },
             onUpdateAction = onUpdateAction,
@@ -240,34 +290,89 @@ private fun GameFocusMoment(scene: CompanionScene, ctx: StageContext, model: Foc
     }
 }
 
+/** `PC | Android` over the buttons, exactly as wide as they are. */
 @Composable
-private fun FocusActions(scene: CompanionScene, ctx: StageContext, model: FocusModel, height: Dp, fillWidth: Boolean) {
-    val trailer = scene.media?.trailerUrl
-    val focus = scene.state.libraryFocus
-    FocusActionGroup(
-        cta = model.cta,
-        view = model.view,
-        fill = model.fill,
-        accent = ctx.colors.accent,
-        onAccent = ctx.colors.onAccent,
-        enabled = model.enabled,
-        onPrimary = model.onPrimary,
-        height = height,
-        fillWidth = fillWidth,
-        side = FocusCtaPolicy.side(model.cta, !trailer.isNullOrBlank(), model.resting),
-        onSide = { side ->
-            when (side) {
-                FocusSide.TRAILER -> trailer?.let(ctx.onPlayTrailer)
-                FocusSide.PLAY, FocusSide.RUNNERS -> focus?.let { PalcoActions.onOpenGame(it) }
-                FocusSide.LIBRARY -> PalcoActions.onOpenLibrary()
-                FocusSide.CANCEL_UPDATE -> model.onUpdateAction(UpdateAction.CANCEL)
-            }
-        },
-    )
+private fun SwitchOverActions(switch: @Composable () -> Unit, actions: @Composable () -> Unit) {
+    Layout(contents = listOf(switch, actions)) { (top, bottom), constraints ->
+        val gap = 10.dp.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val buttons = bottom.map { it.measure(loose) }
+        val width = buttons.maxOf { it.width }
+        val over = top.map { it.measure(loose.copy(minWidth = width, maxWidth = width)) }
+        val below = over.sumOf { it.height + gap }
+        layout(width, below + buttons.maxOf { it.height }) {
+            over.forEach { it.placeRelative(0, 0) }
+            buttons.forEach { it.placeRelative(0, below) }
+        }
+    }
 }
 
 @Composable
-private fun FocusTitle(ctx: StageContext, model: FocusModel, size: Int, lines: Int) {
+private fun FocusActions(
+    scene: CompanionScene,
+    ctx: StageContext,
+    model: FocusModel,
+    height: Dp,
+    fillWidth: Boolean,
+    /** `PC | Android` beside the buttons instead of over them: a low window has no height to spare. */
+    beside: Boolean = false,
+) {
+    val trailer = scene.media?.trailerUrl
+    val focus = scene.state.libraryFocus
+    val port = model.port
+    val switch: @Composable (Modifier) -> Unit = { modifier ->
+        if (port != null) {
+            PlatformSwitch(
+                android = port.android,
+                onChange = { PalcoActions.onPortSide(port.appId, it) },
+                modifier = modifier.fillsIn(order = 2),
+                height = if (beside) height else 44.dp,
+                tight = beside,
+                accent = ctx.colors.accent,
+                onAccent = ctx.colors.onAccent,
+            )
+        }
+    }
+    val actions: @Composable () -> Unit = {
+        FocusActionGroup(
+            cta = model.cta,
+            view = model.view,
+            fill = model.fill,
+            accent = ctx.colors.accent,
+            onAccent = ctx.colors.onAccent,
+            enabled = model.enabled,
+            onPrimary = model.onPrimary,
+            height = height,
+            fillWidth = fillWidth,
+            // The switch above it needs the room.
+            aloneWidth = if (port != null) 224.dp else 180.dp,
+            side = model.portSide ?: FocusCtaPolicy.side(model.cta, !trailer.isNullOrBlank(), model.resting),
+            onSide = { side ->
+                when (side) {
+                    FocusSide.TRAILER -> trailer?.let(ctx.onPlayTrailer)
+                    FocusSide.PLAY, FocusSide.RUNNERS -> focus?.let { PalcoActions.onOpenGame(it) }
+                    FocusSide.LIBRARY -> PalcoActions.onOpenLibrary()
+                    FocusSide.CANCEL_UPDATE -> model.onUpdateAction(UpdateAction.CANCEL)
+                    FocusSide.VERSIONS -> port?.let { PalcoActions.onPort(it.appId, PortAction.VERSIONS) }
+                    FocusSide.PAGE -> port?.let { PalcoActions.onPort(it.appId, PortAction.PAGE) }
+                    FocusSide.UPDATE_APP -> port?.let { PalcoActions.onPort(it.appId, PortAction.UPDATE) }
+                    FocusSide.CANCEL_APP -> port?.let { PalcoActions.onPort(it.appId, PortAction.CANCEL) }
+                }
+            },
+        )
+    }
+    if (beside && port != null) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            switch(Modifier.width(186.dp))
+            Box(Modifier.weight(1f)) { actions() }
+        }
+    } else {
+        SwitchOverActions({ switch(Modifier) }, actions)
+    }
+}
+
+@Composable
+private fun FocusTitle(ctx: StageContext, model: FocusModel, size: Int, lines: Int, chipLines: Int = Int.MAX_VALUE) {
     FocusHeadline(
         title = model.title,
         status = model.view.status,
@@ -275,6 +380,7 @@ private fun FocusTitle(ctx: StageContext, model: FocusModel, size: Int, lines: I
         accent = ctx.colors.accent,
         titleSize = size,
         titleLines = lines,
+        chipLines = chipLines,
         inlineSource = model.source.takeIf { ctx.embedded && !ctx.detailBar },
     )
 }
@@ -336,7 +442,7 @@ private fun FoldFocus(scene: CompanionScene, ctx: StageContext, model: FocusMode
     val fontScale = LocalDensity.current.fontScale
     var foldPx by remember { mutableIntStateOf(0) }
     // Large text grows the title/caption: keep the photo worth looking at and let the fold scroll.
-    val fold = maxOf(foldHeight, 170.dp + (if (stacked) 220.dp else 150.dp) * fontScale)
+    val fold = maxOf(foldHeight, 170.dp + (if (model.port != null) 54.dp else 0.dp) + (if (stacked) 220.dp else 150.dp) * fontScale)
 
     fun glideTo(px: Int) {
         scope.launch { if (reduced) scroll.scrollTo(px) else scroll.animateScrollTo(px, tween(620, easing = EmphasizedDecelerate)) }
@@ -358,50 +464,18 @@ private fun FoldFocus(scene: CompanionScene, ctx: StageContext, model: FocusMode
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(scroll)) {
         Column(modifier = Modifier.fillMaxWidth().height(fold).onSizeChanged { foldPx = it.height }) {
-            Text(
-                text = model.title,
-                style = MaterialTheme.typography.displaySmall.copy(
-                    // Long names step down a size before they have to wrap twice.
-                    fontSize = if (model.title.length > 26) 28.sp else 34.sp,
-                    lineHeight = if (model.title.length > 26) 32.sp else 38.sp,
-                    letterSpacing = (-0.6).sp,
-                ),
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.stageShared(titleKey(scene.gameKey), shape = null, zIndex = 1f, contentScale = ContentScale.Fit),
-            )
-            Spacer(Modifier.height(10.dp))
-            // An explanation needs room: beside the buttons it would be cut, so it gets its own line.
+            // The same head as on the main display: the name, what the game is, then the buttons with all they say.
+            Column(Modifier.fillsIn(order = 0)) {
+                FocusTitle(ctx, model, size = if (model.title.length > 26) 28 else 34, lines = 2, chipLines = 1)
+            }
+            Spacer(Modifier.height(14.dp))
+            FocusActions(scene, ctx, model, height = 56.dp, fillWidth = true, beside = !stacked)
+            // What went wrong needs more room than what happens next.
             val explaining = model.cta == FocusCta.RETRY || model.cta == FocusCta.UPDATE_FAILED
             var explanation by remember { mutableStateOf(model.stageCaption) }
-            if (explaining) explanation = model.stageCaption
-            val statusBlock: @Composable (Modifier) -> Unit = { m ->
-                Column(modifier = m.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
-                    StatusChip(model.view.status, ctx.colors.accent)
-                    if (model.stageCaption.isNotBlank() && !explaining) {
-                        Spacer(Modifier.height(6.dp))
-                        FocusCaption(text = model.stageCaption, error = false, indent = 2.dp, maxLines = 3)
-                    }
-                }
-            }
-            if (stacked) {
-                statusBlock(Modifier.fillMaxWidth())
-                Spacer(Modifier.height(12.dp))
-                FocusActions(scene, ctx, model, height = 56.dp, fillWidth = true)
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    statusBlock(Modifier.weight(1f))
-                    FocusActions(scene, ctx, model, height = 56.dp, fillWidth = false)
-                }
-            }
+            if (model.stageCaption.isNotBlank()) explanation = model.stageCaption
             AnimatedVisibility(
-                visible = explaining,
+                visible = model.stageCaption.isNotBlank(),
                 enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
                 exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
             ) {
@@ -409,8 +483,8 @@ private fun FoldFocus(scene: CompanionScene, ctx: StageContext, model: FocusMode
                     text = explanation,
                     error = model.cta == FocusCta.RETRY,
                     indent = 2.dp,
-                    maxLines = 3,
-                    modifier = Modifier.padding(top = 10.dp),
+                    maxLines = if (explaining) 3 else 2,
+                    modifier = Modifier.fillsIn(order = 3).padding(top = 10.dp),
                 )
             }
             Spacer(Modifier.height(14.dp))
@@ -458,11 +532,11 @@ private fun StageGallery(
             peek = 40.dp,
             minAspect = 1.5f,
             alignEnds = true,
-            modifier = Modifier.weight(1f).stageShared(photoKey(scene.gameKey).takeIf { count > 0 }, StagePhotoShape),
+            modifier = Modifier.weight(1f).fillsIn(order = 3, from = FillFrom.END).stageShared(photoKey(scene.gameKey).takeIf { count > 0 }, StagePhotoShape),
         )
         if (count > 1 || onAbout != null) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(40.dp),
+                modifier = Modifier.fillsIn(order = 5).fillMaxWidth().padding(top = 8.dp).height(40.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -492,8 +566,10 @@ private fun AmplifiedFocus(scene: CompanionScene, ctx: StageContext, model: Focu
             Box(modifier = Modifier.weight(1f)) { FocusTitle(ctx, model, size = 34, lines = 2) }
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(max = 400.dp)) {
                 FocusActions(scene, ctx, model, height = 56.dp, fillWidth = false)
-                Spacer(Modifier.height(6.dp))
-                FocusCaption(text = model.view.caption, error = model.cta == FocusCta.RETRY, indent = 2.dp, align = TextAlign.End, maxLines = 3)
+                if (model.view.caption.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    FocusCaption(text = model.view.caption, error = model.cta == FocusCta.RETRY, indent = 2.dp, align = TextAlign.End, maxLines = if (model.port != null) 4 else 3)
+                }
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -519,10 +595,12 @@ private fun AmplifiedFocus(scene: CompanionScene, ctx: StageContext, model: Focu
 
 @Composable
 private fun PhoneActions(scene: CompanionScene, ctx: StageContext, model: FocusModel, height: Dp) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
         FocusActions(scene, ctx, model, height = height, fillWidth = true)
-        Spacer(Modifier.height(10.dp))
-        FocusCaption(text = model.view.caption, error = model.cta == FocusCta.RETRY, maxLines = if (model.cta == FocusCta.UPDATE_FAILED) 5 else 2)
+        if (model.view.caption.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            FocusCaption(text = model.view.caption, error = model.cta == FocusCta.RETRY, maxLines = if (model.cta == FocusCta.UPDATE_FAILED || model.port != null) 5 else 2)
+        }
     }
 }
 
@@ -538,7 +616,7 @@ private fun PhoneLandscapeFocus(scene: CompanionScene, ctx: StageContext, model:
             // The button group normally carries the trailer here; an update takes that spot, so the
             // card stands in for it.
             FocusReading(scene, ctx, model, aboutMaxLines = 3, trailerCard = model.cta.isUpdate, signature = false)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(24.dp))
         }
         Column(modifier = Modifier.weight(1.1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
             key(model.title) {
@@ -665,6 +743,10 @@ private fun FocusDetails(
  */
 @Composable
 internal fun Modifier.focusReveal(order: Int, reduced: Boolean): Modifier {
+    // On a page that puts itself together they wait for what comes above them.
+    val entrance = LocalPageEntrance.current
+    val fills = remember { entrance != null }
+    if (fills) return fillsIn(order + 4)
     val progress = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (!reduced) {
@@ -718,7 +800,7 @@ private fun AboutCard(
                 text = tr("About", "Sobre"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = accent,
+                color = accent.readable(),
             )
             Spacer(Modifier.height(10.dp))
             Crossfade(
@@ -748,12 +830,12 @@ private fun AboutCard(
                                 text = if (expanded) tr("Show less", "Mostrar menos") else tr("Read more", "Ler mais"),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold,
-                                color = accent,
+                                color = accent.readable(),
                             )
                             Icon(
                                 if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                                 contentDescription = null,
-                                tint = accent,
+                                tint = accent.readable(),
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -840,7 +922,7 @@ private fun SpecTile(spec: FocusSpec, accent: Color, shape: Shape, modifier: Mod
             Icon(
                 spec.icon,
                 contentDescription = null,
-                tint = if (spec.emphasized) accent else c.onSurfaceVariant,
+                tint = if (spec.emphasized) accent.readable() else c.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.height(12.dp))

@@ -5,6 +5,13 @@
 
 package com.tachibanalabs.accela.ui.hubcap
 
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Tune
+import com.tachibanalabs.accela.ui.ports.PlatformSwitch
+import com.tachibanalabs.accela.ui.ports.searchResults
+import com.tachibanalabs.accela.ui.components.EmptyState
+import com.tachibanalabs.accela.ui.components.AccelaButton
+import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -27,17 +34,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -51,7 +54,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.NorthWest
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.TravelExplore
@@ -80,22 +82,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.tachibanalabs.accela.ui.components.AccelaButton
 import com.tachibanalabs.accela.ui.components.AccelaChip
 import com.tachibanalabs.accela.ui.components.AccelaSearchField
-import com.tachibanalabs.accela.ui.components.AccelaSegmented
 import com.tachibanalabs.accela.ui.components.AccelaSmallIconButton
+import com.tachibanalabs.accela.ui.components.CardLook
 import com.tachibanalabs.accela.ui.components.LainGif
 import com.tachibanalabs.accela.ui.components.LainGifs
 import com.tachibanalabs.accela.ui.components.LocalDockInsets
+import com.tachibanalabs.accela.ui.components.besideRail
 import com.tachibanalabs.accela.ui.components.LocalSurfaceVisible
 import com.tachibanalabs.accela.ui.components.OnTabReselect
 import com.tachibanalabs.accela.ui.components.OriginTracker
@@ -107,6 +107,7 @@ import com.tachibanalabs.accela.ui.components.expressiveClickable
 import com.tachibanalabs.accela.ui.components.isSingleScreen
 import com.tachibanalabs.accela.ui.components.pressScale
 import com.tachibanalabs.accela.ui.i18n.tr
+import com.tachibanalabs.accela.ui.stage.cardArtOf
 import com.tachibanalabs.accela.ui.state.AppController
 import com.tachibanalabs.accela.ui.state.AppUiState
 import com.tachibanalabs.accela.ui.state.HubcapResult
@@ -160,7 +161,7 @@ internal fun SearchMorphSurface(
     onOpenBrowser: () -> Unit,
     onOpenSettings: () -> Unit,
     onCopy: (String) -> Unit,
-    onShowFilterInfo: () -> Unit,
+    onShowOptions: () -> Unit,
     onExitActive: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -211,6 +212,7 @@ internal fun SearchMorphSurface(
             modifier = Modifier
                 .fillMaxSize()
                 .accelaTopInset()
+                .besideRail()
                 .padding(horizontal = if (landscape) 24.dp else 20.dp),
             hero = {
                 CompositionLocalProvider(LocalSurfaceVisible provides heroVisible) {
@@ -291,7 +293,6 @@ internal fun SearchMorphSurface(
                             selectedAppId = selectedAppId,
                             origin = origin,
                             wide = landscape || !isSingleScreen(),
-                            oneLineToolbar = landscape,
                             onSelect = onSelect,
                             onOpenDetail = onOpenDetail,
                             onDownload = onDownload,
@@ -300,7 +301,7 @@ internal fun SearchMorphSurface(
                             onOpenBrowser = onOpenBrowser,
                             onOpenSettings = onOpenSettings,
                             onCopy = onCopy,
-                            onShowFilterInfo = onShowFilterInfo,
+                            onShowOptions = onShowOptions,
                             clearFocus = clearFocus,
                         )
                         else -> SuggestionsPane(
@@ -568,7 +569,7 @@ private fun SuggestionRow(
 }
 
 
-/** RESULTS mode: compact sort/filter/recent toolbar + cover grid (or loading/error body). */
+/** RESULTS mode: PC/Android and sort/filter toolbar + cover grid (or loading/error body). */
 @Composable
 private fun ResultsPane(
     state: AppUiState,
@@ -577,7 +578,6 @@ private fun ResultsPane(
     selectedAppId: String?,
     origin: OriginTracker,
     wide: Boolean,
-    oneLineToolbar: Boolean,
     onSelect: (HubcapResult) -> Unit,
     onOpenDetail: (HubcapResult) -> Unit,
     onDownload: (HubcapResult) -> Unit,
@@ -586,7 +586,7 @@ private fun ResultsPane(
     onOpenBrowser: () -> Unit,
     onOpenSettings: () -> Unit,
     onCopy: (String) -> Unit,
-    onShowFilterInfo: () -> Unit,
+    onShowOptions: () -> Unit,
     clearFocus: () -> Unit,
 ) {
     val hubcap = state.hubcap
@@ -598,12 +598,14 @@ private fun ResultsPane(
     LaunchedEffect(gridState) {
         gridState.interactionSource.interactions.collect { if (it is DragInteraction.Start) clearFocus() }
     }
-    LaunchedEffect(hubcap.lastSearchedQuery, hubcap.sort) { if (gridState.firstVisibleItemIndex > 0) gridState.scrollToItem(0) }
-    val resultsReady = hubcap.searchState == SearchState.SUCCESS && hubcap.results.isNotEmpty()
+    val androidOnly = state.ports.searchAndroid
+    val found = remember(hubcap.results, androidOnly, state.ports.games) { state.searchResults() }
+    LaunchedEffect(hubcap.lastSearchedQuery, hubcap.sort, androidOnly) { if (gridState.firstVisibleItemIndex > 0) gridState.scrollToItem(0) }
+    val resultsReady = hubcap.searchState == SearchState.SUCCESS && found.isNotEmpty()
     val focusedId = if (palcoActive) {
-        (hubcap.results.firstOrNull { it.appId == selectedAppId }
-            ?: hubcap.results.firstOrNull { it.appId == hubcap.downloadingAppId }
-            ?: hubcap.results.firstOrNull())?.appId
+        (found.firstOrNull { it.appId == selectedAppId }
+            ?: found.firstOrNull { it.appId == hubcap.downloadingAppId }
+            ?: found.firstOrNull())?.appId
     } else null
     LazyVerticalGrid(
         state = gridState,
@@ -614,11 +616,11 @@ private fun ResultsPane(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "toolbar", span = { GridItemSpan(maxLineSpan) }) {
-            ResultsToolbar(state, controller, onShowFilterInfo, clearFocus, oneLineToolbar)
+            ResultsToolbar(state, controller, onShowOptions)
         }
         if (resultsReady) {
-            gridItems(hubcap.results, key = { it.appId }, contentType = { "game" }) { result ->
-                val card = rememberOriginCard(origin)
+            gridItems(found, key = { it.appId }, contentType = { "game" }) { result ->
+                val card = rememberOriginCard(origin, CardLook(corner = 22.dp))
                 HubcapGameCard(
                     result = result,
                     selected = palcoActive && focusedId == result.appId,
@@ -626,18 +628,40 @@ private fun ResultsPane(
                     downloading = hubcap.downloadingAppId == result.appId,
                     onClick = {
                         if (palcoActive) {
-                            onSelect(result)
+                            // What is already on the second screen doesn't open again.
+                            if (focusedId != result.appId) onSelect(result)
                         } else {
-                            origin.capture(card)
+                            origin.capture(card, cardArtOf(result.appId))
                             onOpenDetail(result)
                         }
                     },
-                    modifier = Modifier
-                        .animateItem()
-                        .then(card.modifier),
+                    modifier = Modifier.animateItem(),
+                    coverModifier = card.modifier,
+                    nameModifier = card.title,
+                    stampsModifier = card.stamps,
+                    androidMark = !androidOnly && result.appId in state.ports.games,
                 )
             }
-            item(key = "footer", span = { GridItemSpan(maxLineSpan) }) { HubcapResultsFooter(hubcap) }
+            item(key = "footer", span = { GridItemSpan(maxLineSpan) }) { HubcapResultsFooter(hubcap, found.size.takeIf { androidOnly }) }
+        } else if (androidOnly && hubcap.searchState == SearchState.SUCCESS && hubcap.results.isNotEmpty()) {
+            item(key = "no-android", span = { GridItemSpan(maxLineSpan) }) {
+                EmptyState(
+                    gifRes = LainGifs.LAIN9,
+                    title = tr("No Android version", "Sem versão para Android"),
+                    body = tr("These games only have the PC version for now.", "Por enquanto, estes jogos só têm a versão de PC."),
+                    gifHeight = 136.dp,
+                    modifier = Modifier.padding(top = 12.dp),
+                    action = {
+                        AccelaButton(
+                            text = tr("See PC games", "Ver jogos de PC"),
+                            onClick = { controller.ports.setSearchAndroid(false) },
+                            icon = Icons.Rounded.Computer,
+                            style = AccelaButtonStyle.TONAL,
+                            height = 48.dp,
+                        )
+                    },
+                )
+            }
         } else if (phone && (hubcap.searchState == SearchState.LOADING || (hubcap.searchState == SearchState.ERROR && hubcap.failure == null))) {
             item(key = "loading-caption", span = { GridItemSpan(maxLineSpan) }) {
                 Row(
@@ -680,48 +704,31 @@ private fun ResultsPane(
     }
 }
 
-/** Sort (connected button group) + ACCELA filter chip + recent searches, in one scrollable row. */
+/** Which games to list, and the way to what changes less often: order and filter. */
 @Composable
-private fun ResultsToolbar(
-    state: AppUiState,
-    controller: AppController,
-    onShowFilterInfo: () -> Unit,
-    clearFocus: () -> Unit,
-    oneLine: Boolean,
-) {
-    val hubcap = state.hubcap
-    val extra = LocalAccelaColors.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            AccelaSegmented(
-                options = SearchSort.entries,
-                selected = hubcap.sort,
-                onSelect = { controller.setSort(it) },
-                label = { it.label },
-                height = 44.dp,
-                modifier = Modifier.width(176.dp),
-            )
-            AccelaChip(
-                text = if (hubcap.includeHidden) tr("Filter off", "Filtro off") else tr("ACCELA filter", "Filtro ACCELA"),
-                selected = !hubcap.includeHidden,
-                onClick = onShowFilterInfo,
-                leadingIcon = Icons.Outlined.Info,
-                height = 44.dp,
-            )
-            // Landscape is short, more so with the keyboard up: everything on one line.
-            if (oneLine) RecentChipsRow(state, controller, clearFocus, Modifier.weight(1f))
-        }
-        if (hubcap.includeHidden) {
-            Text(
-                text = tr("Showing OST/DLC/demos too", "Mostrando OST/DLC/demos também"),
-                style = MaterialTheme.typography.bodySmall,
-                color = extra.warning,
-            )
-        }
-        if (!oneLine) RecentChipsRow(state, controller, clearFocus)
+private fun ResultsToolbar(state: AppUiState, controller: AppController, onShowOptions: () -> Unit) {
+    val palette = MaterialTheme.colorScheme
+    // Something in the sheet is not as it comes: the button says so.
+    val changed = state.hubcap.includeHidden || state.hubcap.sort != SearchSort.RELEVANCE
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        PlatformSwitch(
+            android = state.ports.searchAndroid,
+            onChange = controller.ports::setSearchAndroid,
+            modifier = Modifier.width(216.dp),
+        )
+        AccelaSmallIconButton(
+            icon = Icons.Rounded.Tune,
+            contentDescription = tr("Sort and filter", "Ordenar e filtrar"),
+            onClick = onShowOptions,
+            container = if (changed) palette.secondaryContainer else palette.surfaceContainerHigh,
+            tint = if (changed) palette.onSecondaryContainer else palette.onSurface,
+            size = 48.dp,
+            iconSize = 22.dp,
+            haptic = AccelaHaptic.Expand,
+        )
     }
 }

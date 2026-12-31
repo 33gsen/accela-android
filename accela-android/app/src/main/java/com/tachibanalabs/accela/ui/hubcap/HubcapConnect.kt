@@ -75,6 +75,7 @@ import com.tachibanalabs.accela.ui.components.LainGif
 import com.tachibanalabs.accela.ui.components.LainGifs
 import com.tachibanalabs.accela.ui.components.ScrollCenteredColumn
 import com.tachibanalabs.accela.ui.components.accelaTopInset
+import com.tachibanalabs.accela.ui.components.besideRail
 import com.tachibanalabs.accela.ui.components.dockPadding
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
@@ -153,7 +154,7 @@ internal fun HubcapConnect(
                 modifier = Modifier.fillMaxWidth().height(heroHeight.coerceAtLeast(0.dp)),
             )
         }
-        val page = Modifier.fillMaxSize().accelaTopInset().imePadding().dockPadding()
+        val page = Modifier.fillMaxSize().accelaTopInset().besideRail().imePadding().dockPadding()
 
         if (landscape) {
             Row(

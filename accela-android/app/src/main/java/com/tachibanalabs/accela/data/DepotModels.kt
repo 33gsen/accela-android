@@ -71,9 +71,21 @@ data class DepotList(
 typealias DepotListResult = DepotList
 
 /**
+ * The same content chosen for [system]. A package only names its content, and names often leave the
+ * system out: what [steam] publishes about each one decides, and the name is what is left without it.
+ */
+fun DepotList.chosenFor(system: GameSystem, steam: SteamAppInfo?): DepotList =
+    if (raw.isEmpty()) this else DepotListParser.parse(raw, system, steam)
+
+/** Something in the package was made for [system]. Windows needs no saying: it is what a game is made for. */
+fun DepotList.has(system: GameSystem): Boolean =
+    system == GameSystem.WINDOWS || depots.any { system in DepotSelection.systems(it) }
+
+/**
  * Heurística de pré-seleção de depots para o AYN Thor (Windows/GameNative):
  *  - alvo de SO = Windows ou neutro; Mac/Linux são excluídos **se** houver ao menos um depot
- *    Windows/neutro (senão mantém tudo, para nunca deixar a seleção vazia);
+ *    Windows/neutro (senão mantém tudo, para nunca deixar a seleção vazia). Uma versão de Android
+ *    pode pedir a cópia de Linux ou de Mac: aí o alvo é ela;
  *  - variantes em idioma não-inglês (ex.: "Russian Windows") são excluídas quando existe
  *    alternativa neutra/inglesa; `includeAllOs`/`includeOtherLanguages` desligam cada regra.
  *  - DLCs não são excluídos automaticamente (o usuário decide na tela de depots).
@@ -99,15 +111,16 @@ object DepotSelection {
         "chinese" to "chinese", "chinês" to "chinese", "chines" to "chinese", "zh" to "chinese",
     )
 
-    /** SOs detectados no texto do depot (os + nome + descrição). */
-    fun detectOs(depot: Depot): Set<String> {
-        val text = listOfNotNull(depot.os, depot.name, depot.description).joinToString(" ")
-        if (text.isBlank()) return emptySet()
-        val result = LinkedHashSet<String>()
-        if (WINDOWS_RE.containsMatchIn(text)) result += "windows"
-        if (MAC_RE.containsMatchIn(text)) result += "mac"
-        if (LINUX_RE.containsMatchIn(text)) result += "linux"
-        return result
+    /** SOs do depot: os que ele declara ou, sem isso, os que o nome e a descrição citam. */
+    fun detectOs(depot: Depot): Set<String> = systems(depot).mapTo(LinkedHashSet()) { it.id }
+
+    fun systems(depot: Depot): Set<GameSystem> =
+        systemsIn(depot.os.orEmpty()).ifEmpty { systemsIn("${depot.name} ${depot.description}") }
+
+    private fun systemsIn(text: String): Set<GameSystem> = buildSet {
+        if (WINDOWS_RE.containsMatchIn(text)) add(GameSystem.WINDOWS)
+        if (MAC_RE.containsMatchIn(text)) add(GameSystem.MAC)
+        if (LINUX_RE.containsMatchIn(text)) add(GameSystem.LINUX)
     }
 
     /** Idioma detectado (normalizado em inglês) ou `null` se neutro/inglês/desconhecido. */
@@ -135,23 +148,24 @@ object DepotSelection {
         depots: List<Depot>,
         includeAllOs: Boolean = false,
         includeOtherLanguages: Boolean = false,
+        system: GameSystem = GameSystem.WINDOWS,
     ): List<Depot> {
         if (depots.isEmpty()) return depots
 
         val osInfo = depots.associate { it.id to detectOs(it) }
         val langInfo = depots.associate { it.id to detectLanguage(it) }
 
-        // Alvo Windows: só exclui Mac/Linux se existir algum depot Windows/neutro.
-        val hasWindowsOrNeutral = depots.any { d ->
+        // Só exclui os outros sistemas se existir algum depot do alvo ou neutro.
+        val hasTargetOrNeutral = depots.any { d ->
             val os = osInfo[d.id].orEmpty()
-            os.isEmpty() || "windows" in os
+            os.isEmpty() || system.id in os
         }
-        val osExcluded: Set<String> = if (includeAllOs || !hasWindowsOrNeutral) {
+        val osExcluded: Set<String> = if (includeAllOs || !hasTargetOrNeutral) {
             emptySet()
         } else {
             depots.filter { d ->
                 val os = osInfo[d.id].orEmpty()
-                os.isNotEmpty() && "windows" !in os
+                os.isNotEmpty() && system.id !in os
             }.map { it.id }.toSet()
         }
 
@@ -205,15 +219,15 @@ object DepotListParser {
         return parse(element)
     }
 
-    fun parse(element: JsonElement): DepotList {
+    fun parse(element: JsonElement, system: GameSystem = GameSystem.WINDOWS, steam: SteamAppInfo? = null): DepotList {
         return when (element) {
-            is JsonObject -> parseRoot(element)
-            is JsonArray -> DepotList(depots = applyHintsAndRecommend(parseDepotArray(element)))
+            is JsonObject -> parseRoot(element, system, steam)
+            is JsonArray -> DepotList(depots = applyHintsAndRecommend(parseDepotArray(element), system, steam))
             else -> DepotList()
         }
     }
 
-    private fun parseRoot(root: JsonObject): DepotList {
+    private fun parseRoot(root: JsonObject, system: GameSystem, steam: SteamAppInfo?): DepotList {
         // Alguns wrappers: {"ok":true,"data":{...}} / {"result":{...}}
         val unwrapped: JsonObject = if (root["depots"] == null && root["depot_list"] == null) {
             (root["data"] as? JsonObject) ?: (root["result"] as? JsonObject) ?: root
@@ -239,7 +253,7 @@ object DepotListParser {
             name = name,
             headerUrl = headerUrl,
             buildId = buildId,
-            depots = applyHintsAndRecommend(depotsRaw),
+            depots = applyHintsAndRecommend(depotsRaw, system, steam),
             zipName = zipName,
             raw = unwrapped,
         )
@@ -247,11 +261,19 @@ object DepotListParser {
 
     /**
      * Aplica a heurística de [DepotSelection.recommend] respeitando hints explícitos do engine
-     * (`selected=false`, `excluded=true`, `blacklisted=true`), que têm prioridade.
+     * (`selected=false`, `excluded=true`, `blacklisted=true`), que têm prioridade. O sistema e o
+     * idioma que a Steam publica valem mais do que os deduzidos do texto.
      */
-    private fun applyHintsAndRecommend(raw: List<Depot>): List<Depot> {
+    private fun applyHintsAndRecommend(raw: List<Depot>, system: GameSystem, steam: SteamAppInfo?): List<Depot> {
         val hintExcluded = raw.filter { it.excluded || !it.recommended }.map { it.id }.toSet()
-        return DepotSelection.recommend(raw).map { depot ->
+        val known = raw.map { depot ->
+            val published = steam?.depot(depot.id) ?: return@map depot
+            depot.copy(
+                os = published.os.joinToString(",").ifBlank { depot.os },
+                language = published.language ?: depot.language,
+            )
+        }
+        return DepotSelection.recommend(known, system = system).map { depot ->
             if (depot.id in hintExcluded) depot.copy(recommended = false, excluded = true) else depot
         }
     }

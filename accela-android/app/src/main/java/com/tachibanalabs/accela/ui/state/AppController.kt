@@ -1,5 +1,6 @@
 package com.tachibanalabs.accela.ui.state
 
+import com.tachibanalabs.accela.ui.ports.portFor
 import android.Manifest
 import android.app.Application
 import android.content.Intent
@@ -16,9 +17,15 @@ import com.tachibanalabs.accela.data.AndroidGameNativeLauncher
 import com.tachibanalabs.accela.data.ConfigLaunchBlock
 import com.tachibanalabs.accela.data.ConfigLaunchResult
 import com.tachibanalabs.accela.data.GameItem
+import com.tachibanalabs.accela.data.GameSystem
+import com.tachibanalabs.accela.data.ports.PortCatalogRepository
+import com.tachibanalabs.accela.data.ports.PortReleases
+import com.tachibanalabs.accela.data.ports.PortStore
 import com.tachibanalabs.accela.data.GameNativeLauncher
 import com.tachibanalabs.accela.data.runner.AndroidGameRunners
 import com.tachibanalabs.accela.data.SteamAppInfoRepository
+import com.tachibanalabs.accela.data.SteamStoreRepository
+import com.tachibanalabs.accela.data.discover.DiscoverRepository
 import com.tachibanalabs.accela.data.community.CommunityCache
 import com.tachibanalabs.accela.data.community.CommunityRepository
 import com.tachibanalabs.accela.data.community.EmuReadyApi
@@ -26,6 +33,7 @@ import com.tachibanalabs.accela.data.update.AppUpdateRepository
 import com.tachibanalabs.accela.data.update.GitHubReleases
 import com.tachibanalabs.accela.data.update.UpdateHttp
 import com.tachibanalabs.accela.service.AndroidAppUpdatePlatform
+import com.tachibanalabs.accela.service.AndroidPortPlatform
 import com.tachibanalabs.accela.ui.i18n.Phrase
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.stage.StageDisplayInfo
@@ -127,18 +135,34 @@ class AppController(
     private fun installedGames(appId: String): List<GameItem> =
         _state.value.library.installed.filter { it.appId == appId }.map { GameItem(path = it.path, name = it.name, appId = it.appId) }
 
+    private val emuReady = CommunityRepository(
+        api = EmuReadyApi(BuildConfig.VERSION_NAME),
+        cache = CommunityCache(File(appContext.filesDir, "community")),
+        scope = scope,
+        allowed = { backend.settings.value.communityEnabled },
+    )
+
+    /** What Home suggests: Steam's games of the moment that run on this device. */
+    val discover: DiscoverCoordinator = DiscoverCoordinator(
+        scope = scope,
+        state = _state,
+        settings = backend.settings,
+        savedSettings = backend::savedSettings,
+        games = DiscoverRepository(File(appContext.filesDir, "discover.json"), SteamStoreRepository::popular),
+        community = emuReady,
+        identity = { CommunityPlatform.identity(appContext) },
+    )
+
+    /** A game of Home's shelves as the game page wants it. Its size arrives with [GameUpdatesCoordinator.lookup]. */
+    fun suggested(appId: String): HubcapResult? = discover.result(appId, updates::info)
+
     /** How games run for other people (EmuReady, read-only), loaded for the game on screen. */
     val community: CommunityCoordinator = CommunityCoordinator(
         scope = scope,
         state = _state,
         settings = backend.settings,
         savedSettings = backend::savedSettings,
-        repository = CommunityRepository(
-            api = EmuReadyApi(BuildConfig.VERSION_NAME),
-            cache = CommunityCache(File(appContext.filesDir, "community")),
-            scope = scope,
-            allowed = { backend.settings.value.communityEnabled },
-        ),
+        repository = emuReady,
         identity = { CommunityPlatform.identity(appContext) },
         installedRunners = { CommunityPlatform.installedRunners(appContext) },
         showLink = { CommunityPlatform.openLink(appContext, it) },
@@ -160,8 +184,33 @@ class AppController(
     /** Opens games in whichever runners are installed. */
     val runners: RunnerCoordinator = RunnerCoordinator(scope, _state, AndroidGameRunners(appContext, gameNative))
 
+    private val github = UpdateHttp(BuildConfig.VERSION_NAME)
+
+    private val portStore = PortStore.of(appContext.filesDir)
+
+    /** Versions of the games made for Android. */
+    val ports: PortsCoordinator = PortsCoordinator(
+        scope = scope,
+        state = _state,
+        catalog = PortCatalogRepository(
+            cacheFile = File(appContext.filesDir, "android_versions.json"),
+            bundled = { appContext.assets.open("android-versions.json").bufferedReader().use { it.readText() } },
+            published = { runCatching { github.text(PortCatalogRepository.URL) }.getOrNull() },
+        ),
+        platform = AndroidPortPlatform(appContext),
+        store = portStore,
+        releases = PortReleases(portStore, ask = { github.text(it) }),
+        apkDir = File(appContext.cacheDir, "ports"),
+        storageRoot = StoragePaths.primaryExternal(),
+        download = { url, target, size, onProgress ->
+            github.download(url, target, size) { done, total -> if (total != null) onProgress(done.toFloat() / total) }
+        },
+        reread = { updates.onGameUpdated(it) },
+        log = { level, message -> appendLog("core.android", level, message) },
+    )
+
     /** ACCELA's own updates, from GitHub Releases. */
-    val appUpdate: AppUpdateCoordinator = UpdateHttp(BuildConfig.VERSION_NAME).let { http ->
+    val appUpdate: AppUpdateCoordinator = github.let { http ->
         AppUpdateCoordinator(
             scope = scope,
             state = _state,
@@ -351,6 +400,8 @@ class AppController(
         destinationOverride: String? = null,
         demo: Boolean = !engine.capabilities.realEngine,
         update: JobUpdate? = null,
+        system: GameSystem = GameSystem.WINDOWS,
+        port: JobPort? = null,
     ): QueueJob {
         val guessedId = appIdOverride ?: Regex("(\\d{5,})").find(fileName)?.groupValues?.getOrNull(1)
         val steam = updates.info(guessedId)
@@ -373,6 +424,8 @@ class AppController(
             selectedDepotIds = selectedDepotIds,
             destinationOverride = destinationOverride,
             update = update,
+            system = system,
+            port = port,
         )
     }
 
@@ -399,6 +452,9 @@ class AppController(
                 availableDepotIds = request.ready.availableDepotIds,
                 keepSteamless = request.game.steamless,
             ),
+            system = request.game.system,
+            port = state.value.ports.game(request.game.appId)?.versions?.firstOrNull { it.repo == request.game.port }
+                ?.let { JobPort(it.repo, it.name, it.clean) },
         )
         appendLog("core.update", LogLevel.OK, "${request.game.name}: ${job.updateLabel} · ${EngineCopy.contentCount(request.ready.depotIds.size)}")
         enqueue(job)
@@ -553,7 +609,7 @@ class AppController(
         sounds.play(AccelaSound.ENTER, startSettings.soundEnabled)
         runJob = scope.launch {
             try {
-                engine.run(started, _state.value.settings, nextQueuedName)
+                engine.run(started, _state.value.settings, nextQueuedName, steamInfo = updates::lookup)
                     .coalesceTicks()
                     .flowOn(Dispatchers.Default)
                     .collect { event -> handleEngineEvent(started.id, event) }
@@ -643,11 +699,14 @@ class AppController(
                         message = if (finished.isUpdate) finished.doneLabel else tr("Saved to ${event.destination}", "Salvo em ${event.destination}"),
                         notificationsEnabled = stNow.settings.notificationsEnabled,
                         soundEnabled = SoundPolicy.notificationSound(stNow.settings.soundEnabled, played),
+                        toInstall = finished.port?.let { port ->
+                            stNow.ports.game(finished.appId)?.versions?.firstOrNull { it.repo == port.repo }?.let { !stNow.ports.has(it) }
+                        } == true,
                     )
                 }
                 if (finished?.isUpdate == true) updates.onGameUpdated(finished.destinationOverride ?: event.destination)
                 // The game now exists in the destination → Hubcap flips to "In library".
-                resyncLibraryAfter(jobId, runJob)
+                resyncLibraryAfter(jobId, runJob) { finished?.let(ports::onContentReady) }
                 runJob = null
                 startNextIfIdle()
             }
@@ -773,11 +832,12 @@ class AppController(
      * Kills the engine process right away (cancelling the collector alone leaves proot running until
      * its next output line), then re-scans the Library once the bridge removed the partial folder.
      */
-    private fun resyncLibraryAfter(jobId: String, run: Job?) {
+    private fun resyncLibraryAfter(jobId: String, run: Job?, then: () -> Unit = {}) {
         scope.launch {
             withTimeoutOrNull(30_000) { run?.join() }
             closed(jobId)
             refreshStorage()
+            then()
         }
     }
 
@@ -1154,8 +1214,17 @@ class AppController(
         }
     }
 
-    /** Downloads the manifest zip then enqueues it. [onResult] receives true when queued. */
-    fun downloadFromHubcap(result: HubcapResult, onResult: (Boolean) -> Unit) {
+    /** Opens a game of the Library: in its Android version when the copy is for one, in a PC game app otherwise. */
+    fun openGame(name: String, path: String?, appId: String?) {
+        val port = _state.value.portFor(path)
+        if (port != null) ports.play(port.first, port.second) else runners.open(name, path, appId)
+    }
+
+    /**
+     * Downloads the manifest zip then enqueues it. [onResult] receives true when queued. With [android],
+     * the copy is the one the chosen Android version uses, and its app comes along.
+     */
+    fun downloadFromHubcap(result: HubcapResult, android: Boolean = false, onResult: (Boolean) -> Unit) {
         val st = _state.value
         if (st.hubcap.downloadingAppId != null) return
         val key = st.settings.hubcapApiKey
@@ -1178,6 +1247,7 @@ class AppController(
         _state.update { s ->
             s.copy(hubcap = s.hubcap.copy(downloadingAppId = result.appId, downloadFraction = null, downloadFailure = null, downloadFailureAppId = null))
         }
+        val port = if (android) ports.request(result.appId) else null
         appendLog("hubcap.api", LogLevel.INFO, tr("Getting the zip of ${result.name} · AppID ${result.appId}", "Baixando o zip de ${result.name} · AppID ${result.appId}"))
         scope.launch {
             try {
@@ -1191,6 +1261,8 @@ class AppController(
                     displayNameOverride = result.name,
                     appIdOverride = result.appId,
                     zipPath = savedZip?.absolutePath,
+                    system = port?.first ?: GameSystem.WINDOWS,
+                    port = port?.second,
                 )
                 _state.update { s ->
                     s.copy(
@@ -1204,6 +1276,7 @@ class AppController(
                 }
                 appendLog("hubcap.api", LogLevel.OK, tr("Zip saved: accela_fetch_${result.appId}.zip", "Zip salvo: accela_fetch_${result.appId}.zip"))
                 enqueue(job)
+                if (port != null) ports.fetchAhead(result.appId)
                 onResult(true)
             } catch (e: HubcapCallException) {
                 _state.update { s ->
@@ -1359,6 +1432,7 @@ class AppController(
     /**
      * Seeds a rich demo state for visual QA/screenshots:
      *  - "processing" → queue with 1002300.zip + 4131730.zip running (42% at ~17 s);
+     *  - "running" → a download that only exists on screen, with two games waiting;
      *  - "success" / "error" → last finished job in that state;
      *  - "hubcap" → demo key + search "fear";
      *  - "idle" / "settings" / "status" → demo key + account stats + recent zip.
@@ -1390,6 +1464,7 @@ class AppController(
                     enqueue(buildJob("1002300.zip", JobSource.RECENT_ZIP, zipPath = path1002300, demo = true))
                     enqueue(buildJob("4131730.zip", JobSource.RECENT_ZIP, zipPath = path4131730, demo = true))
                 }
+                "running" -> runDemoDownload()
                 "success" -> {
                     setDemoFinished(done = true)
                 }
@@ -1406,8 +1481,31 @@ class AppController(
         }
     }
 
+    private fun demoGame(): QueueJob =
+        buildJob("367520.zip", JobSource.RECENT_ZIP, displayNameOverride = "Hollow Knight", appIdOverride = "367520", demo = true)
+
+    /** Moves by itself and never reaches the engine; ends as soon as something cancels it. */
+    private suspend fun runDemoDownload() {
+        val total = 1_310_000_000L
+        val running = demoGame().copy(
+            status = JobStatus.RUNNING, phase = JobPhase.BAIXANDO, depotsDone = 1, depotsTotal = 2, bytesTotal = total,
+        )
+        val waiting = listOf("1002300" to "Fear & Hunger", "413150" to "Stardew Valley").map { (appId, name) ->
+            buildJob("$appId.zip", JobSource.RECENT_ZIP, displayNameOverride = name, appIdOverride = appId, demo = true)
+        }
+        _state.update { it.copy(jobs = listOf(running) + waiting, lastFinished = null) }
+        for (step in 100..970) {
+            val done = total * step / 1000
+            _state.update { st ->
+                st.copy(jobs = st.jobs.map { if (it.id == running.id) it.copy(progress = step / 1000f, bytesDone = done, speedBps = 11_700_000L) else it })
+            }
+            delay(400)
+            if (_state.value.activeJob?.id != running.id) return
+        }
+    }
+
     private fun setDemoFinished(done: Boolean) {
-        val base = buildJob("1002300.zip", JobSource.RECENT_ZIP, demo = true)
+        val base = demoGame()
         val now = System.currentTimeMillis()
         val finished = if (done) {
             base.copy(
@@ -1417,7 +1515,8 @@ class AppController(
                 bytesDone = 4_800_000_000L,
                 bytesTotal = 4_800_000_000L,
                 detail = tr("Ready to play", "Pronto para jogar"),
-                destination = "${_state.value.settings.destination}/Fear & Hunger",
+                // A folder that exists: a finished game without its folder leaves the screen.
+                destination = _state.value.settings.destination,
                 depotsDone = 4,
                 depotsTotal = 4,
                 elapsedMs = 134_000L,
@@ -1443,19 +1542,19 @@ class AppController(
         if (logBuffer.isEmpty) {
             val stamp = now - 60_000
             if (done) {
-                appendDemoLog(stamp, "core.process", LogLevel.INFO, "Iniciando 1002300.zip")
-                appendDemoLog(stamp + 800, "core.zip", LogLevel.INFO, tr("Zip read · AppID 1002300", "Zip lido · AppID 1002300") + " · ${EngineCopy.contentCount(4)}")
-                appendDemoLog(stamp + 2600, "core.depot", LogLevel.INFO, tr("Checking content 1002301", "Verificando conteúdo 1002301"))
+                appendDemoLog(stamp, "core.process", LogLevel.INFO, "Iniciando 367520.zip")
+                appendDemoLog(stamp + 800, "core.zip", LogLevel.INFO, tr("Zip read · AppID 367520", "Zip lido · AppID 367520") + " · ${EngineCopy.contentCount(4)}")
+                appendDemoLog(stamp + 2600, "core.depot", LogLevel.INFO, tr("Checking content 367521", "Verificando conteúdo 367521"))
                 appendDemoLog(stamp + 3600, "core.depot", LogLevel.OK, tr("Downloading content 1 of 4", "Baixando conteúdo 1 de 4"))
                 appendDemoLog(stamp + 60000, "core.depot", LogLevel.OK, tr("Download complete · 4.8 GB", "Download concluído · 4,8 GB"))
                 appendDemoLog(stamp + 90000, "core.steamless", LogLevel.INFO, tr("Nothing to prepare in this game", "Nada para preparar neste jogo"))
                 appendDemoLog(stamp + 93000, "core.goldberg", LogLevel.INFO, EngineCopy.nothingExtra())
-                appendDemoLog(stamp + 96000, "core.process", LogLevel.OK, "Pronto para jogar: Fear & Hunger")
-                appendDemoLog(stamp + 97000, "core.process", LogLevel.OK, "Salvo em ${_state.value.settings.destination}/Fear & Hunger")
+                appendDemoLog(stamp + 96000, "core.process", LogLevel.OK, "Pronto para jogar: Hollow Knight")
+                appendDemoLog(stamp + 97000, "core.process", LogLevel.OK, "Salvo em ${_state.value.settings.destination}/Hollow Knight")
             } else {
-                appendDemoLog(stamp, "core.process", LogLevel.INFO, "Iniciando 1002300.zip")
-                appendDemoLog(stamp + 900, "core.zip", LogLevel.INFO, tr("Zip read · AppID 1002300", "Zip lido · AppID 1002300") + " · ${EngineCopy.contentCount(4)}")
-                appendDemoLog(stamp + 3000, "core.depot", LogLevel.INFO, tr("Checking content 1002301", "Verificando conteúdo 1002301"))
+                appendDemoLog(stamp, "core.process", LogLevel.INFO, "Iniciando 367520.zip")
+                appendDemoLog(stamp + 900, "core.zip", LogLevel.INFO, tr("Zip read · AppID 367520", "Zip lido · AppID 367520") + " · ${EngineCopy.contentCount(4)}")
+                appendDemoLog(stamp + 3000, "core.depot", LogLevel.INFO, tr("Checking content 367521", "Verificando conteúdo 367521"))
                 appendDemoLog(stamp + 4200, "core.depot", LogLevel.OK, tr("Downloading content 1 of 4", "Baixando conteúdo 1 de 4"))
                 appendDemoLog(stamp + 14000, "core.depot", LogLevel.WARN, tr("The connection failed. Trying again", "A conexão falhou. Tentando de novo"))
                 appendDemoLog(stamp + 17500, "core.depot", LogLevel.ERROR, "CONNECTION_TIMEOUT")

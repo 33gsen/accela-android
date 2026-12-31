@@ -6,7 +6,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -24,22 +23,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
@@ -51,18 +45,14 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.decode.BitmapFactoryDecoder
-import coil3.imageLoader
 import coil3.request.ImageRequest
-import coil3.request.SuccessResult
 import coil3.request.crossfade
 import com.tachibanalabs.accela.ui.components.LainGif
 import com.tachibanalabs.accela.ui.components.PressDefaults
 import com.tachibanalabs.accela.ui.components.expressiveClickable
-import com.tachibanalabs.accela.ui.components.surfaceVisible
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
-import kotlinx.coroutines.delay
 
 /*
  * Building blocks shared by every Companion scene: colours that animate without recomposing the
@@ -112,6 +102,8 @@ internal class StageContext(
     val onPlayTrailer: (String) -> Unit,
     /** Every community report of the game in focus; opens on one of them when given its ID. */
     val onOpenCommunity: (reportId: String?) -> Unit,
+    /** A download or its result on the main display, over the game's art. */
+    val job: JobStage? = null,
 )
 
 /** Lets a scene hand its headline to the top bar once it scrolled away. */
@@ -211,22 +203,13 @@ internal fun StageLain(gifRes: Int, modifier: Modifier = Modifier, contentScale:
     )
 }
 
-private const val SLIDE_MS = 9_000L
-
-/**
- * The game's photo in job/depot/result scenes. It starts on the photo that was in focus and, with
- * [slideshow], drifts through the game's screenshots while the download runs; each one is decoded
- * *before* the crossfade, so the frame never blinks empty. [drained] lets the colour bleed out
- * (error). Without photos the Lain art stands in, unboxed.
- */
+/** The game's photo in the depots scene, the one that was in focus. Without photos the Lain art stands in, unboxed. */
 @Composable
 internal fun StagePhoto(
     scene: CompanionScene,
     ctx: StageContext,
     fallbackGif: Int,
     modifier: Modifier = Modifier,
-    slideshow: Boolean = false,
-    drained: Boolean = false,
 ) {
     val images = scene.gallery
     if (images.isEmpty()) {
@@ -235,31 +218,7 @@ internal fun StagePhoto(
     }
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
-    val reduced = rememberReducedMotion()
-    var index by remember(images) { mutableIntStateOf(scene.selectedIndex.coerceIn(0, images.lastIndex)) }
-    fun request(url: String) = ImageRequest.Builder(context).data(url).size(960, 540).crossfade(false).build()
-
-    val visible = surfaceVisible()
-    LaunchedEffect(images, slideshow, reduced, visible) {
-        if (!slideshow || reduced || !visible || images.size < 2) return@LaunchedEffect
-        while (true) {
-            delay(SLIDE_MS)
-            val next = (index + 1) % images.size
-            // A photo that fails to load is skipped, not shown as a hole.
-            var candidate = next
-            while (candidate != index && context.imageLoader.execute(request(images[candidate])) !is SuccessResult) {
-                candidate = (candidate + 1) % images.size
-            }
-            index = candidate
-        }
-    }
-    // Swiping inside the lightbox brings the photo along.
-    LaunchedEffect(scene.selectedIndex) { index = scene.selectedIndex.coerceIn(0, images.lastIndex) }
-    val saturation = remember { Animatable(1f) }
-    LaunchedEffect(drained) {
-        val goal = if (drained) 0.08f else 1f
-        if (reduced) saturation.snapTo(goal) else saturation.animateTo(goal, tween(1100, delayMillis = 260))
-    }
+    val index = scene.selectedIndex.coerceIn(0, images.lastIndex)
     val title = stageTitleOf(scene.state, scene.moment)
     Box(
         modifier = modifier
@@ -274,18 +233,13 @@ internal fun StagePhoto(
     ) {
         Crossfade(
             targetState = images[index],
-            animationSpec = if (reduced) snap() else tween(900),
+            animationSpec = if (rememberReducedMotion()) snap() else tween(900),
             label = "stage-photo",
         ) { url ->
             AsyncImage(
-                model = remember(url, context) { request(url) },
+                model = remember(url, context) { ImageRequest.Builder(context).data(url).size(960, 540).crossfade(false).build() },
                 contentDescription = tr("Artwork of $title", "Arte de $title"),
                 contentScale = ContentScale.Crop,
-                colorFilter = if (saturation.value < 1f) {
-                    ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(saturation.value) })
-                } else {
-                    null
-                },
                 modifier = Modifier.fillMaxSize(),
             )
         }

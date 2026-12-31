@@ -3,6 +3,33 @@
 
 package com.tachibanalabs.accela.ui.home
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import com.tachibanalabs.accela.ui.components.ContainerTransform
+import com.tachibanalabs.accela.ui.components.HideDock
+import com.tachibanalabs.accela.ui.components.LocalTabActive
+import com.tachibanalabs.accela.ui.components.LockTabSwipe
+import com.tachibanalabs.accela.ui.components.OnTabReselect
+import com.tachibanalabs.accela.ui.components.rememberOriginTracker
+import com.tachibanalabs.accela.ui.hubcap.GamePage
+import com.tachibanalabs.accela.ui.stage.DownloadHandoffPolicy
+import com.tachibanalabs.accela.ui.stage.GameTheater
+import com.tachibanalabs.accela.ui.stage.PalcoArrival
+import com.tachibanalabs.accela.ui.stage.PalcoBridge
+import com.tachibanalabs.accela.ui.stage.PalcoHubcapFocus
+import com.tachibanalabs.accela.ui.stage.TheaterGame
+import com.tachibanalabs.accela.ui.stage.stageGameKey
+import com.tachibanalabs.accela.ui.stage.toPalcoFocus
+import com.tachibanalabs.accela.ui.state.HubcapResult
+import com.tachibanalabs.accela.ui.state.collectSlice
+import com.tachibanalabs.accela.ui.state.forSearch
+import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tachibanalabs.accela.ui.components.expressiveClickable
 import androidx.compose.animation.AnimatedContent
@@ -13,8 +40,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import com.tachibanalabs.accela.ui.components.LocalSideInsets
+import com.tachibanalabs.accela.ui.components.besideRail
 import com.tachibanalabs.accela.ui.components.dockPadding
-import com.tachibanalabs.accela.ui.state.LogLine
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
 import com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics
@@ -25,26 +53,20 @@ import com.tachibanalabs.accela.ui.components.ScrollCenteredColumn
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -52,31 +74,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.OpenInFull
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Gamepad
-import androidx.compose.material.icons.outlined.LibraryBooks
-import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -86,77 +94,41 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.ContentScale
-import com.tachibanalabs.accela.ui.state.LogLevel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.tachibanalabs.accela.R
 import com.tachibanalabs.accela.ui.stage.CompanionScreen
 import com.tachibanalabs.accela.ui.stage.PalcoUiState
-import com.tachibanalabs.accela.ui.theme.AccelaMono
 import com.tachibanalabs.accela.ui.theme.AccelaTheme
 import com.tachibanalabs.accela.ui.components.AccelaButton
 import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
-import com.tachibanalabs.accela.ui.components.AccelaCard
 import com.tachibanalabs.accela.ui.components.AccelaDot
-import com.tachibanalabs.accela.ui.components.AccelaPill
-import com.tachibanalabs.accela.ui.components.AccelaProgressBar
-import com.tachibanalabs.accela.ui.components.AccelaScreenHeader
-import com.tachibanalabs.accela.ui.components.AccelaSplitPill
-import com.tachibanalabs.accela.ui.components.AccelaStatusButton
 import com.tachibanalabs.accela.ui.components.AccelaWordmark
-import com.tachibanalabs.accela.ui.components.CaptionLabel
-import com.tachibanalabs.accela.ui.components.ConsolePanel
-import com.tachibanalabs.accela.ui.components.EnterTheWired
 import com.tachibanalabs.accela.ui.components.LainGif
 import com.tachibanalabs.accela.ui.components.LainGifs
-import com.tachibanalabs.accela.ui.components.LainHero
-import com.tachibanalabs.accela.ui.components.MonospaceValuePanel
-import com.tachibanalabs.accela.ui.components.CaptionLabel
-import com.tachibanalabs.accela.ui.components.StageStepper
-import com.tachibanalabs.accela.ui.components.StatusBadge
 import com.tachibanalabs.accela.ui.components.copyText
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.state.AppController
 import com.tachibanalabs.accela.ui.state.AppUiState
 import com.tachibanalabs.accela.ui.state.HomeMode
-import com.tachibanalabs.accela.ui.state.JobPhase
 import com.tachibanalabs.accela.ui.state.JobSource
 import com.tachibanalabs.accela.ui.state.JobStatus
-import com.tachibanalabs.accela.ui.state.QueueJob
 import com.tachibanalabs.accela.ui.state.formatBytes
-import com.tachibanalabs.accela.ui.state.formatSpeed
-import com.tachibanalabs.accela.ui.theme.AccelaRose
 import com.tachibanalabs.accela.ui.theme.LocalAccelaColors
-import com.tachibanalabs.accela.ui.theme.StatusTone
 import com.tachibanalabs.accela.ui.theme.monoMeta
 import com.tachibanalabs.accela.ui.theme.monoSmall
-import com.tachibanalabs.accela.ui.theme.monoValue
-import com.tachibanalabs.accela.ui.theme.numericDisplay
-import com.tachibanalabs.accela.ui.theme.eyebrowSmall
-import com.tachibanalabs.accela.ui.theme.eyebrow
-import com.tachibanalabs.accela.ui.theme.stateTitle
-import com.tachibanalabs.accela.util.StoragePaths
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-/** Callbacks Home needs from the shell (navigation, Palco, snackbar). */
-data class HomeActions(
-    val onOpenHubcap: () -> Unit,
-    val onOpenLibrary: () -> Unit,
-    val onOpenStatus: () -> Unit,
-    val onOpenPalco: () -> Unit,
-    val onOpenSettings: () -> Unit,
-    val onSnackbar: (String) -> Unit,
-)
+/** How often the suggestions are looked at again while Home stays open. */
+private const val SUGGESTIONS_MS = 30 * 60_000L
+
+/** Callbacks Home needs from the shell. */
+data class HomeActions(val onOpenHubcap: () -> Unit)
 
 /**
  * Home / Processamento — the heart of the app (DESIGN_SPEC §10.1): idle with the Lain hero and
@@ -172,7 +144,6 @@ fun HomeScreen(
     snackbarHostState: SnackbarHostState,
     actions: HomeActions,
     modifier: Modifier = Modifier,
-    palcoHint: String? = null,
     palcoActive: Boolean = false,
     companionState: PalcoUiState? = null,
 ) {
@@ -199,12 +170,98 @@ fun HomeScreen(
         runCatching { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*")) }
     }
 
+    val useZip: (com.tachibanalabs.accela.ui.state.RecentZip) -> Unit = { zip ->
+        controller.enqueueFile(zip.name, JobSource.RECENT_ZIP, zipPath = zip.path)
+        haptics.perform(AccelaHaptic.Confirm)
+        notify(tr("${zip.name} added to queue", "${zip.name} adicionado à fila"))
+    }
+
     val settings = state.settings
-    val extra = LocalAccelaColors.current
     val reducedMotion = rememberReducedMotion()
     val phone = isSingleScreen()
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    val tabActive = LocalTabActive.current
+    val resumed by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val onScreen = tabActive && resumed.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(onScreen) {
+        // Whoever leaves Home open all day still gets the games of the moment.
+        while (onScreen) {
+            controller.discover.refresh()
+            delay(SUGGESTIONS_MS)
+        }
+    }
+
+    // A suggested game: its page grows out of the card, or it goes to the second screen when that is on.
+    var chosen by remember { mutableStateOf<HubcapResult?>(null) }
+    var queuedAppId by remember { mutableStateOf<String?>(null) }
+    var leaving by remember { mutableStateOf(false) }
+    val origin = rememberOriginTracker()
+    val shelves = rememberLazyListState()
+    val banner = rememberPagerState { BannerMath.pages(state.discover.feed.trending.size) }
+    LaunchedEffect(chosen?.appId, state.library.installedAppIds) {
+        val appId = chosen?.appId ?: return@LaunchedEffect
+        fun update() {
+            if (chosen?.appId == appId) controller.suggested(appId)?.let { chosen = it }
+        }
+        update()
+        controller.updates.lookup(appId)
+        update()
+    }
+    val idle = state.homeMode == HomeMode.IDLE
+    LaunchedEffect(tabActive, idle, palcoActive) { if (palcoActive && (!tabActive || !idle)) chosen = null }
+    LaunchedEffect(chosen, palcoActive) {
+        if (!palcoActive) return@LaunchedEffect
+        val game = chosen
+        if (game != null) PalcoBridge.focusHubcap(game.toPalcoFocus(fromSearch = false)) else if (tabActive) PalcoBridge.clearHubcapFocus()
+    }
+    LaunchedEffect(chosen == null) { if (chosen == null) PalcoBridge.arrival.value = null }
+    val page = chosen.takeIf { !palcoActive }
+    LockTabSwipe(page != null)
+    HideDock(page != null && !leaving)
+    // On the Thor too: Back lets go of the game on the other screen before it leaves the app.
+    BackHandler(enabled = tabActive && chosen != null) { chosen = null }
+    OnTabReselect("home") {
+        when {
+            page != null -> chosen = null
+            shelves.firstVisibleItemIndex > 0 || shelves.firstVisibleItemScrollOffset > 0 -> shelves.animateScrollToItem(0)
+            // Already at the top: back to Lain.
+            else -> banner.animateScrollToPage(0)
+        }
+    }
+    val download: (PalcoHubcapFocus) -> Unit = { focus ->
+        val result = controller.suggested(focus.appId)
+        when {
+            result == null -> Unit
+            // Search is where the key is explained and pasted; the page is still open on the way back.
+            !controller.state.value.settings.hasApiKey -> actions.onOpenHubcap()
+            else -> controller.downloadFromHubcap(result, android = focus.port?.android == true) { ok ->
+                haptics.perform(if (ok) AccelaHaptic.Confirm else AccelaHaptic.Reject)
+                if (!ok) return@downloadFromHubcap
+                queuedAppId = result.appId
+                scope.launch {
+                    delay(DownloadHandoffPolicy.holdMillis(reducedMotion))
+                    if (chosen?.appId == result.appId) {
+                        // The download is already the screen underneath.
+                        leaving = true
+                        chosen = null
+                    } else {
+                        notify(tr("${result.name} added to queue", "${result.name} adicionado à fila"))
+                    }
+                    queuedAppId = null
+                }
+            }
+        }
+    }
+
+    // What the main display shows of a job while the Companion has its progress.
+    val job = state.activeJob ?: state.lastFinished
+    val theater = job?.takeIf { palcoActive && !idle }?.let { TheaterGame(it.appId, it.displayName.ifBlank { it.fileName }, failed = it.status == JobStatus.FAILED) }
+    DisposableEffect(tabActive, palcoActive) {
+        PalcoBridge.homeOnTop.value = tabActive && palcoActive
+        onDispose { PalcoBridge.homeOnTop.value = false }
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize().then(origin.hostModifier())) {
         val landscape = maxWidth > maxHeight
         val boxMaxHeight = maxHeight
         val horizontal = if (landscape) 24.dp else 20.dp
@@ -217,8 +274,14 @@ fun HomeScreen(
         // The outgoing surface must keep rendering what it showed (not the new state).
         var heldJobState by remember { mutableStateOf(companionState) }
         if (embedJob) heldJobState = companionState
+        var heldTheater by remember { mutableStateOf(theater) }
+        if (theater != null) heldTheater = theater
+        val discover = state.discover
         val surfaceKey = when {
             embedJob -> "job"
+            theater != null -> "theater"
+            // Only without a connection, and before the first time there was one, there is nothing to suggest.
+            idle && (discover.loading || !discover.feed.isEmpty) -> "shelves"
             else -> state.homeMode.name
         }
         AnimatedContent(
@@ -227,7 +290,7 @@ fun HomeScreen(
                 if (reducedMotion) {
                     fadeIn(tween(120)) togetherWith fadeOut(tween(80))
                 } else {
-                    val towardsIdle = targetState == HomeMode.IDLE.name
+                    val towardsIdle = targetState == HomeMode.IDLE.name || targetState == "shelves"
                     (fadeIn(tween(260, delayMillis = 70)) +
                         scaleIn(initialScale = if (towardsIdle) 1.06f else 0.9f, animationSpec = AccelaMotion.morphScale) +
                         slideInVertically(AccelaMotion.morph()) { if (towardsIdle) -it / 14 else it / 10 }) togetherWith
@@ -235,11 +298,49 @@ fun HomeScreen(
                 }
             },
             label = "home-surface",
-            modifier = Modifier.fillMaxSize().dockPadding(),
+            modifier = Modifier.fillMaxSize(),
         ) { key ->
         val jobState = heldJobState
-        val shownMode = if (key == "job") state.homeMode else HomeMode.valueOf(key)
-        if (key == "job" && jobState != null) {
+        val shownTheater = heldTheater
+        if (key == "shelves") {
+            HomeShelves(
+                state = discover,
+                recent = state.recentZip,
+                landscape = landscape,
+                width = maxWidth,
+                height = boxMaxHeight,
+                list = shelves,
+                banner = banner,
+                gifs = settings.gifEnabled,
+                selected = chosen?.appId?.takeIf { palcoActive },
+                open = chosen != null,
+                origin = origin,
+                onOpen = { game ->
+                    leaving = false
+                    queuedAppId = null
+                    if (controller.state.value.hubcap.downloadFailureAppId != null) controller.dismissDownloadFailure()
+                    // On the second screen a second tap puts the game away.
+                    chosen = if (palcoActive && chosen?.appId == game.appId) null else controller.suggested(game.appId)
+                    if (palcoActive) {
+                        // Its page is on the other screen: the card stays where it is.
+                        origin.release()
+                        if (chosen != null) PalcoBridge.arrival.value = PalcoArrival(stageGameKey(game.appId, game.name))
+                    }
+                },
+                onPickZip = launchPicker,
+                onRecentZip = useZip,
+                // The second screen has its own way to the search.
+                onSearch = actions.onOpenHubcap,
+            )
+        } else if (key == "theater" && shownTheater != null) {
+            GameTheater(
+                game = shownTheater,
+                upNext = state.queuedJobs,
+                onOpenQueue = { showQueue = true },
+                onOpenConsole = { showConsole = true },
+                onPickZip = launchPicker,
+            )
+        } else if (key == "job" && jobState != null) {
             // Companion off / single-screen: the same clean M3E job screen moves to the top
             // automatically (no old branded processing clutter), with its own console action.
             AccelaTheme(
@@ -253,6 +354,8 @@ fun HomeScreen(
                     state = jobState,
                     embedded = true,
                     modifier = Modifier.fillMaxSize(),
+                    sideInsets = LocalSideInsets.current.rail,
+                    overDock = true,
                     // Phones: confirm before cancelling, reach the queue sheet, and leave the
                     // success/error result (Home would otherwise stay stuck on it).
                     onCancelJob = if (phone) ({ showCancelDialog = true }) else null,
@@ -263,55 +366,56 @@ fun HomeScreen(
         } else Column(
             modifier = Modifier
                 .fillMaxSize()
+                .dockPadding()
                 .accelaTopInset()
+                .besideRail()
                 .padding(horizontal = horizontal),
         ) {
-            if (!(phone && shownMode == HomeMode.IDLE)) Spacer(Modifier.height(if (landscape) 14.dp else 16.dp))
-            when (shownMode) {
-                HomeMode.IDLE -> if (phone) PhoneHomeIdle(
+            if (phone) PhoneHomeIdle(
+                recent = state.recentZip,
+                gifAnimated = settings.gifEnabled,
+                maxHeight = boxMaxHeight,
+                landscape = landscape,
+                onPickZip = launchPicker,
+                onOpenHubcap = actions.onOpenHubcap,
+                onRecentZip = useZip,
+            ) else {
+                Spacer(Modifier.height(if (landscape) 14.dp else 16.dp))
+                HomeIdle(
                     recent = state.recentZip,
-                    gifAnimated = settings.gifEnabled,
-                    maxHeight = boxMaxHeight,
-                    landscape = landscape,
-                    onPickZip = launchPicker,
-                    onOpenHubcap = actions.onOpenHubcap,
-                    onRecentZip = { zip ->
-                        controller.enqueueFile(zip.name, JobSource.RECENT_ZIP, zipPath = zip.path)
-                        haptics.perform(AccelaHaptic.Confirm)
-                        notify(tr("${zip.name} added to queue", "${zip.name} adicionado à fila"))
-                    },
-                ) else HomeIdle(
-                    state = state,
                     landscape = landscape,
                     gifAnimated = settings.gifEnabled,
-                    palcoHint = palcoHint,
                     onPickZip = launchPicker,
                     onOpenHubcap = actions.onOpenHubcap,
-                    onOpenLibrary = actions.onOpenLibrary,
-                    onRecentZip = { zip ->
-                        controller.enqueueFile(zip.name, JobSource.RECENT_ZIP, zipPath = zip.path)
-                        haptics.perform(AccelaHaptic.Confirm)
-                        notify(tr("${zip.name} added to queue", "${zip.name} adicionado à fila"))
-                    },
-                    onPalcoClick = actions.onOpenPalco,
-                )
-                // Job states: with the Companion up, Home is its control surface; otherwise the
-                // embedded M3E job workspace above takes over (key == "job"), so these only show
-                // while the Companion is active.
-                HomeMode.PROCESSING, HomeMode.SUCCESS, HomeMode.ERROR -> HomeCompanionControl(
-                    state = state,
-                    logs = controller.logs,
-                    landscape = landscape,
-                    onOpenQueue = { showQueue = true },
-                    onOpenConsole = { showConsole = true },
-                    onCopyConsole = {
-                        copyText(context, controller.logsAsText(), "accela.log")
-                        notify(tr("Console copied", "Console copiado"))
-                    },
-                    onPickZip = launchPicker,
+                    onRecentZip = useZip,
                 )
             }
         }
+        }
+
+        ContainerTransform(
+            target = page,
+            originBounds = origin.origin,
+            containerColor = MaterialTheme.colorScheme.background,
+            originCorner = 22.dp,
+            card = origin,
+            dissolve = leaving,
+            fillsIn = true,
+            onCovered = { if (!it) origin.refresh() },
+            onReleased = {
+                origin.release()
+                leaving = false
+            },
+        ) { shown ->
+            GamePage(
+                state = controller.state.collectSlice(AppUiState::forSearch).value,
+                game = shown,
+                queued = queuedAppId == shown.appId,
+                onBack = { chosen = null },
+                onDownload = download,
+                onLeft = { controller.ports.leave(shown.appId) },
+                fromSearch = false,
+            )
         }
     }
 
@@ -320,6 +424,7 @@ fun HomeScreen(
         QueueSheet(
             jobs = state.jobs,
             activeId = state.activeJob?.id,
+            nextOnly = palcoActive,
             onDismiss = { showQueue = false },
             onMoveUp = { controller.moveUp(it) },
             onMoveDown = { controller.moveDown(it) },
@@ -386,17 +491,13 @@ fun HomeScreen(
 
 @Composable
 private fun HomeIdle(
-    state: AppUiState,
+    recent: com.tachibanalabs.accela.ui.state.RecentZip?,
     landscape: Boolean,
     gifAnimated: Boolean,
-    palcoHint: String?,
     onPickZip: () -> Unit,
     onOpenHubcap: () -> Unit,
-    onOpenLibrary: () -> Unit,
     onRecentZip: (com.tachibanalabs.accela.ui.state.RecentZip) -> Unit,
-    onPalcoClick: () -> Unit,
 ) {
-    val recent = state.recentZip
     if (landscape) {
         Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Column(
@@ -726,322 +827,6 @@ private fun PhoneHomeIdle(
         Spacer(Modifier.height(28.dp))
         actions()
         Spacer(Modifier.height(16.dp))
-    }
-}
-
-@Composable
-private fun StatusRail(
-    state: AppUiState,
-    onOpenLibrary: () -> Unit,
-    onOpenHubcap: () -> Unit,
-) {
-    val palette = MaterialTheme.colorScheme
-    val extra = LocalAccelaColors.current
-    val library = state.library
-    val account = state.hubcap.account
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        AccelaCard(
-            modifier = Modifier.weight(1f).height(78.dp),
-            shape = RoundedCornerShape(20.dp),
-            onClick = onOpenLibrary,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    CaptionLabel(tr("Library", "Biblioteca"))
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = tr("${library.count} ${if (library.count == 1) "game" else "games"}", "${library.count} jogos"),
-                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
-                        color = palette.onSurface,
-                        maxLines = 1,
-                    )
-                    Text(
-                        // Games whose size could not be read are "unknown", not empty.
-                        text = if (library.totalBytes > 0L || library.count == 0) formatBytes(library.totalBytes) else "—",
-                        style = MaterialTheme.typography.monoSmall.copy(fontSize = 11.5.sp),
-                        color = extra.dimText,
-                        maxLines = 1,
-                    )
-                }
-                Icon(
-                    Icons.Outlined.LibraryBooks,
-                    contentDescription = null,
-                    tint = extra.accentText.copy(alpha = 0.85f),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
-        val (statusColor, statusText, usageText) = when (account.status) {
-            com.tachibanalabs.accela.ui.state.HubcapStatus.ONLINE -> Triple(
-                extra.success,
-                "online",
-                if (account.dailyLimit > 0) {
-                    tr("${account.dailyUsage} / ${account.dailyLimit} today", "${account.dailyUsage} / ${account.dailyLimit} hoje")
-                } else {
-                    tr("connected", "conectado")
-                },
-            )
-            com.tachibanalabs.accela.ui.state.HubcapStatus.CHECKING -> Triple(extra.warning, tr("checking…", "verificando…"), "health + stats")
-            com.tachibanalabs.accela.ui.state.HubcapStatus.OFFLINE -> Triple(palette.error, "offline", tr("check the network", "verifique a rede"))
-            com.tachibanalabs.accela.ui.state.HubcapStatus.KEY_REFUSED -> Triple(palette.error, tr("key refused", "chave recusada"), tr("check it in Settings", "confira em Ajustes"))
-            com.tachibanalabs.accela.ui.state.HubcapStatus.CLOUDFLARE -> Triple(extra.warning, tr("verification", "verificação"), "Cloudflare")
-            com.tachibanalabs.accela.ui.state.HubcapStatus.NO_KEY -> Triple(extra.dimText, tr("no key", "sem chave"), tr("set it up in Settings", "configure em Ajustes"))
-            com.tachibanalabs.accela.ui.state.HubcapStatus.UNKNOWN -> Triple(extra.dimText, "Hubcap", tr("tap to set up", "toque para configurar"))
-        }
-        AccelaCard(
-            modifier = Modifier.weight(1f).height(78.dp),
-            shape = RoundedCornerShape(20.dp),
-            onClick = onOpenHubcap,
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                CaptionLabel("HUBCAP")
-                Spacer(Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    AccelaDot(color = statusColor, size = 9.dp, pulsing = account.status == com.tachibanalabs.accela.ui.state.HubcapStatus.CHECKING)
-                    Text(
-                        text = statusText,
-                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
-                        color = palette.onSurface,
-                        maxLines = 1,
-                    )
-                }
-                Text(
-                    text = usageText,
-                    style = MaterialTheme.typography.monoSmall.copy(fontSize = 11.5.sp),
-                    color = extra.dimText,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StageHint(
-    state: AppUiState,
-    palcoHint: String?,
-    onPalcoClick: () -> Unit,
-) {
-    // Single-screen phones have no secondary display: the Companion/Palco row is hidden there.
-    val display = state.stageDisplay ?: return
-    val palette = MaterialTheme.colorScheme
-    val extra = LocalAccelaColors.current
-    val text = palcoHint ?: tr(
-        "ACCELA Companion: screen 2 detected · ${display.widthPx}×${display.heightPx} · tap to open",
-        "Palco ACCELA: tela 2 detectada · ${display.widthPx}×${display.heightPx} · toque para abrir",
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .expressiveClickable(onClick = onPalcoClick)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-    ) {
-        Icon(Icons.Outlined.Devices, contentDescription = null, tint = palette.primary, modifier = Modifier.size(18.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = palette.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = extra.dimText, modifier = Modifier.size(15.dp))
-    }
-}
-
-// =============================================================================================
-// PROCESSING
-// =============================================================================================
-
-/**
- * When the Companion is visible on the second screen, the main screen stops duplicating the job
- * hero/progress/actions and becomes the technical workspace: queue + live console. The Companion
- * owns the progress, result and primary actions; this split means each screen has its own job.
- */
-@Composable
-private fun HomeCompanionControl(
-    state: AppUiState,
-    logs: StateFlow<List<LogLine>>,
-    landscape: Boolean,
-    onOpenQueue: () -> Unit,
-    onOpenConsole: () -> Unit,
-    onCopyConsole: () -> Unit,
-    onPickZip: () -> Unit,
-) {
-    val tail by logs.collectAsStateWithLifecycle()
-    val c = MaterialTheme.colorScheme
-    val queueCard: @Composable (Modifier) -> Unit = { m ->
-        Surface(
-            modifier = m,
-            shape = RoundedCornerShape(28.dp),
-            color = c.surfaceContainerLow,
-        ) {
-            Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = tr("Queue", "Fila"),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = c.onSurface,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    if (state.jobs.isNotEmpty()) {
-                        Text(
-                            text = "${state.jobs.size}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = c.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                if (state.jobs.isEmpty()) {
-                    Text(
-                        text = tr("No jobs in the queue yet.", "Nenhum job na fila ainda."),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = c.onSurfaceVariant,
-                    )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        state.jobs.take(6).forEach { job ->
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(18.dp),
-                                color = c.surfaceContainerHigh,
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = job.titleLabel,
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = c.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        if (job.status == JobStatus.RUNNING && job.progress != null) {
-                                            Spacer(Modifier.height(5.dp))
-                                            LinearProgressIndicator(
-                                                progress = { job.progress.coerceIn(0f, 1f) },
-                                                modifier = Modifier.fillMaxWidth().height(4.dp),
-                                                color = c.primary,
-                                                trackColor = c.outlineVariant.copy(alpha = 0.4f),
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = when (job.status) {
-                                            JobStatus.RUNNING -> tr("running", "baixando")
-                                            JobStatus.QUEUED -> tr("queued", "na fila")
-                                            JobStatus.DONE -> tr("done", "pronto")
-                                            JobStatus.FAILED -> tr("failed", "falhou")
-                                            JobStatus.CANCELLED -> tr("cancelled", "cancelado")
-                                        },
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = when (job.status) {
-                                            JobStatus.FAILED -> c.error
-                                            JobStatus.RUNNING -> c.primary
-                                            else -> c.onSurfaceVariant
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = onOpenQueue, modifier = Modifier.fillMaxWidth()) {
-                        Text(tr("Open queue", "Abrir fila"), maxLines = 1)
-                    }
-                    Button(onClick = onPickZip, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(tr("Choose .zip", "Escolher .zip"), maxLines = 1)
-                    }
-                }
-            }
-        }
-    }
-    val consoleCard: @Composable (Modifier) -> Unit = { m ->
-        Surface(
-            modifier = m,
-            shape = RoundedCornerShape(28.dp),
-            color = c.surfaceContainerLow,
-        ) {
-            Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = tr("Console", "Console"),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = c.onSurface,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    IconButton(onClick = onCopyConsole) {
-                        Icon(Icons.Outlined.ContentCopy, contentDescription = tr("Copy console", "Copiar console"), tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                    }
-                    IconButton(onClick = onOpenConsole) {
-                        Icon(Icons.Outlined.OpenInFull, contentDescription = tr("Expand console", "Expandir console"), tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                val lines = tail.takeLast(if (landscape) 9 else 7)
-                if (lines.isEmpty()) {
-                    Text(
-                        text = tr("Waiting for the engine…", "Aguardando o motor…"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = c.onSurfaceVariant,
-                    )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        lines.forEach { line ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = line.time,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AccelaMono),
-                                    color = c.onSurfaceVariant.copy(alpha = 0.7f),
-                                )
-                                Text(
-                                    text = line.message,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = AccelaMono, fontSize = 10.5.sp, lineHeight = 14.sp),
-                                    color = when (line.level) {
-                                        LogLevel.ERROR -> c.error
-                                        LogLevel.WARN -> c.tertiary
-                                        else -> c.onSurfaceVariant
-                                    },
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    if (landscape) {
-        Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            queueCard(Modifier.weight(0.86f).fillMaxHeight())
-            consoleCard(Modifier.weight(1.14f).fillMaxHeight())
-        }
-    } else {
-        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            queueCard(Modifier.fillMaxWidth().weight(0.8f))
-            consoleCard(Modifier.fillMaxWidth().weight(1.2f))
-        }
     }
 }
 

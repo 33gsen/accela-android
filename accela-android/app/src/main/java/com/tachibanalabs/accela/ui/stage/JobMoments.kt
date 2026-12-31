@@ -2,6 +2,12 @@
 
 package com.tachibanalabs.accela.ui.stage
 
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.DeleteOutline
+import com.tachibanalabs.accela.ui.ports.PortCopy
+import com.tachibanalabs.accela.ui.ports.PortView
+import com.tachibanalabs.accela.ui.state.PortStep
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -9,8 +15,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
@@ -25,7 +33,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,6 +82,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -89,6 +97,7 @@ import com.tachibanalabs.accela.ui.runner.nextStep
 import com.tachibanalabs.accela.ui.runner.stageOpenLabel
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
 import com.tachibanalabs.accela.ui.theme.AccelaMotion
+import com.tachibanalabs.accela.ui.theme.readable
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -96,18 +105,19 @@ import kotlin.math.roundToInt
 /*
  * The life of a download: processing → success / error, on the second screen and in Home.
  *
- * Second screen (STAGE): the game's photo and Lain inside a wavy progress ring share the top band;
- * title, a very large percentage, the pipeline rail and one connected row of numbers + cancel sit
- * under it. Success folds the ring into a badge on the photo; error keeps the same picture, drained
- * of colour, with the ring frozen where it stopped. So the three are one scene changing state.
+ * Second screen (STAGE): Lain inside a wavy progress ring beside a very large percentage, the pipeline
+ * rail and one connected row of numbers + cancel. Success folds the ring into a badge; error freezes it
+ * where it stopped. The game itself (trailer, photos, name) is on the main display while Home is open;
+ * on any other tab this screen adds the game's name and nothing else changes.
  *
- * Main display (PANORAMA / TALL): photo with the Lain badge, linear wavy progress and the full
- * action set (queue, console).
+ * Main display (PANORAMA / TALL): the game's art behind everything ([JobArtwork]), linear wavy progress and
+ * the full action set (queue, console).
  */
 
 @Composable
 private fun arrangementFor(ctx: StageContext, width: Dp, height: Dp): StageArrangement = when {
     ctx.phone -> if (ctx.wide) StageArrangement.PANORAMA else StageArrangement.TALL
+    ctx.job != null -> if (ctx.job.lying) StageArrangement.PANORAMA else StageArrangement.TALL
     else -> stageArrangementOf(width.value, height.value)
 }
 
@@ -121,7 +131,7 @@ internal fun stageStatusOf(scene: CompanionScene): FocusStatusView? = when (scen
         FocusStatusView(jobPhaseLabel(phase, scene.state.processing?.isUpdate == true), Icons.Rounded.Download, FocusStatusView.Tone.BUSY)
     }
     CompanionMoment.SUCCESS ->
-        FocusStatusView(scene.state.success?.updatedLabel ?: tr("Ready to play", "Pronto para jogar"), Icons.Rounded.CheckCircle, FocusStatusView.Tone.ACCENT)
+        FocusStatusView(scene.state.success?.let { s -> s.port?.let(::portTitle) ?: s.updatedLabel } ?: tr("Ready to play", "Pronto para jogar"), Icons.Rounded.CheckCircle, FocusStatusView.Tone.ACCENT)
     CompanionMoment.ERROR ->
         FocusStatusView(
             if (scene.state.error?.isUpdate == true) tr("Update failed", "Falha na atualização") else tr("Download failed", "Falha no download"),
@@ -150,9 +160,69 @@ internal fun ProcessingMoment(scene: CompanionScene, ctx: StageContext) {
     )
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         when (val arrangement = arrangementFor(ctx, maxWidth, maxHeight)) {
-            StageArrangement.STAGE -> ProcessingStage(scene, ctx, p, paused, progress)
+            StageArrangement.STAGE -> DownloadStage(scene, ctx, p, paused, progress)
             else -> ProcessingFrame(scene, ctx, p, paused, progress, panorama = arrangement == StageArrangement.PANORAMA)
         }
+    }
+}
+
+/**
+ * Whose job it is, on the second screen: said only while the main display is on something else (Search,
+ * Library). On Home the game is up there, large, and the line folds away.
+ */
+@Composable
+private fun JobOwner(name: String, scene: CompanionScene, modifier: Modifier = Modifier) {
+    val reduced = rememberReducedMotion()
+    AnimatedVisibility(
+        visible = !scene.state.gameOnTop,
+        enter = if (reduced) fadeIn(tween(90)) else fadeIn(tween(260, delayMillis = 80)) + expandVertically(AccelaMotion.morph()),
+        exit = if (reduced) fadeOut(tween(60)) else fadeOut(tween(140)) + shrinkVertically(AccelaMotion.morph()),
+        modifier = modifier,
+    ) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Second screen: how much, how fast, which step, cancel. One composition on every tab of the main display. */
+@Composable
+private fun DownloadStage(scene: CompanionScene, ctx: StageContext, p: PalcoProcessing, paused: Boolean, progress: State<Float>) {
+    val art = if (paused) R.raw.fauux_eye else phaseArt(p.phase)
+    val ring = if (p.progress == null && !paused) OrbRing.Busy else remember(paused, progress) { OrbRing.Progress(still = paused) { progress.value } }
+    StageFill(textHeight = 128.dp) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            val orb = minOf(maxHeight, maxWidth * 0.46f, 250.dp)
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(26.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LainOrb(gifRes = art, ring = ring, tint = ctx.colors.accent, modifier = Modifier.size(orb))
+                Column {
+                    JobOwner(stageTitleOf(scene.state, scene.moment), scene)
+                    Percent(known = p.progress != null, progress = progress, paused = paused, colors = ctx.colors, size = 84)
+                    freshDetail(p)?.let { detail ->
+                        Text(
+                            text = detail,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        PhaseRail(p, ctx.colors, paused)
+        Spacer(Modifier.height(10.dp))
+        NumbersOrConfirm(p, ctx)
     }
 }
 
@@ -165,48 +235,40 @@ private fun phaseArt(phase: PalcoPhase): Int = when (phase) {
 }
 
 @Composable
-private fun ProcessingStage(scene: CompanionScene, ctx: StageContext, p: PalcoProcessing, paused: Boolean, progress: State<Float>) {
-    val art = if (paused) R.raw.fauux_eye else phaseArt(p.phase)
-    val ring = if (p.progress == null && !paused) OrbRing.Busy else remember(paused, progress) { OrbRing.Progress(still = paused) { progress.value } }
-    val hasPhotos = scene.gallery.isNotEmpty()
-    StageFill(textHeight = 198.dp) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-            val orb = minOf(maxHeight, if (hasPhotos) 168.dp else 240.dp)
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (hasPhotos) {
-                    StagePhoto(scene, ctx, fallbackGif = art, modifier = Modifier.weight(1f).fillMaxHeight(), slideshow = !paused)
-                }
-                LainOrb(gifRes = art, ring = ring, tint = ctx.colors.accent, modifier = Modifier.size(orb))
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        TitleAndPercent(scene, ctx, p, paused, progress)
-        Spacer(Modifier.height(12.dp))
-        PhaseRail(p, ctx.colors, paused)
-        Spacer(Modifier.height(10.dp))
-        NumbersOrConfirm(p, ctx, trailer = scene.media?.trailerUrl)
-    }
-}
-
-@Composable
 private fun TitleAndPercent(scene: CompanionScene, ctx: StageContext, p: PalcoProcessing, paused: Boolean, progress: State<Float>) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             JobTitle(stageTitleOf(scene.state, scene.moment), scene.gameKey, size = 26, lines = 1)
             Spacer(Modifier.height(2.dp))
-            Text(
-                text = detailLine(p),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            val line = freshDetail(p) ?: scene.store?.tags?.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+            if (line != null) {
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Percent(known = p.progress != null, progress = progress, paused = paused, colors = ctx.colors, size = 52)
+    }
+}
+
+/** Upright: the number, and beside it what is being done. Always one line, so the art above holds still. */
+@Composable
+private fun PercentAndDetail(p: PalcoProcessing, ctx: StageContext, paused: Boolean, progress: State<Float>) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Percent(known = p.progress != null, progress = progress, paused = paused, colors = ctx.colors, size = 56)
+        Text(
+            text = freshDetail(p).orEmpty(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
+            textAlign = TextAlign.End,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(start = 16.dp),
+        )
     }
 }
 
@@ -221,18 +283,21 @@ private fun ProcessingFrame(
 ) {
     val queueSize = scene.state.queue.size
     var confirming by rememberConfirm()
-    JobFrame(
-        panorama = panorama,
-        art = { m -> BadgedPhoto(scene, ctx, if (paused) R.raw.fauux_eye else phaseArt(p.phase), m, slideshow = !paused) },
-    ) {
+    JobPage(ctx, fallbackGif = if (paused) R.raw.fauux_eye else phaseArt(p.phase)) { named ->
         Column(modifier = Modifier.fillMaxWidth()) {
             if (ctx.embedded) {
-                ChipRow(
-                    stageStatusOf(scene),
-                    ctx.colors.accent,
-                    listOfNotNull(if (queueSize > 1) tr("$queueSize in queue", "$queueSize na fila") else null),
-                )
-                Spacer(Modifier.height(12.dp))
+                // The rail names the step; up here, only that it is paused and what comes after.
+                val status = stageStatusOf(scene).takeIf { paused }
+                val next = nextInQueue(scene.state.queue)
+                if (status != null || next != null) {
+                    val more = waitingAfterNext(scene.state.queue)
+                    ChipRow(
+                        status,
+                        ctx.colors.accent,
+                        listOfNotNull(next?.let { tr("Next: $it", "A seguir: $it") + if (more > 0) " +$more" else "" }),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
             }
             val known = p.progress != null
             if (panorama) {
@@ -242,25 +307,19 @@ private fun ProcessingFrame(
                 WavyBar(known = known || paused, progress = progress, paused = paused, colors = ctx.colors)
                 Spacer(Modifier.height(12.dp))
             } else {
-                JobTitle(stageTitleOf(scene.state, scene.moment), scene.gameKey)
-                Spacer(Modifier.height(12.dp))
-                Percent(known = known, progress = progress, paused = paused, colors = ctx.colors, size = 56)
-                Spacer(Modifier.height(10.dp))
+                if (!named) {
+                    JobTitle(stageTitleOf(scene.state, scene.moment), scene.gameKey)
+                    Spacer(Modifier.height(6.dp))
+                }
+                PercentAndDetail(p, ctx, paused, progress)
+                Spacer(Modifier.height(8.dp))
                 WavyBar(known = known || paused, progress = progress, paused = paused, colors = ctx.colors)
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = detailLine(p),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
             }
             PhaseRail(p, ctx.colors, paused)
             Spacer(Modifier.height(10.dp))
             JobNumbers(p)
-            Spacer(Modifier.height(if (panorama) 12.dp else 20.dp))
+            Spacer(Modifier.height(12.dp))
             ConfirmSwap(
                 confirming = confirming,
                 update = p.isUpdate,
@@ -294,6 +353,10 @@ internal fun detailLine(p: PalcoProcessing): String {
     val count = p.filesLabel.takeIf { p.updateLabel != null || detail == null }
     return listOfNotNull(detail ?: phase, count).joinToString(" · ")
 }
+
+/** [detailLine], when it says more than the step already named on the rail ("Content 1 of 2", "Connecting to the server"). */
+internal fun freshDetail(p: PalcoProcessing): String? =
+    detailLine(p).takeIf { line -> line.any(Char::isDigit) || !line.startsWith(jobPhaseLabel(p.phase, p.isUpdate)) }
 
 private data class JobNumber(val value: String, val label: String, val weight: Float)
 
@@ -330,7 +393,7 @@ private fun Percent(known: Boolean, progress: State<Float>, paused: Boolean, col
                 letterSpacing = (-1).sp,
             ),
             fontWeight = FontWeight.Black,
-            color = if (paused) c.onSurfaceVariant else colors.accent,
+            color = if (paused) c.onSurfaceVariant else colors.accent.readable(),
             maxLines = 1,
         )
     }
@@ -345,13 +408,13 @@ private fun WavyBar(known: Boolean, progress: State<Float>, paused: Boolean, col
         LinearWavyProgressIndicator(
             progress = { progress.value },
             modifier = modifier,
-            color = colors.accent,
+            color = colors.accent.readable(),
             trackColor = track,
             amplitude = { if (paused || reduced || it <= 0.03f || it >= 0.97f) 0f else 1f },
             waveSpeed = if (surfaceVisible()) WavyProgressIndicatorDefaults.LinearDeterminateWavelength else 0.dp,
         )
     } else {
-        LinearWavyProgressIndicator(modifier = modifier, color = colors.accent, trackColor = track)
+        LinearWavyProgressIndicator(modifier = modifier, color = colors.accent.readable(), trackColor = track)
     }
 }
 
@@ -553,16 +616,12 @@ private fun JobNumbers(p: PalcoProcessing, tailParts: Int = 0, tail: @Composable
 @Composable
 private fun partHeight(): Dp = 60.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
 
-/** Second screen: the numbers, trailer and cancel in one row that can turn into the question. */
+/** Second screen: the numbers and cancel in one row that can turn into the question. */
 @Composable
-private fun NumbersOrConfirm(p: PalcoProcessing, ctx: StageContext, trailer: String?) {
+private fun NumbersOrConfirm(p: PalcoProcessing, ctx: StageContext) {
     var confirming by rememberConfirm()
     ConfirmSwap(confirming, p.isUpdate, onKeep = { confirming = false }, onCancel = ctx.onCancel) {
-        val hasTrailer = !trailer.isNullOrBlank()
-        JobNumbers(p, tailParts = if (hasTrailer) 2 else 1) { last ->
-            if (hasTrailer) {
-                IconPart(Icons.Rounded.PlayArrow, tr("Watch the trailer", "Assistir ao trailer"), last - 1, last, AccelaHaptic.Expand) { trailer?.let(ctx.onPlayTrailer) }
-            }
+        JobNumbers(p, tailParts = 1) { last ->
             IconPart(Icons.Rounded.Close, cancelLabel(p.isUpdate), last, last, AccelaHaptic.Tap) {
                 if (ctx.hostConfirmsCancel) ctx.onCancel() else confirming = true
             }
@@ -604,7 +663,8 @@ internal fun SuccessMoment(scene: CompanionScene, ctx: StageContext) {
     )
     // Only the outcome: how the game was made ready stays in the console.
     val facts = listOfNotNull(s.sizeBytes.takeIf { it > 0L }?.let(::fmtBytes))
-    val open = JobAction(
+    val port = s.port
+    val open = if (port != null) portAction(port) else JobAction(
         stageOpenLabel(scene.state.runners, scene.state.choosingRunner, ctx.embedded),
         Icons.Rounded.PlayArrow,
         { PalcoActions.onOpenGame(game) },
@@ -614,27 +674,37 @@ internal fun SuccessMoment(scene: CompanionScene, ctx: StageContext) {
     val done = JobAction(tr("Done", "Concluir"), Icons.Rounded.Check, ctx.onDismiss, AccelaHaptic.Confirm)
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        when (val arrangement = arrangementFor(ctx, maxWidth, maxHeight)) {
+        val arrangement = arrangementFor(ctx, maxWidth, maxHeight)
+        when (arrangement) {
             StageArrangement.STAGE -> StageFill(textHeight = 180.dp) {
-                BadgedPhoto(scene, ctx, LainGifs.LAIN11, Modifier.fillMaxWidth().weight(1f), badge = 104.dp, done = true)
+                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    LainBadge(LainGifs.LAIN11, ctx, minOf(maxHeight, 220.dp), done = true)
+                }
                 Spacer(Modifier.height(16.dp))
-                JobTitle(s.gameName, scene.gameKey, size = 32, lines = 1)
+                JobOwner(s.gameName, scene)
+                JobTitle(port?.let(::portTitle) ?: s.updatedLabel ?: tr("Ready to play", "Pronto para jogar"), gameKey = null, size = 32, lines = 1)
                 Spacer(Modifier.height(10.dp))
-                ChipRow(stageStatusOf(scene).takeIf { ctx.embedded }, ctx.colors.accent, facts)
+                if (port != null) {
+                    Text(portText(port), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                } else {
+                    ChipRow(null, ctx.colors.accent, facts)
+                }
                 Spacer(Modifier.height(16.dp))
                 JobActions(open, listOf(library, done), ctx.colors)
             }
-            else -> JobFrame(
-                panorama = arrangement == StageArrangement.PANORAMA,
-                art = { m -> BadgedPhoto(scene, ctx, LainGifs.LAIN11, m, badge = 92.dp, done = true) },
-            ) {
+            else -> JobPage(ctx, LainGifs.LAIN11) { named ->
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    ChipRow(stageStatusOf(scene).takeIf { ctx.embedded }, ctx.colors.accent, facts)
-                    Spacer(Modifier.height(12.dp))
-                    JobTitle(s.gameName, scene.gameKey, lines = 3)
+                    if (named) {
+                        // The art says which game; the words say how it went.
+                        JobTitle(stageStatusOf(scene)?.label.orEmpty(), gameKey = null)
+                    } else {
+                        ChipRow(stageStatusOf(scene), ctx.colors.accent, facts)
+                        Spacer(Modifier.height(12.dp))
+                        JobTitle(s.gameName, scene.gameKey, lines = 3)
+                    }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        nextStep(scene.state.runners, updated = s.updatedLabel != null),
+                        port?.let(::portText) ?: nextStep(scene.state.runners, updated = s.updatedLabel != null),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -644,6 +714,28 @@ internal fun SuccessMoment(scene: CompanionScene, ctx: StageContext) {
             }
         }
     }
+}
+
+/** The files arrived; what is left for the Android version to open. */
+private fun portAction(port: PortView): JobAction {
+    val step = port.step
+    val act = { PalcoActions.onPort(port.appId, PortAction.MAIN) }
+    return when {
+        port.failure != null -> JobAction(tr("Try again", "Tentar de novo"), Icons.Rounded.Refresh, act, AccelaHaptic.Confirm)
+        step is PortStep.Working -> JobAction(PortCopy.working(step.work), Icons.Rounded.HourglassTop, {}, enabled = false)
+        step is PortStep.Get -> JobAction(tr("Get the app", "Baixar o app"), Icons.Rounded.Download, act, AccelaHaptic.Confirm)
+        step == PortStep.Install -> JobAction(tr("Install", "Instalar"), Icons.Rounded.InstallMobile, act, AccelaHaptic.Confirm)
+        step == PortStep.Replace -> JobAction(PortCopy.replace(), Icons.Rounded.DeleteOutline, act, AccelaHaptic.Confirm)
+        else -> JobAction(tr("Open", "Abrir"), Icons.Rounded.PlayArrow, act, AccelaHaptic.Confirm)
+    }
+}
+
+private fun portText(port: PortView): String = port.failure?.let { "${it.title.text}. ${it.body.text}" } ?: PortCopy.caption(port)
+
+private fun portTitle(port: PortView): String = when (port.step) {
+    PortStep.Open -> tr("Ready to play", "Pronto para jogar")
+    is PortStep.Working -> tr("Almost there", "Quase lá")
+    else -> tr("One step left", "Falta um passo")
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -659,41 +751,28 @@ internal fun ErrorMoment(scene: CompanionScene, ctx: StageContext) {
     // 0 % and 100 % say nothing about where it stopped.
     val stoppedAt = e.stoppedAt?.takeIf { it in 0.01f..0.995f }
     val headline = e.title
-    val chips = listOfNotNull(
-        e.gameName,
-        stoppedAt?.let { tr("Stopped at ${(it * 100f).roundToInt()}%", "Parou em ${(it * 100f).roundToInt()}%") },
-    )
+    val stopped = stoppedAt?.let { tr("Stopped at ${(it * 100f).roundToInt()}%", "Parou em ${(it * 100f).roundToInt()}%") }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        when (val arrangement = arrangementFor(ctx, maxWidth, maxHeight)) {
+        val arrangement = arrangementFor(ctx, maxWidth, maxHeight)
+        when (arrangement) {
             StageArrangement.STAGE -> StageFill(textHeight = 200.dp) {
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                    val hasPhotos = scene.gallery.isNotEmpty()
-                    val orb = minOf(maxHeight, if (hasPhotos) 168.dp else 240.dp)
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (hasPhotos) StagePhoto(scene, ctx, R.raw.fauux_eye, Modifier.weight(1f).fillMaxHeight(), drained = true)
-                        LainOrb(R.raw.fauux_eye, OrbRing.Stopped(stoppedAt), c.error, Modifier.size(orb))
-                    }
+                    LainOrb(R.raw.fauux_eye, OrbRing.Stopped(stoppedAt), c.error, Modifier.size(minOf(maxHeight, 240.dp)))
                 }
                 Spacer(Modifier.height(14.dp))
+                e.gameName?.let { JobOwner(it, scene) }
                 JobTitle(headline, gameKey = null, size = 28, lines = 2)
                 Spacer(Modifier.height(4.dp))
                 Text(e.message, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(10.dp))
-                ChipRow(stageStatusOf(scene).takeIf { ctx.embedded }, ctx.colors.accent, chips, mono = e.technical?.takeIf { it.length <= 28 })
+                ChipRow(null, ctx.colors.accent, listOfNotNull(stopped), mono = e.technical?.takeIf { it.length <= 28 })
                 Spacer(Modifier.height(14.dp))
-                JobActions(retry, listOf(consoleAction(), dismiss), ctx.colors)
+                JobActions(retry, listOf(dismiss), ctx.colors)
             }
-            else -> JobFrame(
-                panorama = arrangement == StageArrangement.PANORAMA,
-                art = { m -> BadgedPhoto(scene, ctx, R.raw.fauux_eye, m, drained = true) },
-            ) {
+            else -> JobPage(ctx, R.raw.fauux_eye) { named ->
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    ChipRow(stageStatusOf(scene).takeIf { ctx.embedded }, ctx.colors.accent, chips, mono = e.technical?.takeIf { it.length <= 28 })
+                    ChipRow(stageStatusOf(scene), ctx.colors.accent, listOfNotNull(e.gameName.takeUnless { named }, stopped), mono = e.technical?.takeIf { it.length <= 28 })
                     Spacer(Modifier.height(12.dp))
                     JobTitle(headline, gameKey = null)
                     Spacer(Modifier.height(12.dp))

@@ -6,28 +6,26 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AccountCopyTest {
-    private fun summary(status: HubcapStatus, name: String? = null, key: Boolean = true) =
-        AccountCopy.summary(key, HubcapAccount(status = status, username = name))
+    private fun row(status: HubcapStatus, name: String? = null, key: Boolean = true, limit: Int = 0) =
+        AccountCopy.short(key, HubcapAccount(status = status, username = name, dailyUsage = 2, dailyLimit = limit))
 
     @Test
-    fun `a refused key is never called saved`() {
-        assertEquals("Key refused", summary(HubcapStatus.KEY_REFUSED))
-        assertEquals("an old name doesn't hide it", "Key refused", summary(HubcapStatus.KEY_REFUSED, "lain"))
+    fun `a problem comes before the numbers`() {
+        assertEquals("Key refused", row(HubcapStatus.KEY_REFUSED, "lain", limit = 25))
+        assertEquals("Offline", row(HubcapStatus.OFFLINE, "lain", limit = 25))
+        assertEquals("Cloudflare check", row(HubcapStatus.CLOUDFLARE, limit = 25))
     }
 
     @Test
-    fun `the summary agrees with the card`() {
-        assertEquals("Signed in as lain", summary(HubcapStatus.ONLINE, "lain"))
-        assertEquals("Hubcap key saved", summary(HubcapStatus.ONLINE))
-        assertEquals("Hubcap key saved · Offline", summary(HubcapStatus.OFFLINE, "lain"))
-        assertEquals("Hubcap key saved · Cloudflare check", summary(HubcapStatus.CLOUDFLARE))
-        assertEquals("Hubcap key saved", summary(HubcapStatus.UNKNOWN))
-        assertEquals("Checking…", summary(HubcapStatus.CHECKING))
-        assertEquals("a silent refresh doesn't blink", "Signed in as lain", summary(HubcapStatus.CHECKING, "lain"))
+    fun `the row shows today's use, then who it is`() {
+        assertEquals("2 / 25", row(HubcapStatus.ONLINE, "lain", limit = 25))
+        assertEquals("a silent refresh doesn't blink", "2 / 25", row(HubcapStatus.CHECKING, "lain", limit = 25))
+        assertEquals("lain", row(HubcapStatus.ONLINE, "lain"))
+        assertEquals("Checking…", row(HubcapStatus.CHECKING))
     }
 
     @Test
     fun `without a key nothing else matters`() {
-        for (status in HubcapStatus.entries) assertEquals("No Hubcap key yet", summary(status, "lain", key = false))
+        for (status in HubcapStatus.entries) assertEquals("No key", row(status, "lain", key = false, limit = 25))
     }
 }

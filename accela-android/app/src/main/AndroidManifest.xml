@@ -19,8 +19,11 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!-- In-app updates: hands the verified APK to Android's installer, which always asks the user. -->
+    <!-- In-app updates and Android versions of games: hands the verified APK to Android's installer,
+         which always asks the user. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Another build of an Android version has to leave before Android accepts this one. Android asks. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <!-- Storage. targetSdk 28 + requestLegacyExternalStorage + READ/WRITE_EXTERNAL_STORAGE gives
          direct read/write to the destination folder, in the internal storage and, from Android 11 on,
@@ -104,9 +107,21 @@
             android:foregroundServiceType="dataSync"
             android:stopWithTask="false" />
 
-        <!-- Answers of Android's installer (in-app updates), through our own PendingIntent only. -->
+        <!-- Answers of Android's installer (updates and Android versions), through our own PendingIntent only. -->
         <receiver
-            android:name=".service.AppUpdateInstallReceiver"
+            android:name=".service.ApkInstallReceiver"
             android:exported="false" />
+
+        <!-- "ACCELA" in Android's file picker: only the file an Android version of a game asks for. -->
+        <provider
+            android:name=".service.PortFilesProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
     </application>
 </manifest>

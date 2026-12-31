@@ -21,7 +21,16 @@ class LibraryLayoutTest {
         assertTrue(LibraryLayout.finding(true, "", LibraryFilter.ALL))
         assertTrue(LibraryLayout.finding(false, "hol", LibraryFilter.ALL))
         assertTrue(LibraryLayout.finding(false, "", LibraryFilter.READY))
+        assertTrue("another order: the latest one is not what they want first", LibraryLayout.finding(false, "", LibraryFilter.ALL, LibrarySort.NAME))
         assertFalse("blank query is not a search", LibraryLayout.finding(false, "   ", LibraryFilter.ALL))
+    }
+
+    @Test
+    fun `the game in the spotlight isn't listed again`() {
+        val games = listOf(game("a", 1), game("b", 2))
+        assertEquals(listOf("a"), LibraryLayout.grid(games, games[1], finding = false).map { it.id })
+        assertEquals("the spotlight stepped aside", games, LibraryLayout.grid(games, games[1], finding = true))
+        assertEquals(games, LibraryLayout.grid(games, null, finding = false))
     }
 
     @Test

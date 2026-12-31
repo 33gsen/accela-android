@@ -1,5 +1,6 @@
 package com.tachibanalabs.accela.ui.library
 
+import com.tachibanalabs.accela.ui.ports.AndroidCopy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -37,6 +38,34 @@ class LibraryVisibleGamesTest {
         assertEquals(listOf("20"), state.copy(query = "20").ids())
         assertTrue(state.copy(query = "zelda").hasNoMatches)
         assertFalse(state.hasNoMatches)
+    }
+
+    @Test
+    fun `PC and Android are told apart only when there are both`() {
+        assertFalse(state.mixed)
+        assertEquals("nothing to tell apart: nothing is hidden", 3, state.copy(platform = LibraryPlatform.ANDROID).visibleGames.size)
+        val both = state.withAndroid(mapOf("/10" to AndroidCopy.READY))
+        assertTrue(both.mixed)
+        assertEquals(listOf("10"), both.copy(platform = LibraryPlatform.ANDROID).ids())
+        assertEquals(listOf("20", "30"), both.copy(platform = LibraryPlatform.PC).ids())
+        assertEquals(3, both.visibleGames.size)
+    }
+
+    @Test
+    fun `an Android version that isn't all there isn't called ready`() {
+        fun status(copy: AndroidCopy) = LibraryStatus.of(state.withAndroid(mapOf("/10" to copy)).games.first { it.id == "10" }, null)
+        assertEquals(LibraryStatus.READY, status(AndroidCopy.READY))
+        assertEquals("the old one still opens", LibraryStatus.READY, status(AndroidCopy.OUTDATED))
+        assertEquals(LibraryStatus.APP_MISSING, status(AndroidCopy.UNFINISHED))
+        assertTrue(status(AndroidCopy.WORKING).working)
+    }
+
+    @Test
+    fun `only filters that would change something are offered`() {
+        assertEquals(LibraryFilter.entries.toList(), state.filters)
+        val fine = state.copy(games = state.games.take(1))
+        assertEquals(listOf(LibraryFilter.ALL), fine.filters)
+        assertEquals("the one that is on can be turned off", listOf(LibraryFilter.ALL, LibraryFilter.READY), fine.copy(filter = LibraryFilter.READY).filters)
     }
 
     @Test

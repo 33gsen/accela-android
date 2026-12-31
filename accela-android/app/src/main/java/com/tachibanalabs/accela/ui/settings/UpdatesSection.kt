@@ -25,12 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.outlined.AddCircleOutline
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.PhoneAndroid
-import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -67,7 +62,7 @@ import com.tachibanalabs.accela.ui.components.AccelaButton
 import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
 import com.tachibanalabs.accela.ui.components.AccelaProgressBar
 import com.tachibanalabs.accela.ui.components.SettingSwitchRow
-import com.tachibanalabs.accela.ui.components.SettingValueRow
+import com.tachibanalabs.accela.ui.components.SettingRow
 import com.tachibanalabs.accela.ui.components.openLink
 import com.tachibanalabs.accela.ui.i18n.AppLanguage
 import com.tachibanalabs.accela.ui.i18n.AppText
@@ -80,7 +75,7 @@ import com.tachibanalabs.accela.ui.theme.LocalAccelaColors
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import com.tachibanalabs.accela.ui.update.NoteLine
 
-/** Settings → Updates: one card that morphs through the whole update, then the choices around it. */
+/** What the version card under the list opens: the whole update, then the choices around it. */
 @Composable
 internal fun UpdatesSection(
     state: AppUiState,
@@ -97,68 +92,49 @@ internal fun UpdatesSection(
         }
     }
 
-    UpdateCard(
-        view = appUpdateView(state.appUpdate, gameJobRunning = state.hasActive),
-        onAction = { it.run(updater) },
-        onOpenUrl = { open(it) },
-        onOpenUpdate = updater::openUpdate,
-    )
-    SettingValueRow(
-        title = tr("This version", "Esta versão"),
-        value = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-        subtitle = listOfNotNull(
-            state.appUpdate.engineVersion?.let { tr("Engine $it", "Motor $it") },
-            deviceName(),
-            if (state.stageDisplay != null) tr("two screens", "duas telas") else tr("one screen", "uma tela"),
-        ).joinToString(" · "),
-        icon = Icons.Outlined.PhoneAndroid,
-        onClick = null,
-    )
-    if (state.appUpdate.ownNotes != null) {
-        SettingValueRow(
-            title = tr("What's new in ${BuildConfig.VERSION_NAME}", "Novidades da ${BuildConfig.VERSION_NAME}"),
-            value = tr("Read", "Ler"),
-            subtitle = tr("What changed in the version you have", "O que mudou na versão que você tem"),
-            icon = Icons.Outlined.AutoAwesome,
-            onClick = updater::openWhatsNew,
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        UpdateCard(
+            view = appUpdateView(state.appUpdate, gameJobRunning = state.hasActive),
+            onAction = { it.run(updater) },
+            onOpenUrl = { open(it) },
+            onOpenUpdate = updater::openUpdate,
+        )
+        SettingsGroup {
+            item {
+                SettingSwitchRow(tr("Check by itself", "Verificar sozinho"), checked = settings.autoCheckUpdates, onCheckedChange = controller::setAutoCheckUpdates)
+            }
+            item {
+                SettingSwitchRow(
+                    title = tr("Notify me", "Me avisar"),
+                    subtitle = if (settings.autoCheckUpdates && !state.permission.notifications) tr("Notifications are off for ACCELA in Android", "As notificações do ACCELA estão desligadas no Android") else null,
+                    checked = settings.notifyUpdates,
+                    enabled = settings.autoCheckUpdates,
+                    onCheckedChange = { on ->
+                        controller.setNotifyUpdates(on)
+                        if (on && !state.permission.notifications) onRequestNotifications()
+                    },
+                )
+            }
+        }
+        SettingsGroup {
+            if (state.appUpdate.ownNotes != null) {
+                item { SettingRow(title = tr("What's new in ${BuildConfig.VERSION_NAME}", "Novidades da ${BuildConfig.VERSION_NAME}"), onClick = updater::openWhatsNew) }
+            }
+            item { SettingRow(title = tr("All versions on GitHub", "Todas as versões no GitHub"), onClick = { open(AppUpdateConfig.RELEASES_URL) }) }
+            item { SettingRow(title = tr("Add to Obtainium", "Adicionar ao Obtainium"), onClick = { open(AppUpdateConfig.OBTAINIUM_URL, AppUpdateConfig.OBTAINIUM_FALLBACK_URL) }) }
+        }
+        Text(
+            // What a bug report asks for.
+            text = listOfNotNull(
+                "ACCELA ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                state.appUpdate.engineVersion?.let { tr("engine $it", "motor $it") },
+                deviceName(),
+            ).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 6.dp),
         )
     }
-    SettingSwitchRow(
-        title = tr("Check automatically", "Verificar automaticamente"),
-        subtitle = tr("When you open ACCELA, at most once a day. A new version shows up on screen.", "Ao abrir o ACCELA, no máximo uma vez por dia. Uma versão nova aparece na tela."),
-        icon = Icons.Outlined.Update,
-        checked = settings.autoCheckUpdates,
-        onCheckedChange = controller::setAutoCheckUpdates,
-    )
-    SettingSwitchRow(
-        title = tr("Notify me about updates", "Avisar quando houver atualização"),
-        subtitle = when {
-            !settings.autoCheckUpdates -> tr("Needs the automatic check.", "Precisa da verificação automática.")
-            state.permission.notifications -> tr("One quiet notification per version.", "Uma notificação silenciosa por versão.")
-            else -> tr("Notifications are off for ACCELA in Android.", "As notificações do ACCELA estão desligadas no Android.")
-        },
-        icon = Icons.Outlined.Notifications,
-        checked = settings.notifyUpdates,
-        enabled = settings.autoCheckUpdates,
-        onCheckedChange = { on ->
-            controller.setNotifyUpdates(on)
-            if (on && !state.permission.notifications) onRequestNotifications()
-        },
-    )
-    SettingValueRow(
-        title = tr("Add to Obtainium", "Adicionar ao Obtainium"),
-        value = tr("Optional", "Opcional"),
-        subtitle = tr("If you already keep your apps updated there", "Se você já atualiza seus apps por lá"),
-        icon = Icons.Outlined.AddCircleOutline,
-        onClick = { open(AppUpdateConfig.OBTAINIUM_URL, AppUpdateConfig.OBTAINIUM_FALLBACK_URL) },
-    )
-    SettingValueRow(
-        title = tr("Releases on GitHub", "Releases no GitHub"),
-        value = tr("Open", "Abrir"),
-        subtitle = tr("Every version and its notes", "Todas as versões e suas notas"),
-        icon = Icons.Outlined.Code,
-        onClick = { open(AppUpdateConfig.RELEASES_URL) },
-    )
 }
 
 @Composable
@@ -167,8 +143,8 @@ private fun UpdateCard(view: AppUpdateView, onAction: (AppUpdateAction) -> Unit,
     val reduced = rememberReducedMotion()
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = scheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        color = scheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier.animateContentSize(if (reduced) snap() else AccelaMotion.morph()).padding(16.dp),

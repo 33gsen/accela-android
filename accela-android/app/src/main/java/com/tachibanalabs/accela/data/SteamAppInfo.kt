@@ -85,14 +85,14 @@ object SteamDepotSelection {
             !SOUNDTRACK.containsMatchIn(depot.name.orEmpty())
 
     /** Base-game depots a default install downloads (never DLC). */
-    fun baseDepots(info: SteamAppInfo): List<SteamDepot> {
+    fun baseDepots(info: SteamAppInfo, system: GameSystem = GameSystem.WINDOWS): List<SteamDepot> {
         val candidates = info.depots.filter { isInstallable(it) && it.dlcAppId == null }
-        val picked = DepotSelection.defaultSelection(DepotSelection.recommend(candidates.map(::toDepot)))
+        val picked = DepotSelection.defaultSelection(DepotSelection.recommend(candidates.map(::toDepot), system = system))
         return candidates.filter { it.id in picked }
     }
 
     /** Null unless every counted depot has a published size: a partial sum would be a wrong size. */
-    fun gameSize(info: SteamAppInfo): SteamGameSize? = sizeOf(baseDepots(info))
+    fun gameSize(info: SteamAppInfo, system: GameSystem = GameSystem.WINDOWS): SteamGameSize? = sizeOf(baseDepots(info, system))
 
     fun sizeOf(depots: List<SteamDepot>): SteamGameSize? {
         val manifests = depots.mapNotNull { it.manifest }

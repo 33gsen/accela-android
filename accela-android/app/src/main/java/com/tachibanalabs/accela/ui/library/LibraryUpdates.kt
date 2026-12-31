@@ -155,16 +155,16 @@ internal fun UpdatesPill(ui: UpdatesUiState, onClick: () -> Unit, modifier: Modi
     }
 }
 
-/** Last line of a Library card. Always one line, so a check never moves the grid. */
+/** Second line of a Library card: a newer version, or how big the game is. Always one line, so a check never moves the grid. */
 @Composable
-internal fun CardVersionLine(view: UpdateView, buildId: String?) {
+internal fun CardVersionLine(view: UpdateView, size: String, newApp: Boolean) {
     val scheme = MaterialTheme.colorScheme
-    val loud = view.tone == UpdateTone.AVAILABLE || view.tone == UpdateTone.BUSY
+    val loud = newApp || view.tone == UpdateTone.AVAILABLE || view.tone == UpdateTone.BUSY
     AnimatedContent(
         targetState = when {
+            newApp -> tr("Update available", "Nova versão")
             loud -> view.title
-            buildId != null -> "Build $buildId"
-            else -> tr("Build unknown", "Build desconhecido")
+            else -> size
         } to loud,
         transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(110)) },
         label = "card-version",

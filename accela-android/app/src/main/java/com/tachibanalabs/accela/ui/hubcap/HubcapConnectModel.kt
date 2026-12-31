@@ -108,7 +108,6 @@ internal object HubcapCopy {
         "Open Hubcap goes to $HUBCAP_SITE_HOST in your browser. Sign in with Discord, generate a key and paste it here. The key stays on this device only. A .zip works without one.",
         "Abrir Hubcap leva a $HUBCAP_SITE_HOST no navegador. Entre com o Discord, gere uma chave e cole aqui. Ela fica só neste aparelho. Um .zip funciona sem chave.",
     )
-    fun accountSiteNote() = tr("Open Hubcap goes to $HUBCAP_SITE_HOST in your browser.", "Abrir Hubcap leva a $HUBCAP_SITE_HOST no navegador.")
 
     fun firstRunNote() = tr(
         "Searching for games needs a Hubcap key. The Search tab shows how to get one, and a .zip works without it. You can review permissions and the folder later in Settings.",

@@ -5,6 +5,7 @@
 
 package com.tachibanalabs.accela.ui.runner
 
+import com.tachibanalabs.accela.ui.ports.PortView
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -67,7 +68,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
-import com.tachibanalabs.accela.data.runner.InstalledRunner
 import com.tachibanalabs.accela.data.runner.RunnerGame
 import com.tachibanalabs.accela.data.runner.RunnerReadiness
 import com.tachibanalabs.accela.ui.components.AccelaButton
@@ -98,7 +98,13 @@ import kotlinx.coroutines.withContext
  * opens a window of its own.
  */
 @Composable
-internal fun RunnerSheet(sheet: RunnerSheetState, runners: RunnerCoordinator) {
+internal fun RunnerSheet(
+    sheet: RunnerSheetState,
+    runners: RunnerCoordinator,
+    /** Android version of the game that is ready to open too. */
+    port: PortView? = null,
+    onOpenPort: (PortView) -> Unit = {},
+) {
     ModalBottomSheet(
         onDismissRequest = runners::dismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -111,7 +117,7 @@ internal fun RunnerSheet(sheet: RunnerSheetState, runners: RunnerCoordinator) {
         AnimatedContent(
             targetState = sheet,
             // Coming back with the game added, or with a runner just installed, turns the page too.
-            contentKey = { Triple(it.rows.isEmpty(), it.guide?.row, it.guide?.failed) },
+            contentKey = { Triple(it.rows.isEmpty() && port == null, it.guide?.row, it.guide?.failed) },
             transitionSpec = {
                 if (reduced) {
                     fadeIn(tween(90)) togetherWith fadeOut(tween(60)) using SizeTransform { _, _ -> snap() }
@@ -135,8 +141,8 @@ internal fun RunnerSheet(sheet: RunnerSheetState, runners: RunnerCoordinator) {
                 val guide = shown.guide
                 when {
                     guide != null -> GuidePage(shown, guide, runners)
-                    shown.rows.isEmpty() -> NoRunnerPage(shown.game, runners)
-                    else -> ListPage(shown, runners)
+                    shown.rows.isEmpty() && port == null -> NoRunnerPage(shown.game, runners)
+                    else -> ListPage(shown, runners, port, onOpenPort)
                 }
             }
         }
@@ -144,7 +150,7 @@ internal fun RunnerSheet(sheet: RunnerSheetState, runners: RunnerCoordinator) {
 }
 
 @Composable
-private fun ListPage(sheet: RunnerSheetState, runners: RunnerCoordinator) {
+private fun ListPage(sheet: RunnerSheetState, runners: RunnerCoordinator, port: PortView?, onOpenPort: (PortView) -> Unit) {
     SheetHeader(
         title = openLabel(null),
         subtitle = sheet.game.name,
@@ -153,8 +159,39 @@ private fun ListPage(sheet: RunnerSheetState, runners: RunnerCoordinator) {
         onClose = runners::dismiss,
     )
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        val first = if (port != null) 1 else 0
+        val total = sheet.rows.size + first
+        if (port != null) PortItem(port, listShape(0, total)) { onOpenPort(port) }
         sheet.rows.forEachIndexed { i, row ->
-            RunnerItem(row, listShape(i, sheet.rows.size), onOpen = { runners.pick(row.runner) }, onHelp = { runners.guide(row.runner) })
+            RunnerItem(row, listShape(i + first, total), onOpen = { runners.pick(row.runner) }, onHelp = { runners.guide(row.runner) })
+        }
+    }
+}
+
+/** The game's own Android version: no app in between. */
+@Composable
+private fun PortItem(port: PortView, shape: RoundedCornerShape, onOpen: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val name = port.version.name
+    Surface(modifier = Modifier.fillMaxWidth(), shape = shape, color = c.surfaceContainerHigh) {
+        Row(
+            modifier = Modifier
+                .expressiveClickable(
+                    pressedScale = PressDefaults.Row,
+                    haptic = AccelaHaptic.Confirm,
+                    onClickLabel = tr("Open $name", "Abrir $name"),
+                    onClick = onOpen,
+                )
+                .heightIn(min = 76.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            AppIcon(port.version.packageName, 44.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr("Android version", "Versão para Android"), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            }
         }
     }
 }
@@ -179,7 +216,7 @@ private fun RunnerItem(row: RunnerRow, shape: RoundedCornerShape, onOpen: () -> 
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                RunnerIcon(row.runner, 44.dp)
+                AppIcon(row.runner.packageName, 44.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(readinessLine(row.readiness), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
@@ -211,7 +248,7 @@ private fun GuidePage(sheet: RunnerSheetState, guide: RunnerGuide, runners: Runn
         onClose = runners::dismiss,
     )
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        RunnerIcon(runner, 52.dp)
+        AppIcon(runner.packageName, 52.dp)
         Column(
             modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -329,10 +366,10 @@ private fun GameFolder(game: RunnerGame, runners: RunnerCoordinator) {
 
 /** The app's own icon: it is what the user sees on the home screen, whatever name the variant uses. */
 @Composable
-private fun RunnerIcon(runner: InstalledRunner, size: Dp) {
+private fun AppIcon(packageName: String, size: Dp) {
     val context = LocalContext.current
     val c = MaterialTheme.colorScheme
-    val icon by produceState<ImageBitmap?>(null, runner.packageName) { value = appIcon(context, runner.packageName) }
+    val icon by produceState<ImageBitmap?>(null, packageName) { value = appIcon(context, packageName) }
     val shape = MaterialShapes.Cookie9Sided.toShape()
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         val shown = icon

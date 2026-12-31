@@ -96,7 +96,7 @@ class HubcapConnectTest {
         HubcapCopy.pasteKey(), HubcapCopy.paste(), HubcapCopy.saveAndTest(), HubcapCopy.testing(), HubcapCopy.rejected(),
         HubcapCopy.nothingToPaste(), HubcapCopy.connected(null), HubcapCopy.savedUntested(null), LinkCopy.noBrowser(HUBCAP_SITE_URL),
         LinkCopy.copy(), LinkCopy.copied(), HubcapCopy.accountIntro(), HubcapCopy.accountHowTo(),
-        HubcapCopy.accountSiteNote(), HubcapCopy.firstRunNote(),
+        HubcapCopy.firstRunNote(),
         HubcapException.MissingApiKey().toHubcapFailure().let { "${it.title} ${it.body}" },
         HubcapException.Unauthorized().toHubcapFailure().let { "${it.title} ${it.body}" },
     ) + HubcapCopy.steps().flatMap { listOf(it.first, it.second) }

@@ -1,5 +1,6 @@
 package com.tachibanalabs.accela.ui.library
 
+import com.tachibanalabs.accela.data.GameSystem
 import com.tachibanalabs.accela.data.GameFolders
 import com.tachibanalabs.accela.data.GameLibraryScanner
 import com.tachibanalabs.accela.util.StoragePaths
@@ -13,6 +14,7 @@ import android.net.Uri
 import com.tachibanalabs.accela.ui.i18n.AppLanguage
 import com.tachibanalabs.accela.ui.i18n.AppText
 import com.tachibanalabs.accela.ui.i18n.tr
+import com.tachibanalabs.accela.ui.ports.AndroidCopy
 import com.tachibanalabs.accela.ui.stage.PalcoBridge
 import com.tachibanalabs.accela.ui.stage.PalcoGameVersion
 import com.tachibanalabs.accela.ui.stage.PalcoLibraryFocus
@@ -72,6 +74,11 @@ data class LibraryGameUi(
     val download: LibraryDownload? = null,
     /** Left behind by a download that never ended (the app was closed, the battery died). */
     val unfinished: Boolean = false,
+    val system: GameSystem = GameSystem.WINDOWS,
+    /** Opened by an Android version, not by a PC game app. */
+    val forAndroid: Boolean = false,
+    /** Where that Android version stands; null for a PC game. */
+    val android: AndroidCopy? = null,
 ) {
     /** The files are all there and nothing is changing them: only then the folder is a game. */
     val settled: Boolean get() = download == null && !unfinished
@@ -109,6 +116,21 @@ enum class LibraryFilter {
         }
 }
 
+/** What the games open in. */
+enum class LibraryPlatform {
+    ALL,
+    PC,
+    ANDROID,
+    ;
+
+    val label: String
+        get() = when (this) {
+            ALL -> tr("All", "Todos")
+            PC -> "PC"
+            ANDROID -> "Android"
+        }
+}
+
 /** What the Library itself is doing to a game's folder. */
 enum class LibraryWork { APPLYING_FIX, REMOVING_FIX, DELETING }
 
@@ -126,6 +148,9 @@ internal enum class LibraryStatus {
     CLEANING,
     INCOMPLETE,
     NO_COMPATIBILITY,
+
+    /** The files are here and the Android version that opens them isn't, or not as it should. */
+    APP_MISSING,
     READY,
     NOT_READY,
     ;
@@ -134,7 +159,7 @@ internal enum class LibraryStatus {
     val working: Boolean
         get() = when (this) {
             APPLYING, REMOVING, DELETING, DOWNLOADING, UPDATING, PREPARING, CLEANING -> true
-            INCOMPLETE, NO_COMPATIBILITY, READY, NOT_READY -> false
+            INCOMPLETE, NO_COMPATIBILITY, APP_MISSING, READY, NOT_READY -> false
         }
 
     val label: String
@@ -148,6 +173,7 @@ internal enum class LibraryStatus {
             CLEANING -> tr("Cleaning up…", "Limpando…")
             INCOMPLETE -> tr("Incomplete", "Incompleto")
             NO_COMPATIBILITY -> tr("No compatibility", "Sem compatibilidade")
+            APP_MISSING -> tr("One step left", "Falta um passo")
             READY -> tr("Ready", "Pronto")
             NOT_READY -> tr("Not ready yet", "Ainda não está pronto")
         }
@@ -177,6 +203,8 @@ internal enum class LibraryStatus {
                 LibraryDownload.Stage.DOWNLOADING -> if (game.download.isUpdate) UPDATING else DOWNLOADING
             }
             game.unfinished -> INCOMPLETE
+            game.android == AndroidCopy.WORKING -> PREPARING
+            game.android == AndroidCopy.UNFINISHED -> APP_MISSING
             game.needsFix -> NO_COMPATIBILITY
             game.ready -> READY
             else -> NOT_READY
@@ -306,6 +334,7 @@ class AndroidLibraryDataSource(
         val headerUrl = meta?.str("header_url", "headerUrl", "header")
             ?: appId?.takeIf { it.isNotBlank() }?.let { "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/$it/header.jpg" }
         val compatibility = CompatibilityProbe.of(dir)
+        val system = GameSystem.of(meta?.str("system")) ?: GameSystem.WINDOWS
         val steamless = meta?.bool("steamless", "steamless_applied")
             ?: runCatching { dir.walkTopDown().any { it.isFile && it.name.endsWith(".steamless") } }.getOrDefault(false)
         val metaSize = meta?.long("size", "size_bytes", "sizeBytes") ?: 0L
@@ -337,7 +366,8 @@ class AndroidLibraryDataSource(
             sizeBytes = size,
             headerUrl = headerUrl,
             goldberg = compatibility.applied,
-            fixable = compatibility.fixable,
+            // Only the PC copy goes through a PC game app.
+            fixable = compatibility.fixable && system == GameSystem.WINDOWS,
             fixReversible = compatibility.reversible,
             steamless = steamless,
             ready = ready,
@@ -347,6 +377,8 @@ class AndroidLibraryDataSource(
             manifests = manifests,
             buildId = buildId,
             hasMeta = meta != null,
+            system = system,
+            forAndroid = system != GameSystem.WINDOWS || !meta?.str("port").isNullOrBlank(),
         )
     }
 
@@ -589,6 +621,7 @@ data class LibraryUiState(
     val games: List<LibraryGameUi> = emptyList(),
     val query: String = "",
     val filter: LibraryFilter = LibraryFilter.ALL,
+    val platform: LibraryPlatform = LibraryPlatform.ALL,
     val sort: LibrarySort = LibrarySort.RECENT,
     val error: String? = null,
     /** The games folder is on a card that isn't in the device. */
@@ -603,7 +636,7 @@ data class LibraryUiState(
     /** Filtered and sorted once per state, however many times the screen asks. */
     val visibleGames: List<LibraryGameUi> by lazy(LazyThreadSafetyMode.PUBLICATION) {
         val q = searchKey(query.trim())
-        val filtered = games.filter { game ->
+        val filtered = shelf.filter { game ->
             val matchesQuery = q.isEmpty() || game.nameKey.contains(q) || (game.appId?.contains(q) == true)
             val matchesFilter = when (filter) {
                 LibraryFilter.ALL -> true
@@ -620,9 +653,37 @@ data class LibraryUiState(
         }
     }
 
-    val totalCount: Int get() = games.size
-    val readyCount: Int get() = games.count { it.ready }
-    val noGoldbergCount: Int get() = games.count { it.needsFix }
+    /** There are games of both kinds, so it is worth telling them apart. */
+    val mixed: Boolean get() = games.any { it.forAndroid } && games.any { !it.forAndroid }
+
+    /** The games of the chosen [platform]. */
+    val shelf: List<LibraryGameUi>
+        get() = when (platform) {
+            LibraryPlatform.PC -> if (mixed) games.filter { !it.forAndroid } else games
+            LibraryPlatform.ANDROID -> if (mixed) games.filter { it.forAndroid } else games
+            LibraryPlatform.ALL -> games
+        }
+
+    /** Filters that leave something out and something in, and the one that is on. */
+    val filters: List<LibraryFilter>
+        get() {
+            val fixes = games.count { it.needsFix }
+            val ready = games.count { it.ready }
+            return LibraryFilter.entries.filter {
+                it == filter || when (it) {
+                    LibraryFilter.ALL -> true
+                    LibraryFilter.READY -> ready in 1 until games.size
+                    LibraryFilter.NO_GOLDBERG -> fixes > 0
+                }
+            }
+        }
+
+    /** "12 games · 48.2 GB". */
+    val summary: String
+        get() {
+            val count = if (games.size == 1) tr("1 game", "1 jogo") else tr("${games.size} games", "${games.size} jogos")
+            return if (totalBytes > 0L) "$count · ${formatBytes(totalBytes)}" else count
+        }
 
     /** The work going on in [game]'s folder, if any. */
     fun workOn(game: LibraryGameUi): LibraryWork? = work?.takeIf { busyGameId == game.id }
@@ -630,6 +691,10 @@ data class LibraryUiState(
     val isEmpty: Boolean get() = !loading && error == null && accessible && !cardMissing && games.isEmpty()
     val hasNoMatches: Boolean get() = !loading && error == null && games.isNotEmpty() && visibleGames.isEmpty()
 }
+
+/** Which copies open in an Android version, and where each of those stands. */
+internal fun LibraryUiState.withAndroid(copies: Map<String, AndroidCopy>): LibraryUiState =
+    if (copies.isEmpty()) this else copy(games = games.map { game -> copies[game.path]?.let { game.copy(forAndroid = true, android = it) } ?: game })
 
 /**
  * State + actions for the Biblioteca. Scanning/actions run on IO; UI state is a [StateFlow];
@@ -721,6 +786,8 @@ class LibraryController(
 
     fun setFilter(value: LibraryFilter) = _state.update { it.copy(filter = value) }
 
+    fun setPlatform(value: LibraryPlatform) = _state.update { it.copy(platform = value) }
+
     fun setSort(value: LibrarySort) = _state.update { it.copy(sort = value) }
 
     /** Focuses a game on the Companion (second screen shows cover/name/badges). */
@@ -739,6 +806,7 @@ class LibraryController(
                     busy = it.id == _state.value.busyGameId,
                     // Steam's side and the update state are added live by `withVersion`.
                     version = PalcoGameVersion(installedBuild = it.buildId, path = it.path),
+                    forAndroid = it.forAndroid,
                 )
             },
         )

@@ -1,6 +1,7 @@
 package com.tachibanalabs.accela.ui.state
 
 import com.tachibanalabs.accela.data.DepotList
+import com.tachibanalabs.accela.data.SteamAppInfo
 import com.tachibanalabs.accela.data.SteamInfoBatch
 import com.tachibanalabs.accela.data.SteamInfoException
 import com.tachibanalabs.accela.ui.i18n.tr
@@ -91,7 +92,13 @@ sealed interface EngineEvent {
 interface EngineBridge {
     val capabilities: EngineCapabilities
 
-    fun run(job: QueueJob, settings: AppSettings, nextJobName: String? = null): Flow<EngineEvent>
+    /** [steamInfo] tells which system each part of the package is for, when its name doesn't. */
+    fun run(
+        job: QueueJob,
+        settings: AppSettings,
+        nextJobName: String? = null,
+        steamInfo: suspend (appId: String) -> SteamAppInfo? = { null },
+    ): Flow<EngineEvent>
 
     suspend fun cancel(jobId: String) {}
 
@@ -126,7 +133,12 @@ class FakeEngineBridge(private val timeScale: Float = 1f) : EngineBridge {
         available = false,
     )
 
-    override fun run(job: QueueJob, settings: AppSettings, nextJobName: String?): Flow<EngineEvent> = flow {
+    override fun run(
+        job: QueueJob,
+        settings: AppSettings,
+        nextJobName: String?,
+        steamInfo: suspend (appId: String) -> SteamAppInfo?,
+    ): Flow<EngineEvent> = flow {
         val startedAt = System.currentTimeMillis()
         fun ms(base: Long): Long = (base / timeScale).toLong().coerceAtLeast(1L)
         val totalBytes = if (job.bytesTotal > 0L) job.bytesTotal else job.totalBytes
@@ -277,7 +289,12 @@ private fun compatibilitySkipped(): String = EngineCopy.nothingExtra()
 class PendingRealEngineBridge : EngineBridge {
     override val capabilities: EngineCapabilities = EngineCapabilities(pauseResume = false, realEngine = true)
 
-    override fun run(job: QueueJob, settings: AppSettings, nextJobName: String?): Flow<EngineEvent> = flow {
+    override fun run(
+        job: QueueJob,
+        settings: AppSettings,
+        nextJobName: String?,
+        steamInfo: suspend (appId: String) -> SteamAppInfo?,
+    ): Flow<EngineEvent> = flow {
         emit(EngineEvent.Log("core.process", LogLevel.INFO, tr("The engine is not part of this build. ${job.fileName} was not started.", "O motor não faz parte deste build. ${job.fileName} não foi iniciado.")))
         emit(
             EngineEvent.Failed(

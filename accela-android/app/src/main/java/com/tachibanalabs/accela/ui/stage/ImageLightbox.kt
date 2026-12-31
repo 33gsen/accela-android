@@ -14,7 +14,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -80,6 +79,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.tachibanalabs.accela.ui.i18n.tr
+import com.tachibanalabs.accela.ui.theme.readable
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
@@ -204,7 +204,7 @@ fun ImageLightbox(
                                     text = "$n",
                                     style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.Bold,
-                                    color = accent,
+                                    color = accent.readable(),
                                 )
                             }
                             Text(
@@ -307,7 +307,7 @@ fun ImageLightbox(
                                     }
                                 },
                         )
-                        if (!loaded) LoadingIndicator(color = accent)
+                        if (!loaded) LoadingIndicator(color = accent.readable())
                     }
                 }
 

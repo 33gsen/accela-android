@@ -81,7 +81,7 @@ class CompatibilityFixTest {
     fun `games with nothing to fix stay out of the no compatibility filter`() {
         val state = LibraryUiState(games = listOf(missing, fixed.copy(id = "/f"), missing.copy(id = "/n", fixable = false)), filter = LibraryFilter.NO_GOLDBERG)
         assertEquals(listOf("/g"), state.visibleGames.map { it.id })
-        assertEquals(1, state.noGoldbergCount)
+        assertTrue(LibraryFilter.NO_GOLDBERG in state.filters)
     }
 
     // ---- controller -----------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 package com.tachibanalabs.accela.ui.state
 
+import com.tachibanalabs.accela.data.GameSystem
 import com.tachibanalabs.accela.data.InstalledGame
 import com.tachibanalabs.accela.data.GameVersion
 import com.tachibanalabs.accela.data.SteamAppInfo
@@ -69,6 +70,15 @@ data class JobUpdate(
     val keepSteamless: Boolean = false,
 )
 
+/** The Android version a download is for: its files are what matters, not a game for a PC game app. */
+data class JobPort(
+    /** Its project, which is also how the catalogue names it. */
+    val repo: String,
+    val name: String,
+    /** It only accepts the prepared .exe. */
+    val clean: Boolean = false,
+)
+
 /** One item in the processing queue. While RUNNING, progress/speed/phase are live. */
 data class QueueJob(
     val id: String,
@@ -106,6 +116,9 @@ data class QueueJob(
     val steamlessApplied: Boolean = false,
     /** Non-null when this job updates a game that is already installed. */
     val update: JobUpdate? = null,
+    /** Which of the game's copies to download. Only an Android version asks for another than Windows. */
+    val system: GameSystem = GameSystem.WINDOWS,
+    val port: JobPort? = null,
 ) {
     val isActive: Boolean get() = status == JobStatus.RUNNING
     val isQueued: Boolean get() = status == JobStatus.QUEUED
@@ -203,7 +216,7 @@ enum class HubcapErrorKind {
 }
 
 enum class SearchSort(private val labelEn: String, private val labelPt: String) {
-    RELEVANCE("Relevance", "Relev."),
+    RELEVANCE("Relevance", "Relevância"),
     ALPHABETICAL("A–Z", "A–Z"),
     ;
 
@@ -482,8 +495,12 @@ data class AppUiState(
     val updates: UpdatesUiState = UpdatesUiState(),
     /** Read it with [communityOf], which honours the privacy switch. */
     val community: CommunityUiState = CommunityUiState(),
+    /** What Home suggests. */
+    val discover: DiscoverUiState = DiscoverUiState(),
     /** Apps that can open the games, and the "Open in…" sheet. */
     val runners: RunnersUiState = RunnersUiState(),
+    /** Versions of the games made for Android. */
+    val ports: PortsUiState = PortsUiState(),
     /** ACCELA's own updates (not the games'). */
     val appUpdate: AppUpdateState = AppUpdateState(),
     val engine: EngineInfo = EngineInfo(),

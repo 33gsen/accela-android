@@ -122,6 +122,7 @@ import com.tachibanalabs.accela.ui.theme.LocalAccelaColors
 import com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics
 import com.tachibanalabs.accela.ui.theme.PillShape
 import com.tachibanalabs.accela.ui.theme.SheetShape
+import com.tachibanalabs.accela.ui.theme.readable
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -182,7 +183,7 @@ internal fun CommunityCard(
                 text = tr("Community", "Comunidade"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = accent,
+                color = accent.readable(),
             )
             Spacer(Modifier.height(12.dp))
             AnimatedContent(
@@ -328,7 +329,7 @@ private fun RunnerChip(label: String, selected: Boolean, accent: Color, onClick:
             labelColor = c.onSurface,
             selectedContainerColor = accent.copy(alpha = 0.26f).compositeOver(c.surfaceContainerHigh),
             selectedLabelColor = c.onSurface,
-            selectedLeadingIconColor = accent,
+            selectedLeadingIconColor = accent.readable(),
         ),
         border = null,
     )
@@ -349,7 +350,7 @@ private fun ActionPill(label: String, icon: ImageVector?, accent: Color, modifie
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (icon != null) Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+            if (icon != null) Icon(icon, contentDescription = null, tint = accent.readable(), modifier = Modifier.size(18.dp))
             Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -372,7 +373,7 @@ private fun Attribution(focus: CommunityFocus, actions: CommunityActions, accent
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(if (link.copied) LinkCopy.copied() else tr("Community data: EmuReady", "Dados da comunidade: EmuReady"), style = MaterialTheme.typography.labelLarge, color = c.onSurfaceVariant)
-        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = accent.readable(), modifier = Modifier.size(16.dp))
     }
 }
 
@@ -517,7 +518,7 @@ private fun ReportHeader(report: CommunityReport, focus: CommunityFocus, accent:
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             closenessLabel(report, focus.device)?.let {
-                Text(it, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = accent, maxLines = 1)
+                Text(it, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = accent.readable(), maxLines = 1)
             }
             report.createdAtMs?.let {
                 Text(formatBuildDate(it / 1000L), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1)
@@ -855,7 +856,7 @@ internal fun CommunityPage(
 @Composable
 private fun LoadMore(focus: CommunityFocus, actions: CommunityActions, accent: Color) {
     if (focus.state.loadingMore) {
-        Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator(color = accent, modifier = Modifier.size(40.dp)) }
+        Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator(color = accent.readable(), modifier = Modifier.size(40.dp)) }
         return
     }
     if (focus.state.moreFailed) {

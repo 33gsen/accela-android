@@ -1,3 +1,4 @@
+import accela.build.BundleAndroidVersions
 import accela.build.BundleReleaseNotes
 import accela.build.StageEngineAssets
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -116,8 +117,8 @@ android {
         applicationId = "com.tachibanalabs.accela"
         minSdk = 26
         targetSdk = accelaTargetSdk
-        versionCode = 20
-        versionName = "1.7.0"
+        versionCode = 21
+        versionName = "1.8.0"
         vectorDrawables.useSupportLibrary = true
         buildConfigField("int", "TARGET_SDK", "$accelaTargetSdk")
         buildConfigField("boolean", "SAFE_MODE", "$accelaSafeMode")
@@ -152,8 +153,10 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // What makes Compose fast: R8 inlines and removes what nobody calls. Names stay as they are
+            // (proguard-rules.pro), so a crash report can be read without a map.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -203,8 +206,17 @@ val bundleReleaseNotes = tasks.register<BundleReleaseNotes>("bundleReleaseNotes"
     outputDir.set(layout.buildDirectory.dir("generated/accelaReleaseNotes"))
 }
 
+/** Games with an Android version: what the app knows before it reads a newer list. */
+val bundleAndroidVersions = tasks.register<BundleAndroidVersions>("bundleAndroidVersions") {
+    group = "build"
+    description = "Puts recomps/recomps.json into assets/android-versions.json. Fails when it is missing."
+    list.set(rootProject.file("../recomps/recomps.json"))
+    outputDir.set(layout.buildDirectory.dir("generated/accelaAndroidVersions"))
+}
+
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(bundleAndroidVersions, BundleAndroidVersions::outputDir)
         variant.sources.assets?.addGeneratedSourceDirectory(bundleReleaseNotes, BundleReleaseNotes::outputDir)
         if (accelaWithEngine || accelaEnginePayloadOverride != null) {
             variant.sources.assets?.addGeneratedSourceDirectory(stageEngineAssets, StageEngineAssets::outputDir)

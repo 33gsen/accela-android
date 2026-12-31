@@ -1,23 +1,11 @@
 # ACCELA Android — R8 rules (release builds).
-# Minification is disabled in the skeleton (see app/build.gradle.kts). When enabling it,
-# keep kotlinx.serialization models and OkHttp/Coil reflection entry points.
+# Libraries bring their own rules (kotlinx.serialization, OkHttp, Coil, Compose, Media3).
 
-# kotlinx.serialization
--keepattributes *Annotation*, InnerClasses
--dontnote kotlinx.serialization.**
--keepclassmembers class com.tachibanalabs.accela.** {
-    *** Companion;
-}
--keepclasseswithmembers class com.tachibanalabs.accela.** {
-    kotlinx.serialization.KSerializer serializer(...);
-}
+# The source is public: hiding names would only make crash reports unreadable.
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
 
-# OkHttp
--dontwarn okhttp3.**
--dontwarn okio.**
+# Optional TLS providers OkHttp looks for and Android doesn't have.
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
-
-# Coil 3
--dontwarn coil3.**

@@ -21,7 +21,16 @@ data class InstalledGame(
     val goldberg: Boolean = false,
     val steamless: Boolean = false,
     val hasMeta: Boolean = false,
-)
+    /** Which of the game's copies this is. */
+    val system: GameSystem = GameSystem.WINDOWS,
+    /** Android version the copy was downloaded for ([com.tachibanalabs.accela.data.ports.PortVersion.repo]). */
+    val port: String? = null,
+    /** Android versions whose files were made from this folder, and the build they came from. */
+    val prepared: Map<String, String> = emptyMap(),
+) {
+    /** Downloaded to be opened by an Android version, not by a PC game app. */
+    val isForAndroid: Boolean get() = port != null || system != GameSystem.WINDOWS
+}
 
 fun GameItem.toInstalledGame(): InstalledGame = InstalledGame(
     path = path,
@@ -35,6 +44,9 @@ fun GameItem.toInstalledGame(): InstalledGame = InstalledGame(
     goldberg = meta?.goldberg ?: goldbergApplied,
     steamless = steamless == true,
     hasMeta = hasMeta,
+    system = meta?.system ?: GameSystem.WINDOWS,
+    port = meta?.port,
+    prepared = meta?.prepared.orEmpty(),
 )
 
 /** Same game after its `meta.json` changed (an update finished). */
@@ -43,6 +55,9 @@ fun InstalledGame.withMeta(meta: GameMeta): InstalledGame = copy(
     depots = meta.depots.map { InstalledDepot(it.id, it.manifestId, it.sizeBytes) },
     availableDepotIds = meta.availableDepots.toSet(),
     hasMeta = true,
+    system = meta.system,
+    port = meta.port,
+    prepared = meta.prepared,
 )
 
 /** Why ACCELA cannot say whether a game is up to date. */
@@ -169,7 +184,7 @@ object GameUpdatePolicy {
         if (builds == 0) return UpdateState.UpToDate
         val known = game.depots.map { it.id }.toSet()
         val target = info.depots.filter { it.id in known && it.manifest != null }
-            .ifEmpty { SteamDepotSelection.baseDepots(info) }
+            .ifEmpty { SteamDepotSelection.baseDepots(info, game.system) }
         if (target.isEmpty()) return UpdateState.Unknown(UpdateUnknown.NO_PUBLIC_INFO)
         return UpdateState.Available(plan(game, info, target.map { it.toUpdate(isNew = false) }))
     }
@@ -183,7 +198,7 @@ object GameUpdatePolicy {
         val trigger = if (known.isEmpty()) baseChanged else baseChanged || (builds != null && builds < 0)
         if (!trigger) return emptyList()
         val installed = game.depots.map { it.id }.toSet()
-        return SteamDepotSelection.baseDepots(info)
+        return SteamDepotSelection.baseDepots(info, game.system)
             .filter { it.id !in installed && it.id !in known }
             .map { it.toUpdate(isNew = true) }
     }

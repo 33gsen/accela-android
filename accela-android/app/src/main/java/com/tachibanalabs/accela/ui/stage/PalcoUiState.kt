@@ -1,5 +1,6 @@
 package com.tachibanalabs.accela.ui.stage
 
+import com.tachibanalabs.accela.ui.ports.PortView
 import com.tachibanalabs.accela.ui.library.UpdateView
 import com.tachibanalabs.accela.ui.state.CommunityFocus
 import com.tachibanalabs.accela.ui.theme.AccentPreset
@@ -183,6 +184,10 @@ data class PalcoHubcapFocus(
     val downloaded: Boolean = false,
     val manifestAvailable: Boolean = true,
     val version: PalcoGameVersion = PalcoGameVersion(),
+    /** Found in Search: its page starts on the side Search is showing. */
+    val fromSearch: Boolean = true,
+    /** The Android version the page is about; null when the game has none. */
+    val port: PortView? = null,
 )
 
 /** Library focus: the game the user is looking at in the Biblioteca. */
@@ -198,6 +203,8 @@ data class PalcoLibraryFocus(
     /** Goldberg/delete is working on the folder: an update cannot start now. */
     val busy: Boolean = false,
     val version: PalcoGameVersion = PalcoGameVersion(),
+    /** Opened by its Android version, not by a PC game app. */
+    val forAndroid: Boolean = false,
 )
 
 data class PalcoSuccess(
@@ -211,6 +218,8 @@ data class PalcoSuccess(
     val path: String? = null,
     /** "Updated to build 22529139" for updates; null = a new game, ready to play. */
     val updatedLabel: String? = null,
+    /** The Android version it was downloaded for. */
+    val port: PortView? = null,
 )
 
 data class PalcoError(
@@ -254,6 +263,8 @@ data class PalcoUiState(
     val community: CommunityFocus? = null,
     val success: PalcoSuccess? = null,
     val error: PalcoError? = null,
+    /** The main display shows the job's game. See [PalcoBridge.homeOnTop]. */
+    val gameOnTop: Boolean = false,
     /** Installed runners by name; null = not known yet. */
     val runners: List<String>? = null,
     /** The main display is asking which runner to open the game in. */

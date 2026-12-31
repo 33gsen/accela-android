@@ -1,18 +1,14 @@
 package com.tachibanalabs.accela.ui.settings
 
-/**
- * Pure model of the Settings composition (JVM-tested): which sections exist, in which order, and
- * which one the section navigator highlights for a given scroll position.
- */
+/** The pages of Settings, in the order of the list. */
 enum class SettingsSectionId {
     ACCOUNT,
     DOWNLOADS,
-    PROCESSING,
     LOOK,
-    FEEL,
-    LANGUAGE,
     COMPANION,
     SYSTEM,
+
+    /** Opens from the version card under the list, which already does what matters by itself. */
     UPDATES,
     ABOUT,
 }
@@ -33,43 +29,23 @@ object SettingsLayout {
     }
 
     /**
-     * Companion only exists where a second display does (Thor); phones never see it. System only
-     * exists while it has something to ask.
+     * The rows of the list. Companion only exists where a second display does (Thor); phones never see
+     * it. System only exists while it has something to ask.
      */
     fun sections(stageAvailable: Boolean, systemRows: List<SystemRow>): List<SettingsSectionId> =
         SettingsSectionId.entries.filter {
             when (it) {
                 SettingsSectionId.COMPANION -> stageAvailable
                 SettingsSectionId.SYSTEM -> systemRows.isNotEmpty()
+                SettingsSectionId.UPDATES -> false
                 else -> true
             }
         }
 
-    /** The open section, or the one before it when it just left the list (its last item was settled). */
+    /** The open page, or the row before it when it just left the list (its last item was settled). */
     fun shown(selected: SettingsSectionId, sections: List<SettingsSectionId>): SettingsSectionId =
-        if (selected in sections) selected else sections.lastOrNull { it < selected } ?: sections.firstOrNull() ?: SettingsSectionId.ACCOUNT
+        if (selected == SettingsSectionId.UPDATES || selected in sections) selected else sections.lastOrNull { it < selected } ?: SettingsSectionId.ACCOUNT
 
-    /**
-     * Section highlighted by the navigator while scrolling a single column. [firstVisibleIndex] is
-     * the lazy list index (index 0 is the hero, sections start at [firstSectionIndex]).
-     * At the very bottom the last section wins even if it never reaches the top.
-     */
-    fun activeFor(
-        firstVisibleIndex: Int,
-        sections: List<SettingsSectionId>,
-        firstSectionIndex: Int,
-        atEnd: Boolean,
-    ): SettingsSectionId {
-        if (sections.isEmpty()) return SettingsSectionId.ACCOUNT
-        if (atEnd) return sections.last()
-        val i = (firstVisibleIndex - firstSectionIndex).coerceIn(0, sections.lastIndex)
-        return sections[i]
-    }
-
-    /** Lazy list index of [id] (hero + sticky navigator come first). */
-    fun indexOf(id: SettingsSectionId, sections: List<SettingsSectionId>, firstSectionIndex: Int): Int =
-        firstSectionIndex + sections.indexOf(id).coerceAtLeast(0)
-
-    /** Wide layouts (landscape phone, Thor main) use list-detail; portrait phones a single column. */
+    /** Wide layouts (landscape phone, Thor main) use list-detail; on portrait phones a row opens its page. */
     fun twoPane(widthDp: Float, heightDp: Float): Boolean = widthDp > heightDp && widthDp >= 600f
 }

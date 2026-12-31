@@ -1,5 +1,9 @@
 package com.tachibanalabs.accela.ui.state
 
+import com.tachibanalabs.accela.ui.ports.PortSheetState
+import com.tachibanalabs.accela.ui.ports.PortView
+import com.tachibanalabs.accela.ui.ports.openablePort
+import com.tachibanalabs.accela.ui.ports.portSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
@@ -51,6 +55,9 @@ data class ShellState(
     val queueCount: Int,
     val statusTone: StatusTone,
     val runnerSheet: RunnerSheetState?,
+    /** The Android version "Open in…" can offer beside the PC game apps. */
+    val runnerPort: PortView?,
+    val portSheet: PortSheetState?,
     /** Only which screen of the updater is open or waiting: its progress never reaches the shell. */
     val updateMoment: AppUpdateMoment?,
     val updateWaiting: AppUpdateMoment?,
@@ -63,6 +70,8 @@ fun AppUiState.forShell() = ShellState(
     queueCount = queueCount,
     statusTone = statusTone,
     runnerSheet = runners.sheet,
+    runnerPort = runners.sheet?.game?.steamAppId?.let { openablePort(it.toString()) },
+    portSheet = portSheet(),
     updateMoment = appUpdate.moment,
     updateWaiting = appUpdate.waiting,
 )
@@ -87,7 +96,9 @@ fun AppUiState.forSearch(): AppUiState = copy(
     closingJob = null,
     jobs = jobs.versionJobs(),
     lastFinished = lastFinished?.takeIf { it.isUpdate },
-    library = Blank.library,
+    // The Android versions of a game look for the copies they use.
+    library = Blank.library.copy(installed = library.installed),
+    discover = Blank.discover,
     runners = Blank.runners,
     appUpdate = Blank.appUpdate,
     engine = Blank.engine,
@@ -112,6 +123,8 @@ fun AppUiState.forSettings(): AppUiState = copy(
     library = Blank.library,
     updates = Blank.updates,
     community = Blank.community,
+    discover = Blank.discover,
+    ports = Blank.ports,
     runners = Blank.runners,
     recentZip = null,
 )
@@ -122,6 +135,8 @@ fun AppUiState.forStatus(): AppUiState = copy(
     hubcap = Blank.hubcap.copy(account = hubcap.account),
     updates = Blank.updates,
     community = Blank.community,
+    discover = Blank.discover,
+    ports = Blank.ports,
     runners = Blank.runners,
     appUpdate = Blank.appUpdate,
     recentZip = null,

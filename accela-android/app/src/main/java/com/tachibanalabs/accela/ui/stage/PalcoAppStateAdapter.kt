@@ -3,8 +3,12 @@ package com.tachibanalabs.accela.ui.stage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import com.tachibanalabs.accela.data.GameSystem
 import com.tachibanalabs.accela.ui.library.LibraryUpdates
 import com.tachibanalabs.accela.ui.library.UpdateAction
+import com.tachibanalabs.accela.ui.ports.port
+import com.tachibanalabs.accela.ui.ports.portFor
+import com.tachibanalabs.accela.ui.ports.portOf
 import com.tachibanalabs.accela.ui.state.AppUiState
 import com.tachibanalabs.accela.ui.state.CommunityActions
 import com.tachibanalabs.accela.ui.state.EngineCopy
@@ -20,10 +24,12 @@ import com.tachibanalabs.accela.ui.state.QueueJob
 import com.tachibanalabs.accela.ui.state.communityOf
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.theme.StatusTone
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -33,6 +39,9 @@ import kotlinx.coroutines.flow.stateIn
  * official `AppUiState` so the Palco can show DEPOTS/LIBRARY modes on top of the same source of
  * truth.
  */
+/** A game picked on the main display. Every tap is another arrival, also of the same game. */
+class PalcoArrival(val gameKey: String?)
+
 object PalcoBridge {
     /** Game currently focused in the Biblioteca (null when none / after leaving the screen). */
     val libraryFocus = MutableStateFlow<PalcoLibraryFocus?>(null)
@@ -42,6 +51,15 @@ object PalcoBridge {
 
     /** Search result currently focused in Hubcap (null when none / after leaving the screen). */
     val hubcapFocus = MutableStateFlow<PalcoHubcapFocus?>(null)
+
+    /**
+     * Home is the main display's tab. While something downloads it shows the game (art, name, genres,
+     * what comes next), so the second screen keeps to the download: the two never say the same thing.
+     */
+    val homeOnTop = MutableStateFlow(false)
+
+    /** The game picked on the main display just now: its page fills in on the second screen. */
+    val arrival = MutableStateFlow<PalcoArrival?>(null)
 
     fun focusGame(focus: PalcoLibraryFocus?) {
         libraryFocus.value = focus
@@ -68,6 +86,9 @@ object PalcoBridge {
     }
 }
 
+/** What the page of a game with Android versions can ask for. */
+enum class PortAction { MAIN, VERSIONS, PAGE, UPDATE, CANCEL }
+
 /**
  * Actions the Companion (second screen) can trigger. The app shell wires these to the same
  * controller methods used by the main screen, so touching the companion is just another way of
@@ -84,6 +105,12 @@ object PalcoActions {
 
     /** Update flow of the installed game at `path` (start, retry, cancel, verify, settings). */
     var onUpdateGame: (path: String, action: UpdateAction) -> Unit = { _, _ -> }
+    /** The Android versions of the game on screen. */
+    var onPortSide: (appId: String, android: Boolean) -> Unit = { _, _ -> }
+    var onPort: (appId: String, action: PortAction) -> Unit = { _, _ -> }
+
+    /** Games whose version was just chosen: their page goes on with the download. */
+    var portConfirmed: Flow<String> = emptyFlow()
     var onOpenLibrary: () -> Unit = {}
     var onOpenHubcap: () -> Unit = {}
     var onOpenConsole: () -> Unit = {}
@@ -129,8 +156,9 @@ fun AppUiState.toPalcoUiState(
             .copy(
                 // An update keeps what the installed game already has for preparation. Compatibility
                 // is always part of the pipeline now.
-                steamlessPlanned = settings.runSteamless || job.update?.keepSteamless == true,
-                goldbergPlanned = true,
+                // An Android version takes the files as they are, unless it says otherwise.
+                steamlessPlanned = job.update?.keepSteamless == true || (job.port?.clean ?: settings.runSteamless) && job.system == GameSystem.WINDOWS,
+                goldbergPlanned = job.system == GameSystem.WINDOWS,
             )
     }
     val phase = processing?.phase
@@ -165,6 +193,7 @@ fun AppUiState.toPalcoUiState(
             path = job.destination?.takeIf { it.isNotBlank() }
                 ?: "${settings.destination.trimEnd('/')}/${job.displayName.ifBlank { job.fileName }}",
             updatedLabel = job.doneLabel.takeIf { job.isUpdate },
+            port = job.port?.let { p -> ports.game(job.appId)?.versions?.firstOrNull { it.repo == p.repo } }?.let { port(job.appId!!, it) },
         )
     }
 
@@ -209,7 +238,7 @@ fun AppUiState.toPalcoUiState(
         },
         depots = depotSelection,
         libraryFocus = libraryFocus?.let(::withVersion),
-        hubcapFocus = hubcapFocus?.let(::withVersion),
+        hubcapFocus = hubcapFocus?.let { withVersion(it).copy(port = portOf(it.appId, it.fromSearch)) },
         manifestFetch = hubcap.manifestFetch(),
         // Same precedence as the focus moments: the Library game first.
         community = communityOf(if (libraryFocus != null) libraryFocus.appId else hubcapFocus?.appId),
@@ -230,7 +259,7 @@ fun AppUiState.toPalcoUiState(
 }
 
 /** A search result as a focus, with what Steam publishes about it (size, build, date). */
-fun HubcapResult.toPalcoFocus(): PalcoHubcapFocus = PalcoHubcapFocus(
+fun HubcapResult.toPalcoFocus(fromSearch: Boolean = true): PalcoHubcapFocus = PalcoHubcapFocus(
     appId = appId,
     name = name,
     sizeLabel = sizeLabel,
@@ -238,6 +267,7 @@ fun HubcapResult.toPalcoFocus(): PalcoHubcapFocus = PalcoHubcapFocus(
     downloaded = downloaded,
     manifestAvailable = manifestAvailable,
     version = PalcoGameVersion(latestBuild = buildId, latestAtSec = buildDateSec),
+    fromSearch = fromSearch,
 )
 
 /** Adds the installed build and the live update state when the game is in the Library. */
@@ -247,14 +277,15 @@ fun AppUiState.withVersion(focus: PalcoHubcapFocus): PalcoHubcapFocus {
     return focus.copy(version = versionOf(row, focus.version))
 }
 
-fun AppUiState.withVersion(focus: PalcoLibraryFocus): PalcoLibraryFocus {
+fun AppUiState.withVersion(game: PalcoLibraryFocus): PalcoLibraryFocus {
+    val focus = if (portFor(game.path) != null) game.copy(forAndroid = true) else game
     val row = updates.rows.firstOrNull { it.game.path == focus.path } ?: return focus
     return focus.copy(version = versionOf(row, focus.version))
 }
 
 /** The installed copy of a search result, matched the way "In library" is (AppID, then name). */
 private fun AppUiState.installedRow(appId: String, name: String): GameUpdateRow? {
-    val same = updates.rows.filter { it.game.appId == appId }
+    val same = updates.rows.filter { it.game.appId == appId && it.game.system == GameSystem.WINDOWS }
     if (same.isNotEmpty()) return same.firstOrNull { it.version.available != null } ?: same.first()
     val key = LibraryInstallIndex.nameKey(name).ifEmpty { return null }
     return updates.rows.firstOrNull { it.game.appId == null && LibraryInstallIndex.nameKey(it.game.name) == key }
@@ -359,7 +390,8 @@ fun rememberPalcoState(appState: StateFlow<AppUiState>): StateFlow<PalcoUiState>
             PalcoBridge.libraryFocus,
             PalcoBridge.depotSelection,
             PalcoBridge.hubcapFocus,
-        ) { state, focus, depots, hubcap -> state.toPalcoUiState(focus, depots, hubcap) }
+            PalcoBridge.homeOnTop,
+        ) { state, focus, depots, hubcap, onTop -> state.toPalcoUiState(focus, depots, hubcap).copy(gameOnTop = onTop) }
             .stateIn(
                 scope = scope,
                 started = SharingStarted.WhileSubscribed(5_000),

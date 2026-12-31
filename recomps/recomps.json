@@ -1,0 +1,4730 @@
+{
+ "schema": 1,
+ "updated": "2026-12-31",
+ "games": {
+  "70": {
+   "name": "Half-Life",
+   "versions": [
+    {
+     "name": "Half-Life",
+     "needs": "windows",
+     "take": {
+      "as": "place",
+      "to": "xash",
+      "what": [
+       "valve/**"
+      ]
+     },
+     "screens": 2,
+     "package": "de.harmssi.thorhalflife",
+     "signer": "0a3d63eada1600d70f5a09d317637be492b006f16d2b241bd1694b037c6fae97",
+     "repo": "harmssi/thor-halflife",
+     "by": "harmssi",
+     "stars": 7,
+     "downloads": 1450,
+     "version": "v0.2.0",
+     "date": "2026-11-05",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/harmssi/thor-halflife/releases/download/v0.2.0/ThorHalfLife-0.2.0.apk",
+      "size": 16151138,
+      "sha256": "2483d3b952148616e45f2b8286a9ff4b5532469416265947c77f2d166e4d56a4"
+     }
+    }
+   ]
+  },
+  "2210": {
+   "name": "Quake 4",
+   "versions": [
+    {
+     "name": "Quake 4",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.darkmatter.openq4",
+     "signer": "330d54ddd4d7e38d87e5fdad9c6ee33a8ea95e7ddbdaf6e2e5e8c350658ffed0",
+     "repo": "openQ4/openQ4",
+     "by": "openQ4",
+     "stars": 273,
+     "downloads": 708,
+     "version": "v0.16.0",
+     "date": "2026-12-25",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/openQ4/openQ4/releases/download/v0.16.0/openq4-0.16.0-android-arm64-experimental.apk",
+      "size": 840920377,
+      "sha256": "5ac76d442f34e8c9ac797a9dec64b9fc4be6607047df73ef288ebd5d1e234969"
+     },
+     "pick": "(?i)-android-arm64.*\\.apk$"
+    }
+   ]
+  },
+  "2270": {
+   "name": "Wolfenstein 3D",
+   "versions": [
+    {
+     "name": "Wolfenstein 3D",
+     "needs": "windows",
+     "take": {
+      "as": "hand",
+      "to": "Android/data/com.wolfhound.canavar/files"
+     },
+     "package": "com.wolfhound.canavar",
+     "signer": "dea3831490821c32f3630e4c3893c8eb6d860b3b3dff5819900de8b8c1638353",
+     "repo": "CanavarIT/WOlfhound3D",
+     "by": "CanavarIT",
+     "stars": 1,
+     "downloads": 341,
+     "version": "v1.0",
+     "date": "2026-11-10",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/CanavarIT/WOlfhound3D/releases/download/v1.0/wolfhound3D.apk",
+      "size": 10618096,
+      "sha256": "db8aa768e85df8fe241150e9265f9c55da2104edd259d6ae31163ad6589da194"
+     }
+    }
+   ]
+  },
+  "2280": {
+   "name": "DOOM",
+   "versions": [
+    {
+     "name": "UZDoom",
+     "line": {
+      "en": "Your game with modern graphics, on two screens",
+      "pt": "O seu jogo com gráficos modernos, em duas telas"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "file",
+      "what": [
+       "DOOM.WAD",
+       "DOOM2.WAD"
+      ]
+     },
+     "screens": 2,
+     "package": "com.mobilerpgpack.phone.dualscreen",
+     "signer": "10206e1ffb03985897392c84f44a7a01f7027a22b0869020b55848cb9d720ed7",
+     "repo": "andreyvelsk/com.mobilerpgpack.phone",
+     "by": "andreyvelsk",
+     "stars": 20,
+     "downloads": 2049,
+     "version": "2.9.1-ds.1.0.2",
+     "date": "2026-06-10",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/andreyvelsk/com.mobilerpgpack.phone/releases/download/2.9.1-ds.1.0.2/Classic.Core.Dualscreen_fdroid_release_v2.9.1-ds.1.0.2_b67_2026_06_10_10_20.apk",
+      "size": 96047488,
+      "sha256": "adb06abf15cffe3aab113ad7a8813b060704e1b9af1532f3ac4f750e47a731d1"
+     }
+    },
+    {
+     "name": "Crispy Doom",
+     "line": {
+      "en": "Comes with the first episode, which is free",
+      "pt": "Já vem com o primeiro episódio, que é grátis"
+     },
+     "needs": "none",
+     "package": "com.crispy.doom",
+     "signer": "dea3831490821c32f3630e4c3893c8eb6d860b3b3dff5819900de8b8c1638353",
+     "repo": "CanavarIT/CrispyDoom-Android-port",
+     "by": "CanavarIT",
+     "stars": 1,
+     "downloads": 1566,
+     "version": "V1.0",
+     "date": "2026-10-02",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/CanavarIT/CrispyDoom-Android-port/releases/download/V1.0/crispydoom.apk",
+      "size": 26300234,
+      "sha256": "8280d59b7b53be7a385e421c5c6c0657cc2395d46ccfd237d5b43ea9147fe07d"
+     }
+    }
+   ]
+  },
+  "2990": {
+   "name": "FlatOut 2",
+   "versions": [
+    {
+     "name": "FlatOut 2",
+     "needs": "own:GOG",
+     "package": "com.deivid22srk.flatout2",
+     "signer": "843d57ab21ed0a56a47269dcc0bf527ebc009b29f1854a1064122b974e453497",
+     "repo": "deivid22srk/flatout2-portmaster",
+     "by": "deivid22srk",
+     "stars": 5,
+     "downloads": 720,
+     "version": "android-v1.0.0.2",
+     "date": "2026-11-10",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/deivid22srk/flatout2-portmaster/releases/download/android-v1.0.0.2/flatout2-android-v1.0.0.2.apk",
+      "size": 31924378,
+      "sha256": "c91bc11fb07bd7171794c574a7b810d7fb303cb69267d335f7a966709205f113"
+     }
+    }
+   ]
+  },
+  "3590": {
+   "name": "Plants vs. Zombies",
+   "versions": [
+    {
+     "name": "PvZ Portable",
+     "line": {
+      "en": "Faithful to the original game",
+      "pt": "Fiel ao jogo original"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "hand",
+      "to": "Android/data/io.github.wszqkzqk.pvzportable/files",
+      "what": [
+       "main.pak",
+       "properties/**"
+      ]
+     },
+     "package": "io.github.wszqkzqk.pvzportable",
+     "signer": "2ba3d82616ee808255ea5d941a53abf7a4c49f7a679137f9f698988ae81063a4",
+     "repo": "wszqkzqk/PvZ-Portable",
+     "by": "wszqkzqk",
+     "stars": 1080,
+     "downloads": 20556,
+     "version": "0.3.3",
+     "date": "2026-12-24",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/wszqkzqk/PvZ-Portable/releases/download/0.3.3/pvz-portable-android-arm64-v8a.apk",
+      "size": 14156428,
+      "sha256": "2bb3c7413428433ff62d0855741c6d3024ff594d790bb6d267ccad45fa77bc51"
+     }
+    },
+    {
+     "name": "PvZ DLC Edition",
+     "line": {
+      "en": "Fan-made expansion, with a versus mode",
+      "pt": "Expansão feita por fãs, com modo versus"
+     },
+     "needs": "page",
+     "package": "io.github.aks796.pvzdlc",
+     "signer": "7ba0c4e9ee6bdd73d105247492995938512f4af685e06ddad4c04dac1b8d0456",
+     "repo": "aks796/pvzdlc_nx",
+     "by": "aks796",
+     "stars": 22,
+     "downloads": 665,
+     "version": "beta-2.5.3",
+     "date": "2026-11-23",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/aks796/pvzdlc_nx/releases/download/beta-2.5.3/PvZ_DLC_Edition_Android_Beta2.5.3.apk",
+      "size": 30974076,
+      "sha256": "a0ae04222a60abce6b355854e513182840164d8ed1271cfac62f8f654a5c2c86"
+     }
+    }
+   ]
+  },
+  "4000": {
+   "name": "Garry's Mod",
+   "versions": [
+    {
+     "name": "GDroid",
+     "needs": "windows",
+     "take": {
+      "as": "place",
+      "to": "srceng",
+      "what": [
+       "garrysmod/**",
+       "sourceengine/**",
+       "platform/**"
+      ]
+     },
+     "package": "com.gmodvr.flat",
+     "signer": "4ea5579e427cd59fb16305c35f25fbbd32ce119c34d061759b94ff2c8fe03166",
+     "repo": "tinsarfal/GDroid",
+     "by": "tinsarfal",
+     "stars": 293,
+     "downloads": 721825,
+     "version": "0.1.31",
+     "date": "2026-11-16",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/tinsarfal/GDroid/releases/download/0.1.31/GDroid-0.1.31.apk",
+      "size": 85270687,
+      "sha256": "c98c7128102bbd7c3ec8e1cd9b7103d1da3a3ff506c50ea0bae5111549a5d71d"
+     }
+    }
+   ]
+  },
+  "6910": {
+   "name": "Deus Ex",
+   "versions": [
+    {
+     "name": "OpenDE",
+     "line": {
+      "en": "The original game, without mods for now",
+      "pt": "O jogo original, por enquanto sem mods"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.opende.deusex",
+     "signer": "f4386ba9642d015cc2d2bfaa2ebe76d682b9c068444e5008b0ad426b0118104f",
+     "repo": "JMAccorsi/OpenDE-Android",
+     "by": "JMAccorsi",
+     "stars": 30,
+     "downloads": 1764,
+     "version": "v0.7.1.1-beta",
+     "date": "2026-12-02",
+     "test": true,
+     "apk": {
+      "url": "https://github.com/JMAccorsi/OpenDE-Android/releases/download/v0.7.1.1-beta/openDE-v0.7.1.1-beta-arm64-v8a.apk",
+      "size": 52877942,
+      "sha256": "5f14b9401ee3cef0a003dab286aa19fd14a4b1f66205f8215ab95155a916fa89"
+     }
+    },
+    {
+     "name": "DX RUST",
+     "line": {
+      "en": "Rebuilt from scratch, with co-op and deathmatch",
+      "pt": "Refeito do zero, com cooperativo e mata-mata"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.dxrust.game",
+     "signer": "f3f059e4799a9c1c73046333431367efdec082d783855001e3987452dc2b6505",
+     "repo": "Grissyelda/dx-rust",
+     "by": "Grissyelda",
+     "stars": 118,
+     "downloads": 475,
+     "version": "v0.15.0",
+     "date": "2026-12-18",
+     "test": true,
+     "apk": {
+      "url": "https://github.com/Grissyelda/dx-rust/releases/download/v0.15.0/dxrust-android-15.apk",
+      "size": 40563511,
+      "sha256": "f7c0e239858e0ab8ff83e7298b9d17e960b59395b53e5a4ecc5c8216279df0d7"
+     },
+     "pick": "(?i)android.*\\.apk$"
+    }
+   ]
+  },
+  "10150": {
+   "name": "Prototype",
+   "versions": [
+    {
+     "name": "Proto RE",
+     "line": {
+      "en": "Not tested to the end of the game yet",
+      "pt": "Ainda não foi testado até o fim do jogo"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "place",
+      "to": "Prototype",
+      "what": [
+       "prototypeenginef.dll",
+       "proto_uv.dat",
+       "*.rcf",
+       "*.p3d",
+       "art/**",
+       "audio/**",
+       "scripts/**"
+      ]
+     },
+     "package": "com.protore.game",
+     "signer": "267366da192828f1136630cedba20be4dc38f9ba04820983f6e5ba75ecde4de2",
+     "repo": "VinTeRuS/proto-re",
+     "by": "VinTeRuS",
+     "stars": 86,
+     "downloads": 32535,
+     "version": "v0.3.0",
+     "date": "2026-11-26",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/VinTeRuS/proto-re/releases/download/v0.3.0/prototype.apk",
+      "size": 51456919,
+      "sha256": "783871808371887423bf74b5585aba4285c6f6c0cd68304109535215cf65b5ad"
+     }
+    },
+    {
+     "name": "ProtoDroid",
+     "line": {
+      "en": "Touch buttons you can move and resize",
+      "pt": "Botões na tela que você move e redimensiona"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "place",
+      "to": "Prototype",
+      "what": [
+       "prototypeenginef.dll",
+       "proto_uv.dat",
+       "*.rcf",
+       "*.p3d",
+       "art/**",
+       "audio/**",
+       "scripts/**"
+      ]
+     },
+     "package": "com.protodroid",
+     "signer": "fd3e28301660166d25b00045ed3d7159b8e59f437e5e328421905209273145f0",
+     "repo": "Nazatric/ProtoDroid",
+     "by": "Nazatric",
+     "stars": 53,
+     "downloads": 15278,
+     "version": "protodroid-v0.15",
+     "date": "2026-11-03",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Nazatric/ProtoDroid/releases/download/protodroid-v0.15/prototype.apk",
+      "size": 59023246,
+      "sha256": "ff0f3ec6b5f979ac5cc4ba47a8bd61150ca2b1aa300243b9d14a7257a197c8c2"
+     }
+    }
+   ]
+  },
+  "10180": {
+   "name": "Call of Duty Modern Warfare 2",
+   "versions": [
+    {
+     "name": "IW4LJ",
+     "line": {
+      "en": "Multiplayer only, with bots and a mod menu",
+      "pt": "Só o multiplayer, com bots e menu de mods"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "place",
+      "to": "Android/media/dev.iw4j.iw4l/mw2",
+      "what": [
+       "zone/**",
+       "main/**"
+      ]
+     },
+     "package": "dev.iw4j.iw4l",
+     "signer": "cfa4daaad0db210ebfa8661c45fc87957f6af0e74e0cd23feaa0192e26887a0c",
+     "repo": "jesaias1/IW4LJ",
+     "by": "jesaias1",
+     "stars": 27,
+     "downloads": 5171,
+     "version": "android-v0.2.1",
+     "date": "2026-10-13",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/jesaias1/IW4LJ/releases/download/android-v0.2.1/IW4LJ.apk",
+      "size": 130278508,
+      "sha256": "e7f13bccc88171c901f846bc4b41a418d8e802dfa10a418516525926c44e223e"
+     },
+     "pick": "(?i)^IW4LJ\\.apk$"
+    },
+    {
+     "name": "MW2 Recompiled",
+     "line": {
+      "en": "Campaign, Special Ops and multiplayer",
+      "pt": "Campanha, Special Ops e multiplayer"
+     },
+     "needs": "console:xbox360",
+     "screens": 2,
+     "package": "com.mw2.recomp",
+     "signer": "3aad5c3b3e4817007c659eb0b03e4480184aff631d13e0badbaa15f47ab36e06",
+     "repo": "yassinsolim/mw2-recomp",
+     "by": "yassinsolim",
+     "stars": 80,
+     "downloads": 19978,
+     "version": "v0.1.23",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/yassinsolim/mw2-recomp/releases/download/v0.1.23/mw2-recomp-v0.1.23.apk",
+      "size": 15661687,
+      "sha256": "dd5d888329be8efd94da09b89337f223fb4ddfd9c2bbeb79fcb84d5223f8dc49"
+     }
+    },
+    {
+     "name": "MW2 Crossplay",
+     "line": {
+      "en": "Play on the same network with people on PC",
+      "pt": "Jogue na mesma rede com quem está no PC"
+     },
+     "needs": "console:xbox360",
+     "package": "com.mw2.recomp.sp",
+     "signer": "13465132f5490822b9b5550c938f3201aa6f0bd5e325060fcbc8313dd7e13f94",
+     "repo": "CyberLifeYT/mw2-crossplay",
+     "by": "CyberLifeYT",
+     "stars": 15,
+     "downloads": 9314,
+     "version": "v0.1.0-alpha.13",
+     "date": "2026-10-14",
+     "test": true,
+     "apk": {
+      "url": "https://github.com/CyberLifeYT/mw2-crossplay/releases/download/v0.1.0-alpha.13/mw2-campaign-android-arm64-20261014-478f85a-tu0.apk",
+      "size": 9921341,
+      "sha256": "06522a47fe6a6726926ed313c3d2a6a16ecb6eea4cdc14212002853700881846"
+     },
+     "pick": "(?i)campaign(-android-arm64-.*-tu0|-release)\\.apk$"
+    }
+   ]
+  },
+  "12100": {
+   "name": "Grand Theft Auto III",
+   "versions": [
+    {
+     "name": "Grand Theft Auto III",
+     "needs": "windows",
+     "take": {
+      "as": "place",
+      "to": "re3GTA",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "com.re3.game",
+     "signer": "53f31cba4e09e3d22206639f9705f78bc8aa887f649e465d3590fe70db12b4cf",
+     "repo": "codepdbh/re3-android-port-evolved",
+     "by": "codepdbh",
+     "stars": 35,
+     "downloads": 10544,
+     "version": "v1.0.7",
+     "date": "2026-09-15",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/codepdbh/re3-android-port-evolved/releases/download/v1.0.7/RE3-Android-Evolved-v1.0.7.apk",
+      "size": 9719672,
+      "sha256": "cc64da853e3cef38f6998907b1af058b832f6fb13e852788984fa09fd75e98f5"
+     }
+    }
+   ]
+  },
+  "12110": {
+   "name": "Grand Theft Auto: Vice City",
+   "versions": [
+    {
+     "name": "reVC Android Evolved",
+     "line": {
+      "en": "The original game, with improvements",
+      "pt": "O jogo original, com melhorias"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "place",
+      "to": "reVC",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "com.revc.game",
+     "signer": "53f31cba4e09e3d22206639f9705f78bc8aa887f649e465d3590fe70db12b4cf",
+     "repo": "codepdbh/revc-android-port-evolved",
+     "by": "codepdbh",
+     "stars": 43,
+     "downloads": 9502,
+     "version": "v1.0.11",
+     "date": "2026-09-16",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/codepdbh/revc-android-port-evolved/releases/download/v1.0.11/app-standard-release.apk",
+      "size": 10544190,
+      "sha256": "3a520384b7e5d45eb7f1274335de7702b188c698ac07d732a31c3bf5cae19169"
+     }
+    },
+    {
+     "name": "reVC Enhanced",
+     "line": {
+      "en": "For the VC Enhanced mod, with a much bigger map",
+      "pt": "Para o mod VC Enhanced, com um mapa bem maior"
+     },
+     "needs": "page",
+     "package": "com.revc.game.enhanced",
+     "signer": "53f31cba4e09e3d22206639f9705f78bc8aa887f649e465d3590fe70db12b4cf",
+     "repo": "codepdbh/reVC-android-evolved-ENHANCED-MOD",
+     "by": "codepdbh",
+     "stars": 13,
+     "downloads": 2966,
+     "version": "v1.1.0",
+     "date": "2026-09-21",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/codepdbh/reVC-android-evolved-ENHANCED-MOD/releases/download/v1.1.0/reVC-Enhanced-Fixed-v1.1.0.apk",
+      "size": 10540666,
+      "sha256": "9151e9915b5f5983ee79944a2639e2c861ad247337c214679e5b298005031b6a"
+     }
+    }
+   ]
+  },
+  "12120": {
+   "name": "Grand Theft Auto: San Andreas",
+   "versions": [
+    {
+     "name": "reSA Android Evolved",
+     "line": {
+      "en": "Made from the PC game; still in development",
+      "pt": "Feita a partir do jogo de PC; ainda em desenvolvimento"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "place",
+      "to": "reSA",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "org.resa.evolved",
+     "signer": "e408cfb69b9a69ef7766475dfd8d1665e9d964eb27fc0277e32550e45de06f25",
+     "repo": "codepdbh/resa-android-evolved",
+     "by": "codepdbh",
+     "stars": 41,
+     "downloads": 14702,
+     "version": "v0.4.9",
+     "date": "2026-12-21",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/codepdbh/resa-android-evolved/releases/download/v0.4.9/reSA-Android-Evolved-v0.4.9-arm64.apk",
+      "size": 15976406,
+      "sha256": "2b7e6faca65d2d1fcc02571c96346a9a1438d43b7c1cdd235d690f4bbcbd45f8"
+     },
+     "pick": "^reSA-Android-Evolved-v[\\d.]+-arm64\\.apk$"
+    },
+    {
+     "name": "San Andreas PS2",
+     "line": {
+      "en": "Made from the PlayStation 2 game, with mods",
+      "pt": "Feita a partir do jogo de PlayStation 2, com mods"
+     },
+     "needs": "console:ps2",
+     "screens": 2,
+     "package": "io.github.batinium.sarecomp",
+     "signer": "ee92500e2016aac2cedb2d4b377a6d357537ad1605f1b7129df2e55f2078ff88",
+     "repo": "batinium/gta-sa-ps2-recompiled",
+     "by": "batinium",
+     "stars": 440,
+     "downloads": 12862,
+     "version": "v0.1.3",
+     "date": "2026-12-27",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/batinium/gta-sa-ps2-recompiled/releases/download/v0.1.3/GTA-SA-PS2-Recompiled-0.1.3-Android-arm64.apk",
+      "size": 78566736,
+      "sha256": "71471c356d4debb9a58435088202ec5e7dcb91fe505586aced329abd4ddfdd06"
+     }
+    }
+   ]
+  },
+  "12200": {
+   "name": "Bully: Scholarship Edition",
+   "versions": [
+    {
+     "name": "Bully: Scholarship Edition Recompiled",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.kmods.bullypc",
+     "signer": "387606cbdc8fcb17df8be90828d36a267272516620226cc2aa1b3fc326bc8462",
+     "repo": "KMODs-dev/Bully-Scholarship-Edition-Recompiled-ARM64",
+     "by": "KMODs-dev",
+     "stars": 26,
+     "downloads": 11117,
+     "version": "V6.0",
+     "date": "2026-12-31",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/KMODs-dev/Bully-Scholarship-Edition-Recompiled-ARM64/releases/download/V6.0/Bully_6.0.apk",
+      "size": 40293428,
+      "sha256": "61d64dc7fa647a3db9a695262da00d2bace961520e858877fa3172f3fd96f387"
+     }
+    }
+   ]
+  },
+  "13250": {
+   "name": "Unreal",
+   "versions": [
+    {
+     "name": "Unreal",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.ast.unreal",
+     "signer": "a3810c7ae720118333f68c55f49cd4145fd4a02ec01127f8cc6256d6a507f41a",
+     "repo": "Andiweli/Unreal-Android",
+     "by": "Andiweli",
+     "stars": 61,
+     "downloads": 2222,
+     "version": "v2.3.1",
+     "date": "2026-11-04",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Andiweli/Unreal-Android/releases/download/v2.3.1/Unreal-Android-OUYA.2.3.1.apk",
+      "size": 5390203,
+      "sha256": "3ef51e18e52733a4295f3a70db762aa21c349bd064ad4f79f8afc09ba8ce7ec0"
+     }
+    }
+   ]
+  },
+  "13500": {
+   "name": "Prince of Persia Warrior Within",
+   "versions": [
+    {
+     "name": "Prince of Persia Warrior Within",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.cleverdee.popww",
+     "signer": "767a8f936663a9a2e5532a47c3cae9fc50d68b9fb39a42e5a8435e4fca40c2f5",
+     "repo": "Cleverdee/pop-ww-android",
+     "by": "Cleverdee",
+     "stars": 14,
+     "downloads": 1746,
+     "version": "v0.1.8",
+     "date": "2026-11-21",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Cleverdee/pop-ww-android/releases/download/v0.1.8/PrinceOfPersiaWW-v0.1.8.apk",
+      "size": 53720280,
+      "sha256": "588505d781f60d738648062878e268bdae9c991adf715288d40d394efc976edd"
+     }
+    }
+   ]
+  },
+  "13530": {
+   "name": "Prince of Persia The Two Thrones",
+   "versions": [
+    {
+     "name": "Prince of Persia The Two Thrones",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.cleverdee.pop3",
+     "signer": "767a8f936663a9a2e5532a47c3cae9fc50d68b9fb39a42e5a8435e4fca40c2f5",
+     "repo": "Cleverdee/pop-t2t-android",
+     "by": "Cleverdee",
+     "stars": 19,
+     "downloads": 1086,
+     "version": "v0.1.8",
+     "date": "2026-11-21",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Cleverdee/pop-t2t-android/releases/download/v0.1.8/PrinceOfPersiaT2T-v0.1.8.apk",
+      "size": 60236600,
+      "sha256": "44fc2ac4ed7def5ccff372c085610b0fac4a71f41a623f50d83be2bd02825206"
+     }
+    }
+   ]
+  },
+  "13600": {
+   "name": "Prince of Persia: The Sands of Time",
+   "versions": [
+    {
+     "name": "Sands of Time for Android",
+     "line": {
+      "en": "Made from the PC game",
+      "pt": "Feita a partir do jogo de PC"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.cleverdee.popsot",
+     "signer": "767a8f936663a9a2e5532a47c3cae9fc50d68b9fb39a42e5a8435e4fca40c2f5",
+     "repo": "Cleverdee/pop-sot-android",
+     "by": "Cleverdee",
+     "stars": 6,
+     "downloads": 800,
+     "version": "v0.1.2",
+     "date": "2026-11-22",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Cleverdee/pop-sot-android/releases/download/v0.1.2/PrinceOfPersiaSoT-v0.1.2.apk",
+      "size": 37410476,
+      "sha256": "fdb36ad59eb5b61217bf385648bc08bb9d43430d20773efeec973eae4688750c"
+     }
+    },
+    {
+     "name": "reSOT",
+     "line": {
+      "en": "Made from the Xbox game; plays to the end",
+      "pt": "Feita a partir do jogo de Xbox; dá para zerar"
+     },
+     "needs": "console:xbox",
+     "package": "com.fulger.resot",
+     "signer": "d96fbfb5607a0fa189f1422d061d071e050910b7c478c5bf4ebd98cae6d92bb4",
+     "repo": "FulGerNet/rePOP",
+     "by": "FulGerNet",
+     "stars": 148,
+     "downloads": 8761,
+     "version": "reSOTv0.5.0",
+     "date": "2026-11-03",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/FulGerNet/rePOP/releases/download/reSOTv0.5.0/reSOT-android.apk",
+      "size": 32475289,
+      "sha256": "6f04bb927ab70d899860cc2512ef3c1a205edc383b022dcec4ed079df6762cdd"
+     }
+    }
+   ]
+  },
+  "17390": {
+   "name": "Spore",
+   "versions": [
+    {
+     "name": "Spore",
+     "needs": "own:GOG",
+     "package": "com.sporere.game",
+     "signer": "267366da192828f1136630cedba20be4dc38f9ba04820983f6e5ba75ecde4de2",
+     "repo": "VinTeRuS/spore-re",
+     "by": "VinTeRuS",
+     "stars": 76,
+     "downloads": 7142,
+     "version": "v0.1.8",
+     "date": "2026-12-21",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/VinTeRuS/spore-re/releases/download/v0.1.8/spore.apk",
+      "size": 103476331,
+      "sha256": "96b29b500ef236584071bcda65d687568e24065d6fba9e4d18234519b2cea416"
+     },
+     "pick": "(?i)spore-v[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "17480": {
+   "name": "Command and Conquer: Red Alert 3",
+   "versions": [
+    {
+     "name": "Command and Conquer: Red Alert 3",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "org.ra3native.steamlab",
+     "signer": "ba20310d89e30bf2875a61c4464a76e19f62f4398cb043dd06c23a56ec33a0b3",
+     "repo": "blackorange-sketch/RA3-Native",
+     "by": "blackorange-sketch",
+     "stars": 39,
+     "downloads": 2586,
+     "version": "v0.4.3",
+     "date": "2026-12-16",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/blackorange-sketch/RA3-Native/releases/download/v0.4.3/ra3-native-v0.4.3.apk",
+      "size": 71383860,
+      "sha256": "bd062c53ce814e8dbaef7b946d168b0a021ec33941e3bba12405e5b54195e2e5"
+     }
+    }
+   ]
+  },
+  "21000": {
+   "name": "LEGO Batman: The Videogame",
+   "versions": [
+    {
+     "name": "LEGO Batman: The Videogame",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "clean": true,
+     "package": "com.tj.legobatman",
+     "signer": "1dcdf64ffae9e5790d94aca49335f44a2734add8e085e9c08662710a7594f3d8",
+     "repo": "ttom795/LBM_Android",
+     "by": "ttom795",
+     "stars": 31,
+     "downloads": 6139,
+     "version": "0.1.9",
+     "date": "2026-10-26",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/ttom795/LBM_Android/releases/download/0.1.9/LegoBatman-0.1.9.apk",
+      "size": 23169312,
+      "sha256": "36ad8eddf47e7b060beae043804e48fc1e4436d417268458fc6100f0bdfcba5d"
+     }
+    }
+   ]
+  },
+  "22320": {
+   "name": "The Elder Scrolls III: Morrowind",
+   "versions": [
+    {
+     "name": "OpenMW-DS",
+     "line": {
+      "en": "Map, inventory and journal on the second screen",
+      "pt": "Mapa, inventário e diário na segunda tela"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "folder",
+      "in": "Data Files"
+     },
+     "screens": 2,
+     "package": "org.openmw.ds",
+     "signer": "9cc00112006d514c2e64190dd172e5dfbbac3fbe433b9af985c323cb8d0aa56b",
+     "repo": "Josh-Daniels/OpenMW-DS",
+     "by": "Josh-Daniels",
+     "stars": 99,
+     "downloads": 13723,
+     "version": "v1.5.0",
+     "date": "2026-12-10",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Josh-Daniels/OpenMW-DS/releases/download/v1.5.0/OpenMW-DSv1.5.0.apk",
+      "size": 71544145,
+      "sha256": "14d1704da5729db5eaffc75cc7be3e94e13d3f5c245355b2c7df90cab88fae08"
+     }
+    },
+    {
+     "name": "OpenMW for Android",
+     "line": {
+      "en": "Better controls and newer visual effects",
+      "pt": "Controles melhores e efeitos visuais mais novos"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "folder",
+      "in": "Data Files"
+     },
+     "package": "com.ast.openmw",
+     "signer": "a3810c7ae720118333f68c55f49cd4145fd4a02ec01127f8cc6256d6a507f41a",
+     "repo": "Andiweli/OpenMW-Android",
+     "by": "Andiweli",
+     "stars": 108,
+     "downloads": 9395,
+     "version": "0.52.0-3",
+     "date": "2026-12-30",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Andiweli/OpenMW-Android/releases/download/0.52.0-3/OpenMW.0.52-3.apk",
+      "size": 46743111,
+      "sha256": "efac1cd2b7985feb745c541dd40b4c501269b9f5c26e26f66a0ccd5068ebe036"
+     }
+    },
+    {
+     "name": "OpenMW Stable",
+     "line": {
+      "en": "Updated less often",
+      "pt": "Atualizada com menos frequência"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "folder",
+      "in": "Data Files"
+     },
+     "package": "is.xyz.omw_nightly.debug",
+     "signer": "892b0858fcf869b10f6e8bf72f81e8bfaf6db0e1b41aa457377b45fa9d6077ed",
+     "repo": "Sisah2/openmw-android",
+     "by": "Sisah2",
+     "stars": 134,
+     "downloads": 1420,
+     "version": "V0.51-stable",
+     "date": "2026-06-27",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Sisah2/openmw-android/releases/download/V0.51-stable/omw-debug-e0932bb-arm64.apk",
+      "size": 54655088,
+      "sha256": "1b1cd9003fd458f858c4cfa3dab703e6a3cb6d866325aa4944311134b2ac131b"
+     },
+     "pick": "(?i)arm64.*\\.apk$"
+    }
+   ]
+  },
+  "22330": {
+   "name": "The Elder Scrolls IV: Oblivion",
+   "versions": [
+    {
+     "name": "The Elder Scrolls IV: Oblivion",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.tj.oblivion",
+     "signer": "00163ba4a3e27b9c2641dc6a63468b2f1a5f29f491318b1ce710a797d8e35228",
+     "repo": "ttom795/Oblivion_Android",
+     "by": "ttom795",
+     "stars": 197,
+     "downloads": 3425,
+     "version": "0.2.9",
+     "date": "2026-12-26",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/ttom795/Oblivion_Android/releases/download/0.2.9/Oblivion-0.2.9.apk",
+      "size": 36234244,
+      "sha256": "863fdb57d4fafdf402e1d3ed426cac0b64a80662d522fb78d93447c20fc0cf41"
+     }
+    }
+   ]
+  },
+  "22380": {
+   "name": "Fallout: New Vegas",
+   "versions": [
+    {
+     "name": "Open Nevada Android",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.example.opennv",
+     "signer": "70d26b5564c315e9b9d0403f0f1b62868b93854149f7a76eb36b13baa5e25e22",
+     "repo": "RedZeroGotcha/OpenNevada-Android",
+     "by": "RedZeroGotcha",
+     "stars": 56,
+     "downloads": 3753,
+     "version": "Beta",
+     "date": "2026-09-28",
+     "test": true,
+     "apk": {
+      "url": "https://github.com/RedZeroGotcha/OpenNevada-Android/releases/download/Beta/OpenNV_beta.apk",
+      "size": 113915920,
+      "sha256": "1a7a3802dc014de0367438c9db664376896185872fad0d7b5268376263c7ca8f"
+     }
+    }
+   ]
+  },
+  "32380": {
+   "name": "Star Wars Jedi Knight: Dark Forces II",
+   "versions": [
+    {
+     "name": "OpenJKDF2",
+     "needs": "windows",
+     "take": {
+      "as": "hand"
+     },
+     "package": "org.openjkdf2.app",
+     "signer": "783756fd67f69e8fa4ab79a50255bc3cc5d235429916ae2b35ef08a9a745f2b1",
+     "repo": "shinyquagsire23/OpenJKDF2",
+     "by": "shinyquagsire23",
+     "stars": 814,
+     "downloads": 3600,
+     "version": "v0.9.9",
+     "date": "2026-07-05",
+     "test": true,
+     "apk": {
+      "url": "https://github.com/shinyquagsire23/OpenJKDF2/releases/download/v0.9.9/android-OpenJKDF2-arm64-v8a.apk",
+      "size": 4999097,
+      "sha256": "103c7138a648e1f50d3d87d3221101bc3871d02157ef22933fbf134573a73527"
+     }
+    }
+   ]
+  },
+  "32470": {
+   "name": "Star Wars: Empire at War",
+   "versions": [
+    {
+     "name": "Empire at War: Browser Edition",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.playeaw.browseredition",
+     "signer": "a8beabc20b6bebfeb96a5dcc491cdb0ec8ba04bebb0e29b9eb2ac03da7eb4f2e",
+     "repo": "Glenn332/Empire-At-War-Browser-Edition",
+     "by": "Glenn332",
+     "stars": 190,
+     "downloads": 1418,
+     "version": "v0.1.50",
+     "date": "2026-12-17",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Glenn332/Empire-At-War-Browser-Edition/releases/download/v0.1.50/EmpireAtWarBrowserEdition-android-arm64.apk",
+      "size": 26434150,
+      "sha256": "a2d2b2d8e63ce6223324656687298554eaa1f4cb820ba263f6e6b4a9533c13e6"
+     },
+     "pick": "(?i)-android-arm64\\.apk$"
+    }
+   ]
+  },
+  "38400": {
+   "name": "Fallout",
+   "versions": [
+    {
+     "name": "Fallout Community Edition",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.alexbatalov.falloutce",
+     "signer": "293cb4e650cf7bc27bde72aee8ddafdaedee73e0c3bf6fe4d1a234f026e54412",
+     "repo": "alexbatalov/fallout1-ce",
+     "by": "alexbatalov",
+     "stars": 3042,
+     "downloads": 39019,
+     "version": "v1.1.0",
+     "date": "2024-03-03",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/alexbatalov/fallout1-ce/releases/download/v1.1.0/fallout-ce-android.apk",
+      "size": 5251181
+     }
+    }
+   ]
+  },
+  "38410": {
+   "name": "Fallout 2",
+   "versions": [
+    {
+     "name": "Fallout 2 Community Edition",
+     "line": {
+      "en": "Like the original, with old bugs fixed",
+      "pt": "Como o original, com erros antigos corrigidos"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.alexbatalov.fallout2ce",
+     "signer": "293cb4e650cf7bc27bde72aee8ddafdaedee73e0c3bf6fe4d1a234f026e54412",
+     "repo": "alexbatalov/fallout2-ce",
+     "by": "alexbatalov",
+     "stars": 2572,
+     "downloads": 36947,
+     "version": "v1.3.0",
+     "date": "2024-04-21",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/alexbatalov/fallout2-ce/releases/download/v1.3.0/fallout2-ce-android.apk",
+      "size": 6486987
+     }
+    },
+    {
+     "name": "Fallout 2 CE Mobile",
+     "line": {
+      "en": "Every screen redone for touch",
+      "pt": "Todas as telas refeitas para o toque"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "io.github.imbaner.fallout2ce",
+     "signer": "2e03c9dba185e898e1a58344582b00bd3610bd0bd6960984b8eb008c3f959808",
+     "repo": "imbaner/fallout2-ce-mobile",
+     "by": "imbaner",
+     "stars": 120,
+     "downloads": 6954,
+     "version": "v1.3.0-mobile.12",
+     "date": "2026-11-11",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/imbaner/fallout2-ce-mobile/releases/download/v1.3.0-mobile.12/fallout2-ce-mobile-1.3.0-mobile.12-arm64.apk",
+      "size": 3889258,
+      "sha256": "63a22d1fab8d42c4849d96c1910cb7211b8430604ccce9f1d8080da75e5ab98d"
+     }
+    }
+   ]
+  },
+  "38450": {
+   "name": "MDK",
+   "versions": [
+    {
+     "name": "MDK SDL",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "io.github.nemo22.mdk",
+     "signer": "b188739b90339d308f185976eb31a963ea4ec1fc5a97e41d485fd7f49fb4088c",
+     "repo": "nautilusbits/mdk-sdl",
+     "by": "nautilusbits",
+     "stars": 142,
+     "downloads": 1233,
+     "version": "v2.1.0",
+     "date": "2026-12-27",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/nautilusbits/mdk-sdl/releases/download/v2.1.0/mdk-android.apk",
+      "size": 11310105,
+      "sha256": "7639c1aedbae4265af8db6a50d9412206376a23709289014a165bff0037c72e4"
+     }
+    }
+   ]
+  },
+  "39150": {
+   "name": "Final Fantasy VIII",
+   "versions": [
+    {
+     "name": "Final Fantasy VIII",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "screens": 2,
+     "package": "com.ff8recomp",
+     "signer": "4fc01809121baf25f58c8f5e7a47c480c4f86c1ea0666e37c7411913404d1d7c",
+     "repo": "bhuiyah/ff8-recomp-android",
+     "by": "bhuiyah",
+     "stars": 52,
+     "downloads": 3063,
+     "version": "v0.4.39",
+     "date": "2026-12-31",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/bhuiyah/ff8-recomp-android/releases/download/v0.4.39/FF8Recomp-0.4.39.apk",
+      "size": 110995857,
+      "sha256": "74ac8ee1990e97c75831d740d01ac89dbf3b4681a55a29b98f62488eb0315017"
+     }
+    }
+   ]
+  },
+  "39530": {
+   "name": "Painkiller Black Edition",
+   "versions": [
+    {
+     "name": "Painkiller Black Edition",
+     "needs": "own:GOG",
+     "package": "org.painkiller.port",
+     "signer": "b9996154ad1d027a39281154900b009bbdfa691893407a7470b2e290a5bf33cb",
+     "repo": "phys-winner/pc_decomp_pk",
+     "by": "phys-winner",
+     "stars": 15,
+     "downloads": 2744,
+     "version": "v1.0.4-release",
+     "date": "2026-12-25",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/phys-winner/pc_decomp_pk/releases/download/v1.0.4-release/painkiller-1.0.4-release-dbfe2167.apk",
+      "size": 49283308,
+      "sha256": "dbfe2167d1052be3149c295f91eefdb7c9c25de6a123d6eb72e07f1739e48184"
+     }
+    }
+   ]
+  },
+  "41050": {
+   "name": "Serious Sam: The First Encounter",
+   "versions": [
+    {
+     "name": "Serious Sam: The First Encounter",
+     "needs": "windows",
+     "take": {
+      "as": "place",
+      "to": "SeriousSamTFE",
+      "what": [
+       "Levels/**",
+       "*.gro"
+      ]
+     },
+     "package": "com.skyrimus.serioussam.tfe",
+     "signer": "28e290654e46ca834597c79eda101953365cc0642dc3e49c29c3adecb609b6c3",
+     "repo": "Skyrimus/Serious-Sam-Android",
+     "by": "Skyrimus",
+     "stars": 87,
+     "downloads": 140700,
+     "version": "v1.05.3",
+     "date": "2022-11-26",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Skyrimus/Serious-Sam-Android/releases/download/v1.05.3/SeriousSamAndroid-v1.05.3-TFE-release.apk",
+      "size": 7384469
+     },
+     "pick": "(?i)TFE.*\\.apk$"
+    }
+   ]
+  },
+  "41060": {
+   "name": "Serious Sam: The Second Encounter",
+   "versions": [
+    {
+     "name": "Serious Sam Android (Skyrimus)",
+     "line": {
+      "en": "The newer of the two",
+      "pt": "A mais nova das duas"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "place",
+      "to": "SeriousSamTSE",
+      "what": [
+       "*.gro"
+      ]
+     },
+     "package": "com.skyrimus.serioussam.tse",
+     "signer": "28e290654e46ca834597c79eda101953365cc0642dc3e49c29c3adecb609b6c3",
+     "repo": "Skyrimus/Serious-Sam-Android",
+     "by": "Skyrimus",
+     "stars": 87,
+     "downloads": 140700,
+     "version": "v1.05.3",
+     "date": "2022-11-26",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Skyrimus/Serious-Sam-Android/releases/download/v1.05.3/SeriousSamAndroid-v1.05.3-TSE-release.apk",
+      "size": 12712501
+     },
+     "pick": "(?i)TSE.*\\.apk$"
+    },
+    {
+     "name": "Serious Sam Android (aarcangeli)",
+     "line": {
+      "en": "The first one, from 2019",
+      "pt": "A primeira, de 2019"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "place",
+      "to": "SeriousSam",
+      "what": [
+       "*.gro"
+      ]
+     },
+     "package": "com.github.aarcangeli.serioussamandroid",
+     "signer": "b53295c348f0f33bda60ef0243b75e2edaad04e5bdee2e780443fd2f27c01d4c",
+     "repo": "aarcangeli/Serious-Sam-Android",
+     "by": "aarcangeli",
+     "stars": 94,
+     "downloads": 60204,
+     "version": "v1.04.0",
+     "date": "2019-05-19",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/aarcangeli/Serious-Sam-Android/releases/download/v1.04.0/SeriousSamRelease-V1.04.0.apk",
+      "size": 7087553
+     }
+    }
+   ]
+  },
+  "42670": {
+   "name": "Singularity",
+   "versions": [
+    {
+     "name": "Singularity",
+     "needs": "own:GOG",
+     "package": "org.singularity.android",
+     "signer": "39ad85f51492275a61440fc273f05c9703462d82c1ee927ca7a57bd858da3c06",
+     "repo": "cosmo-jar/Singularity-recompiled",
+     "by": "cosmo-jar",
+     "stars": 13,
+     "downloads": 1424,
+     "version": "0.2.16",
+     "date": "2026-12-07",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/cosmo-jar/Singularity-recompiled/releases/download/0.2.16/Singularity_v0.2.16.apk",
+      "size": 265455553,
+      "sha256": "7b0fc07c4761b01042a5a912ba560630eec7f1a2fee1167c92d150504fbe2f55"
+     }
+    }
+   ]
+  },
+  "45760": {
+   "name": "Ultra Street Fighter IV",
+   "versions": [
+    {
+     "name": "Ultra Street Fighter IV",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "io.github.belmantegu.usfivpc",
+     "signer": "e8b1a9f517888ec7b7b687b9a4ef5343739290d56a3985259010ad8bd207046e",
+     "repo": "BelmanteGu/UltraStreetFighterIVPCRecomp",
+     "by": "BelmanteGu",
+     "stars": 6,
+     "downloads": 3233,
+     "version": "v1.0",
+     "date": "2026-12-03",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/BelmanteGu/UltraStreetFighterIVPCRecomp/releases/download/v1.0/UltraStreetFighterIV-PC-v1.0-android-arm64.apk",
+      "size": 30332956,
+      "sha256": "4e56d850c54fae9ac0425f08f9ee836461c80224a8a01843d4fbb6a71ee4af03"
+     },
+     "pick": "(?i)android-arm64\\.apk$"
+    }
+   ]
+  },
+  "48700": {
+   "name": "Mount & Blade: Warband",
+   "versions": [
+    {
+     "name": "OpenWSE2",
+     "line": {
+      "en": "Runs mods made for WSE2",
+      "pt": "Roda mods feitos para o WSE2"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "org.wse2.android",
+     "signer": "8861646f82ecc7611620997f7a412a5c26c4e00920b10d4c64579d012e1bbe1c",
+     "repo": "dariusaTUFFjr/openwse2",
+     "by": "dariusaTUFFjr",
+     "stars": 11,
+     "downloads": 479,
+     "version": "v0.1.26",
+     "date": "2026-12-28",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/dariusaTUFFjr/openwse2/releases/download/v0.1.26/WSE2-Android-v0.1.26.apk",
+      "size": 26618206,
+      "sha256": "3b292fd71692e0b4ba264d4843d05b8a91a81388fee3d9f15eb3ee19f43ed71f"
+     },
+     "pick": "(?i)^WSE2-Android-v[\\d.]+\\.apk$"
+    },
+    {
+     "name": "M&BTool",
+     "line": {
+      "en": "Adjustable controls, mods and translations",
+      "pt": "Controles ajustáveis, mods e traduções"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.taleworlds.mbwarband.m1p",
+     "signer": "f5d6bdaa9a19f3c87be2ba5cdbc4e89ec74e9a9dc1b4daf166fd46baa140c026",
+     "repo": "remixer-dec/MNBTool",
+     "by": "remixer-dec",
+     "stars": 15,
+     "downloads": 163,
+     "version": "launcher-release",
+     "date": "2026-11-22",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/remixer-dec/MNBTool/releases/download/launcher-release/mnbtool_v_4_5_armv8.apk",
+      "size": 39097374,
+      "sha256": "c3253b5f2c508615cd190a298ebeb5e6fe46dfefa40f59a03d7ddff5e1b7b24d"
+     },
+     "pick": "(?i)armv8\\.apk$"
+    }
+   ]
+  },
+  "65790": {
+   "name": "ARMA: Cold War Assault",
+   "versions": [
+    {
+     "name": "ARMA: Cold War Assault",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.cwr.poseidon",
+     "signer": "b2275e80bb1dd215ecf8dee6c8123efdea20c74549d1ec77f99c742ae4353a6a",
+     "repo": "CWR-Ports/CWR-Ports",
+     "by": "CWR-Ports",
+     "stars": 13,
+     "downloads": 422,
+     "version": "android-latest",
+     "date": "2026-12-08",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/CWR-Ports/CWR-Ports/releases/download/android-latest/app-debug.apk",
+      "size": 25654813,
+      "sha256": "b0bac860a4e0037c45c4b66afd5f4965e7f79fb228dc28f664d40aaf3ddfa9da"
+     }
+    }
+   ]
+  },
+  "105600": {
+   "name": "Terraria",
+   "versions": [
+    {
+     "name": "Terraria",
+     "needs": "account",
+     "package": "app.com.tmlpocket",
+     "signer": "b5ce1f7c3a97477c61866f68651060492c05ba033f030d8cfed05515670aacab",
+     "repo": "FireworkSky/tML-Pocket-Launcher",
+     "by": "FireworkSky",
+     "stars": 284,
+     "downloads": 93505,
+     "version": "v0.2.2.1",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/FireworkSky/tML-Pocket-Launcher/releases/download/v0.2.2.1/tML.Pocket.Launcher-v0.2.2.1-standard-arm64-v8a.apk",
+      "size": 18771477,
+      "sha256": "7188a7bc40b578353eb3b49b4449e70e4f1879f7768e96a8f7c7864ef6f8edae"
+     },
+     "pick": "(?i)^(?!.*(antutu|armeabi)).*\\.apk$"
+    }
+   ]
+  },
+  "108600": {
+   "name": "Project Zomboid",
+   "versions": [
+    {
+     "name": "Zomdroid",
+     "line": {
+      "en": "The one still getting updates",
+      "pt": "A que ainda recebe atualizações"
+     },
+     "needs": "linux",
+     "take": {
+      "as": "zip",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "com.zomdroid",
+     "signer": "f85a437a5090fb84b9eb2a4cbff5abc07e4d3ba2d5c4be0259636f3a624ed2c6",
+     "repo": "udarmolota/zomdroid",
+     "by": "udarmolota",
+     "stars": 460,
+     "downloads": 92519,
+     "version": "v1.6.0",
+     "date": "2026-12-27",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/udarmolota/zomdroid/releases/download/v1.6.0/zomdroid-release-1.6.0.apk",
+      "size": 154662787,
+      "sha256": "bff81f2ed8c0a1b6a26238d3a4b3d6a2dab4fea4b59c9a24401d377d59b31b47"
+     }
+    },
+    {
+     "name": "Zomdroid (original)",
+     "line": {
+      "en": "The first one; updates are on hold",
+      "pt": "A primeira; atualizações pausadas"
+     },
+     "needs": "linux",
+     "take": {
+      "as": "zip",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "com.zomdroid",
+     "signer": "588698845a617a5ba8383aaa82544d5fab025dfa8950d0e669c60121f69dd013",
+     "repo": "liamelui/zomdroid",
+     "by": "liamelui",
+     "stars": 435,
+     "downloads": 172754,
+     "version": "v1.2.0",
+     "date": "2025-07-11",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/liamelui/zomdroid/releases/download/v1.2.0/zomdroid-release-1.2.0.apk",
+      "size": 89724357,
+      "sha256": "a92b2aca16691ae5ec54dc00b60bc0f150f9a7269edf83681e605eb3dc502a6a"
+     },
+     "archived": true
+    },
+    {
+     "name": "Zomdroid-",
+     "line": {
+      "en": "No longer updated",
+      "pt": "Não é mais atualizada"
+     },
+     "needs": "linux",
+     "take": {
+      "as": "zip",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "com.zomdroid.minus",
+     "signer": "6fc51dcb60d8d734196709ff88915bfa94180b1d5083bf77dc0c16c457bc263a",
+     "repo": "etonedemid/zomdroid-",
+     "by": "etonedemid",
+     "stars": 46,
+     "downloads": 11221,
+     "version": "v1.9.0",
+     "date": "2026-06-24",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/etonedemid/zomdroid-/releases/download/v1.9.0/zomdroid-release-1.9.0.apk",
+      "size": 90610085,
+      "sha256": "1fbff603e87215e32ae62d205bd6826bc82bf7dfcdd47954311d80cf2dc628cb"
+     },
+     "archived": true
+    }
+   ]
+  },
+  "113200": {
+   "name": "The Binding of Isaac",
+   "versions": [
+    {
+     "name": "Isaac Recomp",
+     "needs": "windows",
+     "take": {
+      "as": "place",
+      "to": "IsaacRecomp",
+      "what": [
+       "Isaac.exe"
+      ]
+     },
+     "package": "io.github.isaacrecomp",
+     "signer": "572c376c3742dad847f970947e9ec75635f6338489bdd8adf27b54f27d42bed1",
+     "repo": "whylurking/IsaacRecomp",
+     "by": "whylurking",
+     "stars": 119,
+     "downloads": 7752,
+     "version": "v1.9.0",
+     "date": "2026-12-24",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/whylurking/IsaacRecomp/releases/download/v1.9.0/IsaacRecomp_Android.apk",
+      "size": 17897179,
+      "sha256": "0f210bf1895e2061ee6074d908bdad8eb21fc9c0d6d3a8e03c3f817e6994d6f7"
+     }
+    }
+   ]
+  },
+  "202970": {
+   "name": "Call of Duty: Black Ops 2",
+   "versions": [
+    {
+     "name": "T6 Requiem",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.t6requiem.bo2arm",
+     "signer": "2b4f103bf8dd7852738478add1399ade5fc115b20bf4314f101c466e404b0262",
+     "repo": "SoldadoGhost/T6Requiem-APK",
+     "by": "SoldadoGhost",
+     "stars": 290,
+     "downloads": 9958,
+     "version": "v2.5.1",
+     "date": "2026-12-24",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/SoldadoGhost/T6Requiem-APK/releases/download/v2.5.1/T6Requiem.apk",
+      "size": 164041644,
+      "sha256": "a6e6d9e6aabe9c2acfecf31e7f89dc87e749077b380a228e389932ffaaa692a6"
+     }
+    }
+   ]
+  },
+  "207490": {
+   "name": "Rayman Origins",
+   "versions": [
+    {
+     "name": "Rayman Origins PC",
+     "line": {
+      "en": "Made from the PC game, with touch controls",
+      "pt": "Feita a partir do jogo de PC, com controles na tela"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "io.github.belmantegu.raymanpc",
+     "signer": "bd8997b5093c051b773492563119a2cb2543cc3e3b8a0f3a2697d9a436963113",
+     "repo": "BelmanteGu/RaymanOriginsPCRecomp",
+     "by": "BelmanteGu",
+     "stars": 20,
+     "downloads": 5623,
+     "version": "v2.0",
+     "date": "2026-12-13",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/BelmanteGu/RaymanOriginsPCRecomp/releases/download/v2.0/RaymanOriginsPC-v2.0-android-arm64.apk",
+      "size": 28659753,
+      "sha256": "64bcfcb56d09a139680f0a718eeb85cc12162213dc9344f904a75c5c4d2ff6a3"
+     },
+     "pick": "(?i)-android-arm64\\.apk$"
+    },
+    {
+     "name": "Origins Recomp",
+     "line": {
+      "en": "Made from the Xbox 360 game",
+      "pt": "Feita a partir do jogo de Xbox 360"
+     },
+     "needs": "console:xbox360",
+     "package": "com.raymanorigins.recomp",
+     "signer": "8aef00a59912b3b2584d001e3b3fd7877b058eb3eff99039ba20e4fa32de02fc",
+     "repo": "edeegg/origins-recomp",
+     "by": "edeegg",
+     "stars": 8,
+     "downloads": 2615,
+     "version": "0.1.0",
+     "date": "2026-09-15",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/edeegg/origins-recomp/releases/download/0.1.0/app-release.apk",
+      "size": 21100962,
+      "sha256": "e1627c2ebd13eb27ab8eee788a2dbad403aea5c648e55968ed0a68d8ff8eae46"
+     }
+    }
+   ]
+  },
+  "208200": {
+   "name": "DOOM 3",
+   "versions": [
+    {
+     "name": "idTech4A++",
+     "needs": "windows",
+     "take": {
+      "as": "place",
+      "to": "diii4a/doom3bfg",
+      "what": [
+       "base/**"
+      ]
+     },
+     "package": "com.karin.idTech4Amm",
+     "signer": "4e156787540c3391c1143a5d98f83cb90dd331302fa6d726681bef3f4437585e",
+     "repo": "glKarin/com.n0n3m4.diii4a",
+     "by": "glKarin",
+     "stars": 689,
+     "downloads": 86312,
+     "version": "v1.1.0harmattan73",
+     "date": "2026-09-30",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/glKarin/com.n0n3m4.diii4a/releases/download/v1.1.0harmattan73/idTech4A%2B%2B_1.1.0harmattan73_arm64.apk",
+      "size": 342959716,
+      "sha256": "34d9383bb6ccf641c9e6f09bc009e0d1c80bb27ae0207cefe5c46ba7e86a8dcd"
+     }
+    }
+   ]
+  },
+  "210950": {
+   "name": "Rune Classic",
+   "versions": [
+    {
+     "name": "Rune Classic",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "org.runeclassic.port",
+     "signer": "f80daa32821d69a5c1260a10b0771d29a6c65dc476eee3b92e56e06d58c06d53",
+     "repo": "Mokomis/open-rune",
+     "by": "Mokomis",
+     "stars": 31,
+     "downloads": 318,
+     "version": "v1.2.24",
+     "date": "2026-12-25",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Mokomis/open-rune/releases/download/v1.2.24/open-rune-1.2.24-android-arm64.apk",
+      "size": 126977789,
+      "sha256": "3d2529971ac3e64c00a57ad2505170d1132a0371a1c5974d8542ebc25d6ccb54"
+     },
+     "pick": "(?i)android-arm64\\.apk$"
+    }
+   ]
+  },
+  "211600": {
+   "name": "Thief: The Dark Project",
+   "versions": [
+    {
+     "name": "Thief: The Dark Project",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "io.github.inkmakerdroid.darkengine",
+     "signer": "e116131f270ba21e597d66fd47cc599df5a026ab6bc4398b5b54b9eeabf02aa9",
+     "repo": "inkmaker-droid/darkengine",
+     "by": "inkmaker-droid",
+     "stars": 8,
+     "downloads": 240,
+     "version": "v0.1.1-experimental.1",
+     "date": "2026-11-01",
+     "test": true,
+     "apk": {
+      "url": "https://github.com/inkmaker-droid/darkengine/releases/download/v0.1.1-experimental.1/darkengine-restored-v0.1.1-experimental.1-android-arm64-debug.apk",
+      "size": 211614439,
+      "sha256": "4feb7484e878fc38063506a83c405d6deed2addfc0e5f3ac6e52ffa35543e971"
+     },
+     "pick": "(?i)android-arm64.*\\.apk$"
+    }
+   ]
+  },
+  "211820": {
+   "name": "Starbound",
+   "versions": [
+    {
+     "name": "OpenStarbound Mobile",
+     "needs": "windows",
+     "take": {
+      "as": "file",
+      "what": [
+       "packed.pak"
+      ]
+     },
+     "package": "com.devoflife.osbm.android",
+     "signer": "6f31138982351ca708662c36b745c29fa6e553bb885bc9daf3c8641245d0d4a5",
+     "repo": "RohanBhattacharyya/oSBM",
+     "by": "RohanBhattacharyya",
+     "stars": 124,
+     "downloads": 7782,
+     "version": "v1.1",
+     "date": "2026-07-24",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/RohanBhattacharyya/oSBM/releases/download/v1.1/oSBM-1.1-android-arm64-v8a.apk",
+      "size": 30256880,
+      "sha256": "5a82facc6efaffe7bcedb9a4ffea2744dc01d7c6fb9a2c437ce863344f3639f2"
+     }
+    }
+   ]
+  },
+  "212680": {
+   "name": "FTL: Faster Than Light",
+   "versions": [
+    {
+     "name": "Pocket Wormhole",
+     "line": {
+      "en": "The PC game on a rebuilt engine",
+      "pt": "O jogo de PC em um motor refeito"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "file",
+      "what": [
+       "ftl.dat"
+      ]
+     },
+     "package": "com.pocketwormhole.android",
+     "signer": "012afbcefa41c6d3eecd9995502976d1f50f7a23120e9e4759aeeaf831e28b3b",
+     "repo": "adamkulik/pocket-wormhole",
+     "by": "adamkulik",
+     "stars": 84,
+     "downloads": 2885,
+     "version": "v0.2.7",
+     "date": "2026-10-11",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/adamkulik/pocket-wormhole/releases/download/v0.2.7/PocketWormhole-v0.2.7.apk",
+      "size": 2311687,
+      "sha256": "d8eefda45e8f41fa8645ccb9066e49b73217a73661d0b6a197f674f7647c2f49"
+     }
+    },
+    {
+     "name": "FTLDS",
+     "line": {
+      "en": "Enemy ship on the second screen; runs Multiverse",
+      "pt": "Nave inimiga na segunda tela; roda o Multiverse"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "file",
+      "what": [
+       "ftl.dat"
+      ]
+     },
+     "screens": 2,
+     "package": "com.pocketwormhole.thordeck13",
+     "signer": "dbab327be6f7035b77fdcb5d71c9e97a275394a47e347b0ce7a3d5e119fa11dc",
+     "repo": "mrmushrooms11/FTLDS",
+     "by": "mrmushrooms11",
+     "stars": 13,
+     "downloads": 971,
+     "version": "v0.24",
+     "date": "2026-11-21",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/mrmushrooms11/FTLDS/releases/download/v0.24/FTL_Thor_0.24.apk",
+      "size": 10589350,
+      "sha256": "81f111dd7d8ac7879ae0f04233c57e33a7ae0a8475fe9f5bbe86144b0fd9c622"
+     }
+    },
+    {
+     "name": "Vortex",
+     "line": {
+      "en": "Menus made for phones and foldables",
+      "pt": "Menus feitos para celulares e dobráveis"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "file",
+      "what": [
+       "ftl.dat"
+      ]
+     },
+     "package": "org.ftlproto.game",
+     "signer": "c4e6f4754b0350784bb48f7c718ee8095a58cea08a5e15fd0a5dcc3676984291",
+     "repo": "workarcho/vortex",
+     "by": "workarcho",
+     "stars": 4,
+     "downloads": 226,
+     "version": "v0.10.0",
+     "date": "2026-12-16",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/workarcho/vortex/releases/download/v0.10.0/Vortex-android.apk",
+      "size": 29829639,
+      "sha256": "ff5a1ba9689bfd36cfadaee1eb7797bb59808d5c1ac856b05dd2db0742cc8d73"
+     },
+     "pick": "(?i)Vortex-android\\.apk$"
+    },
+    {
+     "name": "FTL for iPad",
+     "line": {
+      "en": "The iPad game, with touch controls",
+      "pt": "O jogo do iPad, com controles por toque"
+     },
+     "needs": "own:iPad",
+     "package": "dev.ftlport",
+     "signer": "2cfd3a1b7ddbae22f4273eafeab3778271cab71e9d3c35598ed71922f8eb5262",
+     "repo": "Sidd065/ftl-android",
+     "by": "Sidd065",
+     "stars": 33,
+     "downloads": 3837,
+     "version": "v0.4.12",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Sidd065/ftl-android/releases/download/v0.4.12/ftl-android-0.4.12.apk",
+      "size": 8872966,
+      "sha256": "f0d6bb5e4696828e876a1bacfb188c48fa8e281779237a1ac6655671b1dbc508"
+     },
+     "pick": "(?i)^ftl-android-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "213610": {
+   "name": "Sonic Adventure 2",
+   "versions": [
+    {
+     "name": "OpenSA2",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.sa2recomp.app",
+     "signer": "606a30c0b0690bf6e7210ed555efc41cf10201dcd765fd357f10bd05e13fb112",
+     "repo": "kittycache9/OpenSA2",
+     "by": "kittycache9",
+     "stars": 67,
+     "downloads": 11267,
+     "version": "v0.1.0-alpha.7",
+     "date": "2026-11-21",
+     "test": true,
+     "apk": {
+      "url": "https://github.com/kittycache9/OpenSA2/releases/download/v0.1.0-alpha.7/OpenSA2-v0.1.0-alpha.7-android-arm64.apk",
+      "size": 63429263,
+      "sha256": "bdbfb7a62621cdbfb7fface696a336808976129c40b62e1a422d8f53a5cd75e4"
+     }
+    }
+   ]
+  },
+  "214730": {
+   "name": "Space Rangers HD: A War Apart",
+   "versions": [
+    {
+     "name": "Space Rangers HD (FPC)",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "io.github.pakompom.spacerangershd",
+     "signer": "a0d6b5dc460e287eb7ecffea3c9547fc12b0acd81d95ae77deae5fcb7d4aa6c9",
+     "repo": "pakompom/SpaceRangersHD_FPC",
+     "by": "pakompom",
+     "stars": 124,
+     "downloads": 449,
+     "version": "build-20261222-110123-f4eb381156a1",
+     "date": "2026-12-22",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/pakompom/SpaceRangersHD_FPC/releases/download/build-20261222-110123-f4eb381156a1/SpaceRangersHD.apk",
+      "size": 14535341,
+      "sha256": "8da1b8932dc7132f50b7128f1db8491d117e2369c425c17562d25276555e1b2f"
+     }
+    }
+   ]
+  },
+  "223330": {
+   "name": "SeaDogs: To Each His Own",
+   "versions": [
+    {
+     "name": "SeaDogs: To Each His Own",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.dustoff.seawolves",
+     "signer": "31c67a4b0d1471f1e800dc498b07b0c65d5268167bfc7b578fb8dd5f6e7879ea",
+     "repo": "maxyo/seawolves",
+     "by": "maxyo",
+     "stars": 4,
+     "downloads": 218,
+     "version": "v1.0.0-beta.1",
+     "date": "2026-12-28",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/maxyo/seawolves/releases/download/v1.0.0-beta.1/seawolves-1.0.0-beta.1-arm64.apk",
+      "size": 44549863,
+      "sha256": "9a48f0d840d097666e66377dfb40a5163f005dbc3ffdfdcd1e09efdd99f57aae"
+     }
+    }
+   ]
+  },
+  "223710": {
+   "name": "Cry Of Fear",
+   "versions": [
+    {
+     "name": "Cry Of Fear",
+     "needs": "none",
+     "package": "su.xash.cryoffear",
+     "signer": "42432e668daf969d7ff434fbdfb617451165ffbdf70ed20c70a6483e1aa30d76",
+     "repo": "SiemON-SMX/xash3d-fwgs-COF",
+     "by": "SiemON-SMX",
+     "stars": 125,
+     "downloads": 12899,
+     "version": "continuous",
+     "date": "2026-11-22",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/SiemON-SMX/xash3d-fwgs-COF/releases/download/continuous/cry-of-fear-android.apk",
+      "size": 19448698,
+      "sha256": "d18d93ed75118c69f99b59f1fd7e6ebeee9d8061c06887cbdcb901865d9462ed"
+     }
+    }
+   ]
+  },
+  "232770": {
+   "name": "Postal",
+   "versions": [
+    {
+     "name": "Postal",
+     "needs": "none",
+     "package": "org.libsdl.app",
+     "signer": "22f16e30d73571781533880cd38335f7c03209deae18b7e8db5c3571f5251532",
+     "repo": "SDKflux11/Postal1-android",
+     "by": "SDKflux11",
+     "stars": 1,
+     "downloads": 1271,
+     "version": "v1.1",
+     "date": "2026-11-14",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/SDKflux11/Postal1-android/releases/download/v1.1/Postal1-Android-Port.apk",
+      "size": 311448292,
+      "sha256": "0a51be64fd4a82b5502dc3f33da29d125624f738f7fb1b11087b9416abbfbc04"
+     }
+    }
+   ]
+  },
+  "233450": {
+   "name": "Prison Architect",
+   "versions": [
+    {
+     "name": "PriDroid",
+     "needs": "account",
+     "package": "com.pridroid",
+     "signer": "f85a437a5090fb84b9eb2a4cbff5abc07e4d3ba2d5c4be0259636f3a624ed2c6",
+     "repo": "udarmolota/pridroid",
+     "by": "udarmolota",
+     "stars": 16,
+     "downloads": 1988,
+     "version": "0.1.5",
+     "date": "2026-12-20",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/udarmolota/pridroid/releases/download/0.1.5/pridroid-release-0.1.5.apk",
+      "size": 81891201,
+      "sha256": "66441acf6fba6650b2b6a96e693cb329387dd46a02d36babccc8b82010a70dab"
+     }
+    }
+   ]
+  },
+  "238320": {
+   "name": "Outlast",
+   "versions": [
+    {
+     "name": "Outlast RE",
+     "needs": "page",
+     "package": "com.outlastre.game",
+     "signer": "267366da192828f1136630cedba20be4dc38f9ba04820983f6e5ba75ecde4de2",
+     "repo": "VinTeRuS/outlast-re",
+     "by": "VinTeRuS",
+     "stars": 28,
+     "downloads": 3638,
+     "version": "v0.2.4",
+     "date": "2026-12-25",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/VinTeRuS/outlast-re/releases/download/v0.2.4/outlast-0.2.4.apk",
+      "size": 148208843,
+      "sha256": "7eb1d654f2e9332183f658e181778495b2629644c54edc38e01c82d863bc8a8b"
+     },
+     "pick": "(?i)^outlast-[\\d.]+(-test)?\\.apk$"
+    }
+   ]
+  },
+  "239120": {
+   "name": "Final Fantasy III (3D Remake)",
+   "versions": [
+    {
+     "name": "Final Fantasy III (3D Remake)",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "screens": 2,
+     "package": "com.openff.ff3enhanced",
+     "signer": "eb3ca337f61f3b98d31b4b3b9f72f25c9ae82447bafc1aa5605671b40c30b39e",
+     "repo": "ausnick2001/OpenFF3-Enhanced",
+     "by": "ausnick2001",
+     "stars": 106,
+     "downloads": 1553,
+     "version": "v1.1.8",
+     "date": "2026-12-16",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/ausnick2001/OpenFF3-Enhanced/releases/download/v1.1.8/OpenFF3-Enhanced-1.1.8-android.apk",
+      "size": 56143176,
+      "sha256": "2c45ec7d4b82fdea6e81190bead9956ee24aa6fb446c75855f043ac0f934f269"
+     },
+     "pick": "(?i)-android\\.apk$"
+    }
+   ]
+  },
+  "242760": {
+   "name": "The Forest",
+   "versions": [
+    {
+     "name": "The Forest",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "ch.plum.theforest",
+     "signer": "29a200665d2bc215528ed5695068adf5ca0f81270aa156d383d0ee7be6fafa13",
+     "repo": "XHYN-PH/project-peninsula",
+     "by": "XHYN-PH",
+     "stars": 10,
+     "downloads": 3508,
+     "version": "v0.2.6",
+     "date": "2026-12-08",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/XHYN-PH/project-peninsula/releases/download/v0.2.6/ProjectPeninsula-Android-Lazy-0.2.6.apk",
+      "size": 14506629,
+      "sha256": "aaca512b340fe2d122f5b39adb01c4b19fb305e16d9e895ffd2254d2123019b6"
+     }
+    }
+   ]
+  },
+  "242920": {
+   "name": "Banished",
+   "versions": [
+    {
+     "name": "Banished",
+     "needs": "windows",
+     "take": {
+      "as": "hand",
+      "to": "Android/data/org.openba.game/files/WinData",
+      "what": [
+       "WinData/*.pkg"
+      ]
+     },
+     "package": "org.openba.game",
+     "signer": "317f588d22459379ccd8937e2de91281901171ed5a5694cb218d852ed17adeaa",
+     "repo": "fran-cap/OpenBA",
+     "by": "fran-cap",
+     "stars": 41,
+     "downloads": 1079,
+     "version": "v1.0.4",
+     "date": "2026-11-22",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/fran-cap/OpenBA/releases/download/v1.0.4/OpenBA-v1.0.4-android-arm64.apk",
+      "size": 16270620,
+      "sha256": "c23b05cf2b7b4dae9cb0200e11c9fd50c0ca1e761e7bb8dc052c401390e21524"
+     }
+    }
+   ]
+  },
+  "249130": {
+   "name": "Lego Marvel Super Heroes",
+   "versions": [
+    {
+     "name": "LEGO Marvel for Android",
+     "line": {
+      "en": "Made from the PC game",
+      "pt": "Feita a partir do jogo de PC"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.tj.legomarvel",
+     "signer": "00163ba4a3e27b9c2641dc6a63468b2f1a5f29f491318b1ce710a797d8e35228",
+     "repo": "ttom795/LMS_Android",
+     "by": "ttom795",
+     "stars": 69,
+     "downloads": 7620,
+     "version": "0.4.9",
+     "date": "2026-12-30",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/ttom795/LMS_Android/releases/download/0.4.9/LegoMarvel-0.4.9.apk",
+      "size": 47092983,
+      "sha256": "380eba59165dc61fe041b8bc202ff76d08a5fe58496012389f9a61b615b5369b"
+     }
+    },
+    {
+     "name": "LEGO Marvel PS3",
+     "line": {
+      "en": "Made from the PS3 game, with co-op for two",
+      "pt": "Feita a partir do jogo de PS3, com cooperativo para dois"
+     },
+     "needs": "console:ps3",
+     "screens": 2,
+     "package": "com.ps3recomp.legomarvel",
+     "signer": "86d366c5fbfab1b77ea2e5d4741df7aa117aba814b3311417b47e5dd6d21e686",
+     "repo": "IkehKimci/lego-marvel-ps3-android-obb",
+     "by": "IkehKimci",
+     "stars": 6,
+     "downloads": 1906,
+     "version": "v0.2.7-BLUS31161",
+     "date": "2026-11-28",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/IkehKimci/lego-marvel-ps3-android-obb/releases/download/v0.2.7-BLUS31161/lego-marvel-ps3-arm64.apk",
+      "size": 241796609,
+      "sha256": "78d3739b5b7182ffcd020a97ff771ef23dbe0213a131cc296be090050972d8ac"
+     }
+    }
+   ]
+  },
+  "250760": {
+   "name": "Shovel Knight: Treasure Trove",
+   "versions": [
+    {
+     "name": "Shovel Knight: Treasure Trove",
+     "needs": "own:GOG",
+     "package": "io.github.belmantegu.shovelknightpc",
+     "signer": "179513925707ce4ce3cffc91183342b4e61934e3f01b4294f6c1d9476c929401",
+     "repo": "BelmanteGu/ShovelKnight-PC",
+     "by": "BelmanteGu",
+     "stars": 11,
+     "downloads": 1850,
+     "version": "v1.0",
+     "date": "2026-12-04",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/BelmanteGu/ShovelKnight-PC/releases/download/v1.0/ShovelKnight-PC-v1.0-android-arm64.apk",
+      "size": 38811183,
+      "sha256": "5e5f7411b5a1b24e46bb4fdca5a5cd444e1766e7c42656b1c88b7a1e4e4c3c76"
+     }
+    }
+   ]
+  },
+  "250900": {
+   "name": "The Binding of Isaac: Repentance+",
+   "versions": [
+    {
+     "name": "TboiDroid Duo",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "screens": 2,
+     "package": "io.github.espi0207.tboidroidduo",
+     "signer": "4f0ad0e4a5851f168c61d16c907878e0676757784c3ef12c7d6bef10d9e52451",
+     "repo": "espi0207/tboidroid-duo",
+     "by": "espi0207",
+     "stars": 12,
+     "downloads": 2947,
+     "version": "v0.3.6",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/espi0207/tboidroid-duo/releases/download/v0.3.6/TboiDroidDuo-0.3.6.apk",
+      "size": 17889590,
+      "sha256": "04ced90aebcf5ae1a003913db85a136030669987ba75a29517880cf3e0687059"
+     },
+     "pick": "(?i)^TboiDroidDuo-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "262060": {
+   "name": "Darkest Dungeon",
+   "versions": [
+    {
+     "name": "Darkest Dungeon",
+     "needs": "linux",
+     "take": {
+      "as": "zip",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "org.ddport.darkest",
+     "signer": "963301da36b0b242bc56762d3f7aa6f2f6668507089d8fff232bc800b3196934",
+     "repo": "KatayR/darkest-dungeon-porter",
+     "by": "KatayR",
+     "stars": 28,
+     "downloads": 2008,
+     "version": "v0.7.2",
+     "date": "2026-12-10",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/KatayR/darkest-dungeon-porter/releases/download/v0.7.2/darkest-dungeon-porter-0.7.2.apk",
+      "size": 7426393,
+      "sha256": "abad1522678982e48c694aadc6610a9ac8ba5e10c8127fd5ccf3e57cec94782f"
+     }
+    }
+   ]
+  },
+  "273570": {
+   "name": "Descent",
+   "versions": [
+    {
+     "name": "Descent",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "wootbeer.descent",
+     "signer": "baf6e9abdf09db2c31b2a157cbe581c9eb8f390890dbc3e96634ac4eae9dab71",
+     "repo": "wootbeer/Descent-Android",
+     "by": "wootbeer",
+     "stars": 18,
+     "downloads": 851,
+     "version": "v0.10",
+     "date": "2026-10-26",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/wootbeer/Descent-Android/releases/download/v0.10/Descent-Android-0.10-arm64-v8a-release.apk",
+      "size": 682275,
+      "sha256": "bf536cbed4eda6b31e11314703e0d832bb37e697637f3853a5e284952b94666f"
+     }
+    }
+   ]
+  },
+  "274270": {
+   "name": "Not a Hero",
+   "versions": [
+    {
+     "name": "Not a Hero",
+     "needs": "linux",
+     "take": {
+      "as": "place",
+      "to": "NotAHero",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "com.notahero.recomp",
+     "signer": "8156998d66d092fee3a9f1d3f8844448229c59cd892fd84fe0161f46833cf642",
+     "repo": "Juanmote/Notahero-Android",
+     "by": "Juanmote",
+     "stars": 0,
+     "downloads": 82,
+     "version": "v1.0",
+     "date": "2026-11-24",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Juanmote/Notahero-Android/releases/download/v1.0/NotAHero-v1.0.apk",
+      "size": 17881497,
+      "sha256": "10dc37a00dbce06d701ac78fc7b4c5c6f7d9922f143387a051180720986fe7c1"
+     }
+    }
+   ]
+  },
+  "275850": {
+   "name": "No Man's Sky",
+   "versions": [
+    {
+     "name": "Machlator",
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "282030": {
+   "name": "Carmageddon 2",
+   "versions": [
+    {
+     "name": "Carpocalypse 2",
+     "needs": "windows",
+     "take": {
+      "as": "hand",
+      "to": "Android/data/com.carpocalypse2.game/files/DATA",
+      "what": [
+       "DATA/**"
+      ]
+     },
+     "package": "com.carpocalypse2.game",
+     "signer": "3f380e7775cbb70ec015dbf794b41615f5f0cefa212056abd0c4081601333a67",
+     "repo": "Link4Electronics/Carpocalypse2",
+     "by": "Link4Electronics",
+     "stars": 54,
+     "downloads": 1505,
+     "version": "0.81",
+     "date": "2026-11-09",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Link4Electronics/Carpocalypse2/releases/download/0.81/carpocalypse2-0.81-android-arm64-v8a.apk",
+      "size": 9241278,
+      "sha256": "118c928486150ddd3a9718faad5f84306d900ad3d492361fe6b58014821dfe15"
+     }
+    }
+   ]
+  },
+  "285330": {
+   "name": "RollerCoaster Tycoon 2",
+   "versions": [
+    {
+     "name": "OpenRCT2",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "io.openrct2",
+     "signer": "f22b57042c6d4114b40ce559216ac049cdae9b34b830f7b0f018bca090ef99a9",
+     "repo": "OpenRCT2/OpenRCT2",
+     "by": "OpenRCT2",
+     "stars": 16745,
+     "downloads": 14067,
+     "version": "v0.5.8",
+     "date": "2026-12-06",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/OpenRCT2/OpenRCT2/releases/download/v0.5.8/OpenRCT2-v0.5.8-android.apk",
+      "size": 218186890,
+      "sha256": "1221fb71b4cd0c81bff8292278b5ced17bb1a9db360261f2314dfef96c6c66ef"
+     },
+     "pick": "(?i)android.*\\.apk$"
+    }
+   ]
+  },
+  "289070": {
+   "name": "Sid Meier's Civilization VI",
+   "versions": [
+    {
+     "name": "Machlator",
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "294100": {
+   "name": "RimWorld",
+   "versions": [
+    {
+     "name": "RimDroid",
+     "needs": "linux",
+     "take": {
+      "as": "zip",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "com.rimdroid",
+     "signer": "f85a437a5090fb84b9eb2a4cbff5abc07e4d3ba2d5c4be0259636f3a624ed2c6",
+     "repo": "udarmolota/RimDroid",
+     "by": "udarmolota",
+     "stars": 209,
+     "downloads": 21697,
+     "version": "1.0.0",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/udarmolota/RimDroid/releases/download/1.0.0/rimdroid-release-1.0.0.apk",
+      "size": 132740727,
+      "sha256": "0565afc05439137f46d1a1e08bf236d21f492a4d392722819dc344ab38ef2192"
+     },
+     "pick": "(?i)^rimdroid-release-[^_]*\\.apk$"
+    }
+   ]
+  },
+  "299050": {
+   "name": "Blood II: The Chosen",
+   "versions": [
+    {
+     "name": "Blood II: The Chosen",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "net.demonixis.openblood2",
+     "signer": "27d4f114dcb89a1b9aecc3158cdd9bfe076c3077920910bf28197767bf998ec1",
+     "repo": "demonixis/OpenBlood2",
+     "by": "demonixis",
+     "stars": 78,
+     "downloads": 696,
+     "version": "v0.6.2",
+     "date": "2026-11-27",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/demonixis/OpenBlood2/releases/download/v0.6.2/OpenBlood2-0.6.2-android-arm64.apk",
+      "size": 20410343,
+      "sha256": "4c3f480a7347d39032d9f8563bddb55bfa77d8ba04d14e20921eef9e0b60caab"
+     }
+    }
+   ]
+  },
+  "305620": {
+   "name": "The Long Dark",
+   "versions": [
+    {
+     "name": "Machlator",
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "312520": {
+   "name": "Rain World",
+   "versions": [
+    {
+     "name": "Rain World",
+     "needs": "windows",
+     "take": {
+      "as": "folder",
+      "in": "RainWorld_Data/StreamingAssets"
+     },
+     "package": "io.github.belmantegu.rainworld",
+     "signer": "b7d520c390c2c54b1c8bbc2e64935d76104ded651ad5fe6a3d852f74c2faaae7",
+     "repo": "BelmanteGu/RainWorldAndroid",
+     "by": "BelmanteGu",
+     "stars": 18,
+     "downloads": 2991,
+     "version": "v0.4.0",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/BelmanteGu/RainWorldAndroid/releases/download/v0.4.0/RainWorld-v0.4.0-mono64.apk",
+      "size": 581838873,
+      "sha256": "f0ec1294125d980ec7b579d73aaf337b0dc63ca69f44f32642bbaeb2dab15371"
+     }
+    }
+   ]
+  },
+  "319510": {
+   "name": "Five Nights at Freddy's",
+   "versions": [
+    {
+     "name": "Five Nights at Freddy's",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "screens": 2,
+     "package": "dev.thor.fnaf.preview",
+     "signer": "645de44157522f1f28413bfa25d026fae5437bf1fdcf4441dd7f3d2d8de0fae6",
+     "repo": "Maddex712/fnaf-redone-again",
+     "by": "Maddex712",
+     "stars": 7,
+     "downloads": 1133,
+     "version": "v0.1.5-android-preview",
+     "date": "2026-10-09",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Maddex712/fnaf-redone-again/releases/download/v0.1.5-android-preview/FNaF-Redone-0.1.5-preview.apk",
+      "size": 9238527,
+      "sha256": "2c41a3d0f6c779ef62509e0ccf0855b1c57ed61ff729b47a7242479fa41e32c9"
+     }
+    }
+   ]
+  },
+  "323190": {
+   "name": "Frostpunk",
+   "versions": [
+    {
+     "name": "Frostpunk",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.frostpunk.staticrecomp",
+     "signer": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
+     "repo": "phys-winner/pc_decomp_frstp",
+     "by": "phys-winner",
+     "stars": 18,
+     "downloads": 2684,
+     "version": "0.6-dev",
+     "date": "2026-12-28",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/phys-winner/pc_decomp_frstp/releases/download/0.6-dev/Frostpunk-0.6-dev-bf006590.apk",
+      "size": 60533372,
+      "sha256": "c4041fc7fe391c6411cb8390f11150bf98550112b8aad71a7d82d3840caf24d0"
+     }
+    }
+   ]
+  },
+  "332800": {
+   "name": "Five Nights at Freddy's 2",
+   "versions": [
+    {
+     "name": "Five Nights at Freddy's 2",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "dev.thor.fnaf2",
+     "signer": "645de44157522f1f28413bfa25d026fae5437bf1fdcf4441dd7f3d2d8de0fae6",
+     "repo": "Maddex712/fnaf2-redone",
+     "by": "Maddex712",
+     "stars": 6,
+     "downloads": 669,
+     "version": "v0.3.13",
+     "date": "2026-10-14",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Maddex712/fnaf2-redone/releases/download/v0.3.13/FNaF2-Redone-0.3.13.apk",
+      "size": 684500,
+      "sha256": "fb55a32d11e69d1e7f9509c6f14de68c899417135d1b1a13a27ab034a4787660"
+     }
+    }
+   ]
+  },
+  "354140": {
+   "name": "Five Nights at Freddy's 3",
+   "versions": [
+    {
+     "name": "Five Nights at Freddy's 3",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "screens": 2,
+     "package": "dev.thor.fn3",
+     "signer": "340b1d96fab7c70fde3b39f82401cb1f925a5c1c6044073a94f8bd9554965570",
+     "repo": "Maddex712/fnaf3-redone",
+     "by": "Maddex712",
+     "stars": 2,
+     "downloads": 340,
+     "version": "v1.1.1",
+     "date": "2026-11-22",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Maddex712/fnaf3-redone/releases/download/v1.1.1/FNaF3-Redone-Thor-1.1.1.apk",
+      "size": 203989378,
+      "sha256": "6fbab777b7b2a7f7064f6952c119f62585ba63a13cfb5290c0527fea78f5a877"
+     }
+    }
+   ]
+  },
+  "367520": {
+   "name": "Hollow Knight",
+   "versions": [
+    {
+     "name": "Dual Souls",
+     "line": {
+      "en": "Map and inventory on the second screen",
+      "pt": "Mapa e inventário na segunda tela"
+     },
+     "needs": "linux",
+     "take": {
+      "as": "folder"
+     },
+     "screens": 2,
+     "package": "io.github.darkaxt.dualsouls",
+     "signer": "324b3a3e854b69d567d1527ae52e96a1051adf13550b485e320f8ce8cf678c38",
+     "repo": "Darkaxt/HollowKnightAndroid",
+     "by": "Darkaxt",
+     "stars": 15,
+     "downloads": 1459,
+     "version": "v2.0.90",
+     "date": "2026-12-27",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Darkaxt/HollowKnightAndroid/releases/download/v2.0.90/DualSouls-2.0.90.apk",
+      "size": 77881937,
+      "sha256": "a4bd5edacd8de37e2c0fddd8dfdcc74a2d105cf1853291fefe011b4ca814373e"
+     }
+    },
+    {
+     "name": "HK: Dual Souls",
+     "line": {
+      "en": "Made for the AYN Thor",
+      "pt": "Feita para o AYN Thor"
+     },
+     "needs": "page",
+     "screens": 2,
+     "package": "igawa6.dualsouls",
+     "signer": "664e3c5f0ee12c9e66a9edeb7784b8d36961c26fa027e9565ee504d55ad87521",
+     "repo": "igawa6/dualsouls",
+     "by": "igawa6",
+     "stars": 86,
+     "downloads": 17723,
+     "version": "1.0.3",
+     "date": "2026-08-23",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/igawa6/dualsouls/releases/download/1.0.3/dualsouls-v1.0.3-thor-arm64.apk",
+      "size": 35914254,
+      "sha256": "dfa57c1087f81bb2f8672be84e63bd517be7d2d72eef56982c9d05c859d8536c"
+     }
+    }
+   ]
+  },
+  "368340": {
+   "name": "CrossCode",
+   "versions": [
+    {
+     "name": "CrossCode",
+     "needs": "account",
+     "package": "de.radicalfishgames.crosscode",
+     "signer": "54de605758c3f996e00e4e9aec1d88c4c8b3ee9667d46e2dc964b9e23930478f",
+     "repo": "dain98/CrossDroid",
+     "by": "dain98",
+     "stars": 6,
+     "downloads": 1138,
+     "version": "v2.1.0",
+     "date": "2026-12-28",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/dain98/CrossDroid/releases/download/v2.1.0/CrossDroid-2.1.0.apk",
+      "size": 25996101,
+      "sha256": "537673fecd572f790d77e8d5481bbdd838c5c9094f09688d93dbd2fd56e77484"
+     },
+     "pick": "(?i)CrossDroid-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "370940": {
+   "name": "Demons with Shotguns",
+   "versions": [
+    {
+     "name": "Demons with Shotguns",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.juanmote.demonswithshotguns",
+     "signer": "63540735347ab500968e4c059b42f9719a90e3555d110c6d4899a3324e74e438",
+     "repo": "Juanmote/demons-with-shotguns-android-port",
+     "by": "Juanmote",
+     "stars": 0,
+     "downloads": 72,
+     "version": "v1.0.105",
+     "date": "2026-11-12",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Juanmote/demons-with-shotguns-android-port/releases/download/v1.0.105/DemonsWithShotguns.apk",
+      "size": 32461997,
+      "sha256": "04743af86c4479c9fc14e35d7903f72ffc353d858596c3561f2d962250ee4aa8"
+     }
+    }
+   ]
+  },
+  "371970": {
+   "name": "Barony",
+   "versions": [
+    {
+     "name": "Barony",
+     "needs": "page",
+     "package": "com.zhdan.baronyport",
+     "signer": "5e3c7fb2a82ff36dc1c89260af5dd1b92fd3b868d6c1daf7cd4221ef09255de1",
+     "repo": "DifferentNet/barony-android-port",
+     "by": "DifferentNet",
+     "stars": 19,
+     "downloads": 2440,
+     "version": "5.0.2-android-beta11",
+     "date": "2026-10-16",
+     "test": true,
+     "apk": {
+      "url": "https://github.com/DifferentNet/barony-android-port/releases/download/5.0.2-android-beta11/Barony-Android-Port-5.0.2-android-beta11-arm64-v8a.apk",
+      "size": 18895264,
+      "sha256": "f1533d2b5203f9a255240ee33291decf0b4b838f3414fc352393fce13827bf7a"
+     }
+    }
+   ]
+  },
+  "377840": {
+   "name": "Final Fantasy IX",
+   "versions": [
+    {
+     "name": "Final Fantasy IX",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "screens": 2,
+     "package": "com.ff9recomp",
+     "signer": "4fc01809121baf25f58c8f5e7a47c480c4f86c1ea0666e37c7411913404d1d7c",
+     "repo": "bhuiyah/ff9-recomp-android",
+     "by": "bhuiyah",
+     "stars": 116,
+     "downloads": 5100,
+     "version": "v1.0.72",
+     "date": "2026-12-30",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/bhuiyah/ff9-recomp-android/releases/download/v1.0.72/FF9Recomp-1.0.72.apk",
+      "size": 49228580,
+      "sha256": "95ceb5544c03e43a2898b4954b66fab79d9c25d1eac870659581e63db2c0a2b7"
+     }
+    }
+   ]
+  },
+  "379720": {
+   "name": "DOOM",
+   "versions": [
+    {
+     "name": "DOOM Mobile",
+     "needs": "console:switch",
+     "package": "org.doom.port",
+     "signer": "ada6982af0634a995b6361de2f3b5f1f0971a8ea835ff08db9d549c39450f402",
+     "repo": "Desm0nt/doom-port",
+     "by": "Desm0nt",
+     "stars": 158,
+     "downloads": 12889,
+     "version": "v0.5.9",
+     "date": "2026-12-11",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Desm0nt/doom-port/releases/download/v0.5.9/DOOM-Mobile-v0.5.9-arm64-android10.apk",
+      "size": 41547894,
+      "sha256": "e4d7c36877ca3e4cc9c85956de47f39d420a5b5d3a76df8f5e5a479e5f045f6e"
+     }
+    }
+   ]
+  },
+  "398000": {
+   "name": "Little Big Adventure 2",
+   "versions": [
+    {
+     "name": "LBA2 Classic Community",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "org.lbalab.lba2cc",
+     "signer": "f735d16efceefd0c99ca4da618f93ee08c9655ca457e00b866c257cc433780d2",
+     "repo": "LBALab/lba2-classic-community",
+     "by": "LBALab",
+     "stars": 129,
+     "downloads": 580,
+     "version": "v0.13.2",
+     "date": "2026-10-22",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/LBALab/lba2-classic-community/releases/download/v0.13.2/lba2cc-0.13.2-android-arm64-v8a.apk",
+      "size": 6595255,
+      "sha256": "443c6d9eb49f1f61ab055f8ac3af2d7acd17792ee33571cac63991e3d4024077"
+     }
+    }
+   ]
+  },
+  "404410": {
+   "name": "Endless Sky",
+   "versions": [
+    {
+     "name": "Endless Sky",
+     "needs": "none",
+     "package": "com.github.thewierdnut.endless_mobile",
+     "signer": "1f282de04a8ddacd4d7fa53ebeddc47b8084bd5c4262ececb581aa914c6fb8ca",
+     "repo": "thewierdnut/endless-mobile",
+     "by": "thewierdnut",
+     "stars": 181,
+     "downloads": 1087,
+     "version": "64",
+     "date": "2026-11-25",
+     "test": true,
+     "apk": {
+      "url": "https://github.com/thewierdnut/endless-mobile/releases/download/64/endless-mobile-debug-v64.apk",
+      "size": 100426601,
+      "sha256": "b9b96098372e2644a30fddbd7a640a06b6527324e412dd1d5759fc4483c405a1"
+     },
+     "pick": "(?i)^endless-mobile-debug-v\\d+\\.apk$"
+    }
+   ]
+  },
+  "413150": {
+   "name": "Stardew Valley",
+   "versions": [
+    {
+     "name": "Cinderbox",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.game.cinderbox",
+     "signer": "47a8a3942fccd0f4831b4f7ffbeded6e5bf00b5883cb56fde65e63a126826e00",
+     "repo": "Ekyso/Cinderbox",
+     "by": "Ekyso",
+     "stars": 140,
+     "downloads": 39866,
+     "version": "0.8.1",
+     "date": "2026-08-16",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Ekyso/Cinderbox/releases/download/0.8.1/Cinderbox-v0.8.1.apk",
+      "size": 63524163,
+      "sha256": "3acedfd08735c922b19ca517309161201385c9c76ea53a00e10ce9b0d4c9959b"
+     }
+    }
+   ]
+  },
+  "418370": {
+   "name": "Resident Evil 7: Biohazard",
+   "versions": [
+    {
+     "name": "Resident Evil 7: Biohazard",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "ch.plum.re7recomp",
+     "signer": "2d09ac8ed0997c7484c85acddb23c0e6362c366a27bbac553305026d24565aad",
+     "repo": "XHYN-PH/project-biohazard",
+     "by": "XHYN-PH",
+     "stars": 57,
+     "downloads": 6759,
+     "version": "v0.3.5",
+     "date": "2026-12-08",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/XHYN-PH/project-biohazard/releases/download/v0.3.5/ResidentEvil7-Android-Lazy-0.3.5.apk",
+      "size": 10299583,
+      "sha256": "351209c5859ca4b73ebb98b903c00a20bea3966c5071207d3d30dc58bee8bf16"
+     }
+    }
+   ]
+  },
+  "427520": {
+   "name": "Factorio",
+   "versions": [
+    {
+     "name": "Factorio",
+     "needs": "own:Linux ARM64",
+     "package": "dev.pocketfoundry",
+     "signer": "0e301617d64bc294bcc2d1dbee71a8c83f8fcc7b7c3616edc26e9b2e89c7e35f",
+     "repo": "JulioFerrero/pocket-foundry",
+     "by": "JulioFerrero",
+     "stars": 282,
+     "downloads": 3216,
+     "version": "v0.9.8",
+     "date": "2026-12-21",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/JulioFerrero/pocket-foundry/releases/download/v0.9.8/pocket-foundry-0.9.8.apk",
+      "size": 17675860,
+      "sha256": "7d91b8625a45a72aa046e706b27ed6b90b15915726df18840a8c7297172a931a"
+     }
+    }
+   ]
+  },
+  "457140": {
+   "name": "Oxygen Not Included",
+   "versions": [
+    {
+     "name": "Oxygen Not Included",
+     "needs": "linux",
+     "take": {
+      "as": "zip",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "com.oxydroid",
+     "signer": "f85a437a5090fb84b9eb2a4cbff5abc07e4d3ba2d5c4be0259636f3a624ed2c6",
+     "repo": "udarmolota/OxyDroid",
+     "by": "udarmolota",
+     "stars": 40,
+     "downloads": 1826,
+     "version": "0.1.2",
+     "date": "2026-12-13",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/udarmolota/OxyDroid/releases/download/0.1.2/oxydroid-release-0.1.2.apk",
+      "size": 98056324,
+      "sha256": "5d9fa250599cb28d8c6efe605acfc01ca49183d686c563e2fff1624f385e8873"
+     }
+    }
+   ]
+  },
+  "480490": {
+   "name": "Prey",
+   "versions": [
+    {
+     "name": "Prey",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.prey.staticrecomp",
+     "signer": "ec5fb006ccf1372bd818a46c6a3473ff4e2a73485853bf2d8a8df85d0814c4cb",
+     "repo": "phys-winner/pc_decomp_pr_2k17",
+     "by": "phys-winner",
+     "stars": 18,
+     "downloads": 1449,
+     "version": "v0.3-dev",
+     "date": "2026-12-27",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/phys-winner/pc_decomp_pr_2k17/releases/download/v0.3-dev/prey-0.3-dev-e2c76388.apk",
+      "size": 204656690,
+      "sha256": "b2a2f8f2a136dfc3ba0801608a7d916fed78a74431a5134840ce296c9a6f26e5"
+     }
+    }
+   ]
+  },
+  "504230": {
+   "name": "Celeste",
+   "versions": [
+    {
+     "name": "Celeste",
+     "needs": "linux",
+     "take": {
+      "as": "folder"
+     },
+     "package": "org.celesteandroid.celeste",
+     "signer": "c9553e108711588758879c00b25f8145885f7b5df397aacb735a919032c30dd2",
+     "repo": "BelmanteGu/CelesteAndroid",
+     "by": "BelmanteGu",
+     "stars": 70,
+     "downloads": 17793,
+     "version": "v1.1.0",
+     "date": "2026-11-15",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/BelmanteGu/CelesteAndroid/releases/download/v1.1.0/CelesteAndroid-1.1.0.apk",
+      "size": 24985544,
+      "sha256": "738c0553a75df370584b7f9cd968a1cbf65c25b298709142050e27e5ed7feca7"
+     }
+    }
+   ]
+  },
+  "508980": {
+   "name": "Crashday Redline Edition",
+   "versions": [
+    {
+     "name": "Crashday Redline Edition",
+     "needs": "windows",
+     "take": {
+      "as": "zip",
+      "what": [
+       "data/**",
+       "user/**"
+      ]
+     },
+     "package": "org.crashday.port",
+     "signer": "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc",
+     "repo": "phys-winner/pc_decomp_cdre",
+     "by": "phys-winner",
+     "stars": 15,
+     "downloads": 5970,
+     "version": "v1.0-release",
+     "date": "2026-12-19",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/phys-winner/pc_decomp_cdre/releases/download/v1.0-release/crashday-1.0-release-da760ff3.apk",
+      "size": 34941578,
+      "sha256": "da760ff36d6c948ba677926ae327ab021f9b8242a4ac606ce987f66aac5cf7e8"
+     }
+    }
+   ]
+  },
+  "517790": {
+   "name": "Caesar III",
+   "versions": [
+    {
+     "name": "Caesar III",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.github.bvschaik.julius",
+     "signer": "a8b8e44c70e47f1e8e1d2fcaf7a263a0d9c5ef3baa2d8869bdac1f22444cc24b",
+     "repo": "bvschaik/julius",
+     "by": "bvschaik",
+     "stars": 3484,
+     "downloads": 7277,
+     "version": "v1.8.0",
+     "date": "2025-07-31",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/bvschaik/julius/releases/download/v1.8.0/julius-1.8.0-android.apk",
+      "size": 9323591,
+      "sha256": "f5a0226e458da9f75efa4f704c0e654ed3ea764c468079b90c39cdf5d4856adb"
+     }
+    }
+   ]
+  },
+  "577990": {
+   "name": "Ignition",
+   "versions": [
+    {
+     "name": "Ignition",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "io.github.xesf.ignition",
+     "signer": "d22ccca85d105a38a7c3373379166c42e34f47bb7f4bef0cb8fbc10912f54b9b",
+     "repo": "xesf/ignition",
+     "by": "xesf",
+     "stars": 28,
+     "downloads": 330,
+     "version": "v0.6.2",
+     "date": "2026-12-08",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/xesf/ignition/releases/download/v0.6.2/ignition-android-v0.6.2.apk",
+      "size": 13751302,
+      "sha256": "8e01041a14b433686190a81223f0fbc3fb5169b69d1bc5d3fdecfbfb0e7df888"
+     }
+    }
+   ]
+  },
+  "584400": {
+   "name": "Sonic Mania",
+   "versions": [
+    {
+     "name": "Sonic Mania Mobile",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "dev.awkto.sonicmania",
+     "signer": "1c100d93df2d26b817643c077fef3b19b5ad810156333d1c7d1c56391aa434ce",
+     "repo": "awkto/sonicmania-mobile",
+     "by": "awkto",
+     "stars": 8,
+     "downloads": 1429,
+     "version": "v0.8.9",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/awkto/sonicmania-mobile/releases/download/v0.8.9/mania-mobile-0.8.9.apk",
+      "size": 5913239,
+      "sha256": "d655ab20617429cce1ac7018d6c106011f9ffe8225fe55730457d7207228ae28"
+     },
+     "pick": "(?i)^mania-mobile-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "632470": {
+   "name": "Disco Elysium",
+   "versions": [
+    {
+     "name": "Machlator",
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "645460": {
+   "name": "Mind Maze",
+   "versions": [
+    {
+     "name": "Mind Maze",
+     "needs": "own:Encarta",
+     "package": "io.github.mindmazeport",
+     "signer": "49cbe08691890cf9708e239b869b77616b9dd963080ebe1c54700108ce16644d",
+     "repo": "rainthefrog/mindmaze-port",
+     "by": "rainthefrog",
+     "stars": 4,
+     "downloads": 83,
+     "version": "v1.0.5",
+     "date": "2026-11-27",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/rainthefrog/mindmaze-port/releases/download/v1.0.5/MindMaze.apk",
+      "size": 37342327,
+      "sha256": "3a3ad798531e983282c008a19e4ff2d5bbd5e6b8fe07c6bd5a1f6b2772c61f2b"
+     }
+    }
+   ]
+  },
+  "646570": {
+   "name": "Slay the Spire",
+   "versions": [
+    {
+     "name": "Slay the Amethyst",
+     "needs": "windows",
+     "take": {
+      "as": "file",
+      "what": [
+       "desktop-1.0.jar"
+      ]
+     },
+     "package": "io.stamethyst",
+     "signer": "749e091ca368b3517f6af2c8531df7d2cd481f2384909b109f294cb7312988ee",
+     "repo": "ModinMobileSTS/SlayTheAmethystModded",
+     "by": "ModinMobileSTS",
+     "stars": 743,
+     "downloads": 71555,
+     "version": "v2.0.6-hotfix1",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/ModinMobileSTS/SlayTheAmethystModded/releases/download/v2.0.6-hotfix1/SlayTheAmethyst-release-2.0.6-hotfix1-full.apk",
+      "size": 151353032,
+      "sha256": "84f9429436d39104d16fb086cc592a1d9be971f6aeb51d0ab50445e3d88f77bb"
+     }
+    }
+   ]
+  },
+  "674520": {
+   "name": "Fight'N Rage",
+   "versions": [
+    {
+     "name": "Fight'N Rage",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.juanmote.fightnrage",
+     "signer": "f1a31c0e2824954a3c685d7b99d12c989d5eedce912a4d4e45d978ce1949c8c5",
+     "repo": "Juanmote/fightnrage-android",
+     "by": "Juanmote",
+     "stars": 3,
+     "downloads": 414,
+     "version": "v1.0",
+     "date": "2026-11-17",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Juanmote/fightnrage-android/releases/download/v1.0/FightNRage-Android-v1.0.apk",
+      "size": 23740241,
+      "sha256": "b36b33e3cb64c9c02c22af1a198828e6901167e3fd05941d2035a061236b50bf"
+     }
+    }
+   ]
+  },
+  "686060": {
+   "name": "Mewgenics",
+   "versions": [
+    {
+     "name": "MewDroid Duo",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "screens": 2,
+     "package": "io.github.espi0207.mewdroidduo",
+     "signer": "2b1dbc7c6aec9a145b16e0504dde3e0c9415a2575192b6648db4a8cf14ae10e4",
+     "repo": "espi0207/mewdroid-duo",
+     "by": "espi0207",
+     "stars": 11,
+     "downloads": 1839,
+     "version": "v0.8.0",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/espi0207/mewdroid-duo/releases/download/v0.8.0/MewDroidDuo-0.8.0.apk",
+      "size": 18667215,
+      "sha256": "62cd19f9e2596330d062ae8769422adbafccf7fc04f21bd21e03517bdb705e70"
+     }
+    }
+   ]
+  },
+  "738470": {
+   "name": "God of Thunder",
+   "versions": [
+    {
+     "name": "God of Thunder",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "wootbeer.gotandroid",
+     "signer": "8ce3c64140f16f88f05af4dddcc88e73c589256225fea8597faba236b50ee5aa",
+     "repo": "wootbeer/gotandroid",
+     "by": "wootbeer",
+     "stars": 4,
+     "downloads": 338,
+     "version": "v0.2",
+     "date": "2026-09-21",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/wootbeer/gotandroid/releases/download/v0.2/gotandroid-release.apk",
+      "size": 27612350,
+      "sha256": "80d1c18de9c6d8be3ada2acd2003968aae68f52afcb7cd7b9fa403ed12d2c6c9"
+     }
+    }
+   ]
+  },
+  "749140": {
+   "name": "Prehistorik 2",
+   "versions": [
+    {
+     "name": "Prehistorik 2 Port",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "org.pre2port.pre2",
+     "signer": "e03a25dbc07e575a03f2b22a7348913b15976173c36e04d0fa4a58173566076b",
+     "repo": "missingno7/pre2_port",
+     "by": "missingno7",
+     "stars": 33,
+     "downloads": 286,
+     "version": "v0.4.0",
+     "date": "2026-07-12",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/missingno7/pre2_port/releases/download/v0.4.0/pre2-v0.4.0-arm64-v8a.apk",
+      "size": 26156796,
+      "sha256": "0af9f3f4e2ec780ce781bc5d2722a4a28f51a7a910bda9e6ac4e26794091b89c"
+     }
+    }
+   ]
+  },
+  "763890": {
+   "name": "Wildermyth",
+   "versions": [
+    {
+     "name": "Wildermyth",
+     "needs": "account",
+     "screens": 2,
+     "package": "dev.eggnet.wildermyth",
+     "signer": "e96b59863968a944a29e3a382ef85b568b04c803b631fb2c4d8f75ed039b3cae",
+     "repo": "hung-eggie-do-covergo/wildermyth-android",
+     "by": "hung-eggie-do-covergo",
+     "stars": 6,
+     "downloads": 420,
+     "version": "v0.9.7",
+     "date": "2026-10-31",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/hung-eggie-do-covergo/wildermyth-android/releases/download/v0.9.7/Wildermyth-0.9.7.apk",
+      "size": 157640311,
+      "sha256": "f17135e6438cf31d50eb637c6443b4781adadb785c81318f514b1078b2718886"
+     }
+    }
+   ]
+  },
+  "781280": {
+   "name": "Time Gate: Knight's Chase",
+   "versions": [
+    {
+     "name": "Time Gate: Knight's Chase",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.classicreborn.timegate",
+     "signer": "8a07763653172747ca809e912e60cb98fb00d602ae71f483465898b687e042f2",
+     "repo": "nayo186/TimeGateClassicReborn",
+     "by": "nayo186",
+     "stars": 17,
+     "downloads": 314,
+     "version": "v1.0.10",
+     "date": "2026-12-18",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/nayo186/TimeGateClassicReborn/releases/download/v1.0.10/TimeGateClassicReborn-1.0.10-android.apk",
+      "size": 17432026,
+      "sha256": "b3e2691909560493087a28228987dff7371c9c54577e5a933cafc84af7657d68"
+     }
+    }
+   ]
+  },
+  "785480": {
+   "name": "Titanic: Adventure Out of Time",
+   "versions": [
+    {
+     "name": "Titanic: Adventure Out of Time",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "cat.kenny.taoot",
+     "signer": "5a7fad17a86e83e31565d1df3c1bc5586f270b20538b680afd6617a702a6f1d6",
+     "repo": "itskenny0/titanic-godot",
+     "by": "itskenny0",
+     "stars": 20,
+     "downloads": 475,
+     "version": "v0.8.1",
+     "date": "2026-12-16",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/itskenny0/titanic-godot/releases/download/v0.8.1/titanic-android-arm64-release.apk",
+      "size": 18082770,
+      "sha256": "087d4679ad0f813cf36f837f1140b713da0eff471344fec7c936d70916e6386c"
+     }
+    }
+   ]
+  },
+  "833140": {
+   "name": "Supaplex",
+   "versions": [
+    {
+     "name": "Supaplex",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "pl.offline.supaplex",
+     "signer": "6aa5d0e51d8d26924c6925a51863c9fd9f141036c7a2c2e6e9a47e147d3a7e69",
+     "repo": "SlopPort/supaplex-android",
+     "by": "SlopPort",
+     "stars": 0,
+     "downloads": 102,
+     "version": "v1.4",
+     "date": "2026-10-25",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/SlopPort/supaplex-android/releases/download/v1.4/Supaplex-Android-1.4.apk",
+      "size": 14546992,
+      "sha256": "ebcceabc1cd2a9e944a4231d08b303c04c67f2bbdbfa8d76abe1e5d297e52fbb"
+     }
+    }
+   ]
+  },
+  "870780": {
+   "name": "Control",
+   "versions": [
+    {
+     "name": "Machlator",
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "881100": {
+   "name": "Noita",
+   "versions": [
+    {
+     "name": "Noita",
+     "needs": "own:GOG",
+     "package": "io.github.zhouwuqi.noitadroid",
+     "signer": "1a5e5e789801e14815eb1962957bf16513f397bb97ffec45dcd45d8d987b51f5",
+     "repo": "zhouwuqi/noitadroid",
+     "by": "zhouwuqi",
+     "stars": 32,
+     "downloads": 1821,
+     "version": "v0.3.0",
+     "date": "2026-11-06",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/zhouwuqi/noitadroid/releases/download/v0.3.0/noitadroid-0.3.0.apk",
+      "size": 61387205,
+      "sha256": "81ce7cb5132d878aa0ce230ab1fb7bea21a07319c68b2b7c3227a209f5897384"
+     }
+    }
+   ]
+  },
+  "884260": {
+   "name": "Akane",
+   "versions": [
+    {
+     "name": "Akane",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.juanmote.akane",
+     "signer": "63540735347ab500968e4c059b42f9719a90e3555d110c6d4899a3324e74e438",
+     "repo": "Juanmote/akane-android",
+     "by": "Juanmote",
+     "stars": 1,
+     "downloads": 1492,
+     "version": "v1.0",
+     "date": "2026-11-25",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Juanmote/akane-android/releases/download/v1.0/Akane-v1.0.apk",
+      "size": 24065236,
+      "sha256": "825c6ab3c3f0ddf23130bc0ba031c289c982da1af79653687c29d910511e8ee9"
+     }
+    }
+   ]
+  },
+  "892970": {
+   "name": "Valheim",
+   "versions": [
+    {
+     "name": "Machlator",
+     "line": {
+      "en": "Runs the Mac version of the game",
+      "pt": "Roda a versão de Mac do jogo"
+     },
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    },
+    {
+     "name": "ValDroid",
+     "line": {
+      "en": "Touch controls, gamepad and mods",
+      "pt": "Controles na tela, gamepad e mods"
+     },
+     "needs": "linux",
+     "take": {
+      "as": "zip",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "com.valdroid",
+     "signer": "f85a437a5090fb84b9eb2a4cbff5abc07e4d3ba2d5c4be0259636f3a624ed2c6",
+     "repo": "udarmolota/ValDroid",
+     "by": "udarmolota",
+     "stars": 88,
+     "downloads": 10349,
+     "version": "0.3.0",
+     "date": "2026-12-31",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/udarmolota/ValDroid/releases/download/0.3.0/valdroid-release-0.3.0.apk",
+      "size": 116499917,
+      "sha256": "2f82283ce504a12d895200b82098e75ac1e5e1eb7d295ad2390f8a212ee984ea"
+     }
+    }
+   ]
+  },
+  "912450": {
+   "name": "YU-NO: A Girl Who Chants Love at the Bound of this World",
+   "versions": [
+    {
+     "name": "YU-NO: A Girl Who Chants Love at the Bound of this World",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "org.libsdl.app",
+     "signer": "85603c555d6ca61bf5a2ba4df89164522de7a57b5a99b9e878e0675cc2356f59",
+     "repo": "fiksr/yuno-android",
+     "by": "fiksr",
+     "stars": 7,
+     "downloads": 180,
+     "version": "v1.0.2",
+     "date": "2026-10-21",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/fiksr/yuno-android/releases/download/v1.0.2/YuNo.apk",
+      "size": 37418246,
+      "sha256": "0e126ab0733596bfebe9a68c39eff4b0d94c888673c1fec7ec37e3dc457b804d"
+     }
+    }
+   ]
+  },
+  "934700": {
+   "name": "Dead Island 2",
+   "versions": [
+    {
+     "name": "Machlator",
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "1030300": {
+   "name": "Hollow Knight: Silksong",
+   "versions": [
+    {
+     "name": "Machlator",
+     "line": {
+      "en": "Runs the Mac version of the game",
+      "pt": "Roda a versão de Mac do jogo"
+     },
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    },
+    {
+     "name": "Silksong Android",
+     "line": {
+      "en": "Map and items on the second screen, Steam saves",
+      "pt": "Mapa e itens na segunda tela, saves da Steam"
+     },
+     "needs": "linux",
+     "take": {
+      "as": "folder"
+     },
+     "screens": 2,
+     "package": "com.jakobkhansen.silksong",
+     "signer": "16a868feab39d98c298253a2845ea0ba34b6cef2224ec405a7d4649482b2dd9e",
+     "repo": "jakobkhansen/SilksongAndroid",
+     "by": "jakobkhansen",
+     "stars": 239,
+     "downloads": 42732,
+     "version": "v2.5.0",
+     "date": "2026-12-13",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/jakobkhansen/SilksongAndroid/releases/download/v2.5.0/SilksongAndroid-2.5.0.apk",
+      "size": 70010750,
+      "sha256": "e5ee0ce78842217f7b8c6bb39f54fff20f618a6b0dc50bdbd88ac25bd3f7f2b8"
+     }
+    },
+    {
+     "name": "Silksong SteamSync",
+     "line": {
+      "en": "Steam saves and achievements",
+      "pt": "Saves e conquistas da Steam"
+     },
+     "needs": "linux",
+     "take": {
+      "as": "folder"
+     },
+     "screens": 2,
+     "package": "com.hollowknightsilksong.steamsync",
+     "signer": "7467736ef4f24ca53bac0324e3e6ffc7758aa1cd9edf26011a07b98c88b42bb9",
+     "repo": "OmegaUwUr/SilksongAndroid-Achievements",
+     "by": "OmegaUwUr",
+     "stars": 9,
+     "downloads": 1034,
+     "version": "v1.0.0",
+     "date": "2026-09-16",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/OmegaUwUr/SilksongAndroid-Achievements/releases/download/v1.0.0/HollowKnight-Silksong-Steamsync.28.apk",
+      "size": 69013488,
+      "sha256": "8090e2fb5bf950d81c2228c261a61f9a6f10e6917908fba5a24e4b4e5e68882b"
+     }
+    }
+   ]
+  },
+  "1041720": {
+   "name": "Kingdoms of Amalur: Re-Reckoning",
+   "versions": [
+    {
+     "name": "Kingdoms of Amalur: Re-Reckoning",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "org.openamalur.originalengine",
+     "signer": "e975ce06c6ce1916b15a02f20d58826be984c5b66761c9dd3f20003de28b7bdb",
+     "repo": "Mokomis/open-amalur-android",
+     "by": "Mokomis",
+     "stars": 28,
+     "downloads": 808,
+     "version": "v0.1.46",
+     "date": "2026-12-12",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Mokomis/open-amalur-android/releases/download/v0.1.46/open-amalur-android-0.1.46.apk",
+      "size": 140606346,
+      "sha256": "9ef7c824cbe014beff81916937a663bcf835166714818c905d7e7ee049f608c9"
+     }
+    }
+   ]
+  },
+  "1055540": {
+   "name": "A Short Hike",
+   "versions": [
+    {
+     "name": "A Short Hike",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.juanmote.ashorthike",
+     "signer": "429e7da5f7395b7f4b6942778b4d847bebdbbe9259e2a5f0ebbde0f4b3eb4ca9",
+     "repo": "Juanmote/a-short-hike-android",
+     "by": "Juanmote",
+     "stars": 4,
+     "downloads": 842,
+     "version": "v1.1",
+     "date": "2026-11-24",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Juanmote/a-short-hike-android/releases/download/v1.1/AShortHike-v1.1.apk",
+      "size": 48956479,
+      "sha256": "18a09a8ba54150fa3baa61976d2f8f13aa341cc459cc136a2fdf028c313ff80c"
+     }
+    }
+   ]
+  },
+  "1058020": {
+   "name": "Star Wars: Battlefront (2004)",
+   "versions": [
+    {
+     "name": "Battlefront Eternal",
+     "needs": "page",
+     "package": "com.battlefront.eternal.rust",
+     "signer": "d561a450a9ef0f3ca1e3cf0ee29cf009120a29b549d76e989483328af3539f84",
+     "repo": "KameradIngvarr/battlefront-android-eternal",
+     "by": "KameradIngvarr",
+     "stars": 14,
+     "downloads": 975,
+     "version": "v0.1.2R",
+     "date": "2026-12-22",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/KameradIngvarr/battlefront-android-eternal/releases/download/v0.1.2R/BattlefrontEternal-Game-v0.1.2-android-arm64.apk",
+      "size": 96026668,
+      "sha256": "2485c3603a5a4c95902d0e5df069db83f4ccaca5b1dc476e15aaf2e51cfe406e"
+     },
+     "pick": "^BattlefrontEternal-Rust-v[\\d.]+-arm64\\.apk$"
+    }
+   ]
+  },
+  "1086940": {
+   "name": "Baldur's Gate 3",
+   "versions": [
+    {
+     "name": "Machlator",
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "1091500": {
+   "name": "Cyberpunk 2077",
+   "versions": [
+    {
+     "name": "Machlator",
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "1162750": {
+   "name": "Songs of Syx",
+   "versions": [
+    {
+     "name": "SyxDroid (udarmolota)",
+     "line": {
+      "en": "In testing; touch controls you can edit",
+      "pt": "Em testes; controles na tela editáveis"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "zip",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "com.udarmolota.syxdroid",
+     "signer": "f85a437a5090fb84b9eb2a4cbff5abc07e4d3ba2d5c4be0259636f3a624ed2c6",
+     "repo": "udarmolota/syxdroid",
+     "by": "udarmolota",
+     "stars": 4,
+     "downloads": 512,
+     "version": "0.1.2",
+     "date": "2026-12-21",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/udarmolota/syxdroid/releases/download/0.1.2/syxdroid-release-0.1.2.apk",
+      "size": 79541716,
+      "sha256": "90af8f8b5d8dc69211717ef0bd415b572ee25dc72dd7237b658def7882f61bc3"
+     }
+    },
+    {
+     "name": "SyxDroid (SHAGAABI)",
+     "line": {
+      "en": "Keeps more than one copy of the game",
+      "pt": "Guarda mais de uma cópia do jogo"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "zip",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "com.syx.android",
+     "signer": "8896dafda38b30ee3aab6774e7cbfa44c31c3ce63c50202fdc45d24b11f36363",
+     "repo": "shagaabi/SyxDroid",
+     "by": "shagaabi",
+     "stars": 6,
+     "downloads": 354,
+     "version": "v1.0.6",
+     "date": "2026-12-25",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/shagaabi/SyxDroid/releases/download/v1.0.6/SyxDroid.v1.0.6.apk",
+      "size": 6692214,
+      "sha256": "4d68df4003dc1958f60bc44191f609859690caf5e1e1eb711fdabdb1024cbe99"
+     }
+    }
+   ]
+  },
+  "1173200": {
+   "name": "Metal Unit",
+   "versions": [
+    {
+     "name": "Metal Unit",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.juanmote.metalunit",
+     "signer": "63540735347ab500968e4c059b42f9719a90e3555d110c6d4899a3324e74e438",
+     "repo": "Juanmote/metal-unit-android",
+     "by": "Juanmote",
+     "stars": 0,
+     "downloads": 97,
+     "version": "1.0.2",
+     "date": "2026-12-03",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Juanmote/metal-unit-android/releases/download/1.0.2/MetalUnit-v1.0.2-launcher.apk",
+      "size": 51082648,
+      "sha256": "961bb169ceba00317d4d250445e61e4e9e7978653ed39871b24a362759cd537b"
+     }
+    }
+   ]
+  },
+  "1255460": {
+   "name": "Space Station 14",
+   "versions": [
+    {
+     "name": "Space Station 14",
+     "needs": "none",
+     "package": "io.spacestation14.android",
+     "signer": "4899db06b66f36103781432fbda5507eeb378705f7b28d557bf717f95e12fdb5",
+     "repo": "SolomonNumb1/space-station-14-mobile",
+     "by": "SolomonNumb1",
+     "stars": 18,
+     "downloads": 925,
+     "version": "v1.5.3",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/SolomonNumb1/space-station-14-mobile/releases/download/v1.5.3/io.spacestation14.android-Signed.apk",
+      "size": 389042050,
+      "sha256": "ba1e4580dac8345d4869f0da9a078f0a9639d0ccac9d6a3238ca68e6005b18bc"
+     }
+    }
+   ]
+  },
+  "1285670": {
+   "name": "Post Void",
+   "versions": [
+    {
+     "name": "Post Void",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.postvoid.port",
+     "signer": "f7d801e5e8368d373cc15dbab21238afdd41dd5b469ac6fea659d0bcd8c650b4",
+     "repo": "SanGraphic/PostVoidMobile",
+     "by": "SanGraphic",
+     "stars": 10,
+     "downloads": 44,
+     "version": "nightly",
+     "date": "2026-09-14",
+     "test": true,
+     "apk": {
+      "url": "https://github.com/SanGraphic/PostVoidMobile/releases/download/nightly/PostVoid-Mobile-BYOD-Nightly.apk",
+      "size": 33830204,
+      "sha256": "6f9d30d1a0d0d0f03f45013b22bd46ac4715cd1b15138c53c8a415067b42642d"
+     }
+    }
+   ]
+  },
+  "1336490": {
+   "name": "Against the Storm",
+   "versions": [
+    {
+     "name": "Against the Storm",
+     "needs": "windows",
+     "take": {
+      "as": "zip",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "com.stormdroid",
+     "signer": "f85a437a5090fb84b9eb2a4cbff5abc07e4d3ba2d5c4be0259636f3a624ed2c6",
+     "repo": "udarmolota/StormDroid",
+     "by": "udarmolota",
+     "stars": 11,
+     "downloads": 451,
+     "version": "0.1.2",
+     "date": "2026-11-14",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/udarmolota/StormDroid/releases/download/0.1.2/stormdroid-release-0.1.2.apk",
+      "size": 68816183,
+      "sha256": "51b03f552f50fe46a69fdddb5f6e147df17a27532db650e0d90cd7527ad45645"
+     }
+    }
+   ]
+  },
+  "1486630": {
+   "name": "Intravenous",
+   "versions": [
+    {
+     "name": "Intravenous",
+     "needs": "windows",
+     "take": {
+      "as": "file",
+      "what": [
+       "intravenous.exe"
+      ]
+     },
+     "package": "com.juanmote.intravenous",
+     "signer": "63540735347ab500968e4c059b42f9719a90e3555d110c6d4899a3324e74e438",
+     "repo": "Juanmote/intravenous",
+     "by": "Juanmote",
+     "stars": 2,
+     "downloads": 172,
+     "version": "v1.1.1",
+     "date": "2026-11-27",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Juanmote/intravenous/releases/download/v1.1.1/intravenous-android-v1.1.1.apk",
+      "size": 9304387,
+      "sha256": "6a6ce965992517b81d7f81c121e3d6e94fe9663e2ae0a38d0c034b925366f3ac"
+     }
+    }
+   ]
+  },
+  "1592280": {
+   "name": "Selaco",
+   "versions": [
+    {
+     "name": "Selaco",
+     "needs": "windows",
+     "take": {
+      "as": "place",
+      "to": "Selaco",
+      "what": [
+       "Selaco.ipk3"
+      ]
+     },
+     "screens": 2,
+     "package": "com.selaco.game",
+     "signer": "f0e25fbd901f3ac74f23a4f17c6ea53ed07b1dcb7108e69cd40b7e3e453371ac",
+     "repo": "danillogical/GZSelaco-android",
+     "by": "danillogical",
+     "stars": 11,
+     "downloads": 1071,
+     "version": "v0.4.0",
+     "date": "2026-12-04",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/danillogical/GZSelaco-android/releases/download/v0.4.0/Selaco-android-0.4.0.apk",
+      "size": 12963286,
+      "sha256": "dffd891beb3043508a52994ba212616f7add78a28df82af79bf933b3921922b1"
+     }
+    }
+   ]
+  },
+  "1601580": {
+   "name": "Frostpunk 2",
+   "versions": [
+    {
+     "name": "Machlator",
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "1627720": {
+   "name": "Lies of P",
+   "versions": [
+    {
+     "name": "Machlator",
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "1681430": {
+   "name": "RoboCop: Rogue City",
+   "versions": [
+    {
+     "name": "Machlator",
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "1812390": {
+   "name": "The Elder Scrolls II: Daggerfall",
+   "versions": [
+    {
+     "name": "Daggerfall Unity",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "net.dfworkshop.dfu",
+     "signer": "9b80a7680d4d2c1aab49cb4ef8f187ad1622a302c5dd5460a0846d70efe4e810",
+     "repo": "Vwing/daggerfall-unity-android",
+     "by": "Vwing",
+     "stars": 180,
+     "downloads": 60648,
+     "version": "v1.1.1.9",
+     "date": "2026-07-18",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Vwing/daggerfall-unity-android/releases/download/v1.1.1.9/dfu_il2cpp-64bit-v1.1.1.9_mods-not-supported.apk",
+      "size": 63764627,
+      "sha256": "d99ba92afdf7bc5f6419caad8ba672b8ac1e968770c4dd5f5872b64160947634"
+     },
+     "pick": "(?i)il2cpp-64bit.*\\.apk$"
+    }
+   ]
+  },
+  "1865440": {
+   "name": "Cave Crawler",
+   "versions": [
+    {
+     "name": "Cave Crawler",
+     "needs": "none",
+     "package": "thesoim.cavecrawler",
+     "signer": "8a3f171ffb973630a62831b7623bcb44447c5c447cc64a24c85762ca7fa2de28",
+     "repo": "Thesoim/Cave-Crawler",
+     "by": "Thesoim",
+     "stars": 2,
+     "downloads": 75,
+     "version": "1.0",
+     "date": "2026-10-30",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Thesoim/Cave-Crawler/releases/download/1.0/Cave.Crawler.apk",
+      "size": 60394046,
+      "sha256": "1f03c412937df57c29a2f47ec8decfdf2e376898757afa867efcc234fce6216f"
+     }
+    }
+   ]
+  },
+  "1942280": {
+   "name": "Brotato",
+   "versions": [
+    {
+     "name": "Brotato",
+     "needs": "account",
+     "screens": 2,
+     "package": "com.twicebaked.launcher",
+     "signer": "dff156ecfaeb1483eea8f90bb2e31492776faafd9f14cc0b05c6ac0680b440da",
+     "repo": "minic00pers/TwiceBaked",
+     "by": "minic00pers",
+     "stars": 6,
+     "downloads": 1051,
+     "version": "v0.2.1",
+     "date": "2026-12-07",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/minic00pers/TwiceBaked/releases/download/v0.2.1/TwiceBaked-0.2.1.apk",
+      "size": 106884892,
+      "sha256": "b3384d11c48152f0eba6962afaef1fb6ffad1af097064fcf0eafcbd3ac52a5a4"
+     }
+    }
+   ]
+  },
+  "2101960": {
+   "name": "Cronos: The New Dawn",
+   "versions": [
+    {
+     "name": "Machlator",
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "2229820": {
+   "name": "Theme Hospital",
+   "versions": [
+    {
+     "name": "CorsixTH",
+     "line": {
+      "en": "For a single screen",
+      "pt": "Para uma tela só"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "uk.co.armedpineapple.cth",
+     "signer": "9c659684f4ed7516d7922a3d40c09250bde09abf32fd68e401d252e9a38dc541",
+     "repo": "alanwoolley/CorsixTH-Android",
+     "by": "alanwoolley",
+     "stars": 119,
+     "downloads": 2605,
+     "version": "1.0.0-SNAPSHOT",
+     "date": "2023-08-05",
+     "test": true,
+     "apk": {
+      "url": "https://github.com/alanwoolley/CorsixTH-Android/releases/download/1.0.0-SNAPSHOT/CorsixTH-Android-release.apk",
+      "size": 71106706
+     }
+    },
+    {
+     "name": "Theme Hospital Thor Edition",
+     "line": {
+      "en": "Rooms and staff on the second screen",
+      "pt": "Salas e equipe na segunda tela"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "screens": 2,
+     "package": "org.corsixth.thor",
+     "signer": "85bfd2677d8190c24f4cc93e4c16e3568d3da81a85ed54690fa94fb62d09442e",
+     "repo": "mrmushrooms11/themehospitalthor",
+     "by": "mrmushrooms11",
+     "stars": 6,
+     "downloads": 313,
+     "version": "themehospitalthor",
+     "date": "2026-11-16",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/mrmushrooms11/themehospitalthor/releases/download/themehospitalthor/Theme_Hospital_Thor_0.22.apk",
+      "size": 35280807,
+      "sha256": "c0a3594b6a33dc7a4343c883f0f9254020cb2e1ff110da8fb0b3c32654d99c90"
+     }
+    }
+   ]
+  },
+  "2229880": {
+   "name": "Command & Conquer: Tiberian Sun and Firestorm",
+   "versions": [
+    {
+     "name": "OpenTS-A",
+     "needs": "page",
+     "package": "com.opents.game",
+     "signer": "7d3ad7061524d264232927b00cd07141768ca0fa527010ff2013baa01c3c5038",
+     "repo": "g0ump45/OpenTS-A",
+     "by": "g0ump45",
+     "stars": 11,
+     "downloads": 952,
+     "version": "v1.4.8",
+     "date": "2026-12-27",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/g0ump45/OpenTS-A/releases/download/v1.4.8/OpenTS-A-v1.4.8.apk",
+      "size": 7800649,
+      "sha256": "e94aae7a29173bc8fa0c398e1d2411c367603eb09e1f94b80c3b5a93e209ccfc"
+     }
+    }
+   ]
+  },
+  "2334730": {
+   "name": "Death Must Die",
+   "versions": [
+    {
+     "name": "Machlator",
+     "needs": "mac",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.K1rAQu.Machlator",
+     "signer": "3391ae6a25a5b2c041ffce203103f08f3ce06b7d1d03253bd803ec638f638193",
+     "repo": "K1rAQu/Machlator",
+     "by": "K1rAQu",
+     "stars": 334,
+     "downloads": 46762,
+     "version": "v0.6.53",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/K1rAQu/Machlator/releases/download/v0.6.53/Machlator-0.6.53.apk",
+      "size": 27349396,
+      "sha256": "6e967266ab95b941f4550e74e5aa7c3a7aaaf1ce0bf2ff698f97620c937dc4f4"
+     },
+     "pick": "^Machlator-[\\d.]+\\.apk$"
+    }
+   ]
+  },
+  "2379780": {
+   "name": "Balatro",
+   "versions": [
+    {
+     "name": "Balatro Dual Screen",
+     "line": {
+      "en": "Your hand and the shop on the second screen",
+      "pt": "Sua mão e a loja na segunda tela"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "file",
+      "what": [
+       "Balatro.exe"
+      ]
+     },
+     "screens": 2,
+     "package": "com.balatro.dualscreen",
+     "signer": "35b47e66449a600afb5c68888509e3dca5654aa7b18ac21d4729858ceda5702f",
+     "repo": "rosbean/balatro-dualscreen",
+     "by": "rosbean",
+     "stars": 105,
+     "downloads": 138367,
+     "version": "v1.0",
+     "date": "2026-08-01",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/rosbean/balatro-dualscreen/releases/download/v1.0/BalatroDualScreen-v1.0.apk",
+      "size": 15791165,
+      "sha256": "bf1a0dbaefc91a671650f3dea0743d675f171b8225d33cb314653f6c08345648"
+     }
+    },
+    {
+     "name": "Balatro Lite",
+     "line": {
+      "en": "Bigger cards and text for small screens",
+      "pt": "Cartas e textos maiores para telas pequenas"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "file",
+      "what": [
+       "Balatro.exe"
+      ]
+     },
+     "package": "io.github.guandor.balatrolite",
+     "signer": "171f6bcafc825afb0cc9a3216817589cdfdfa074f7a998dec83cd8d3bc36ae4e",
+     "repo": "Guandor/Balatro-Lite",
+     "by": "Guandor",
+     "stars": 37,
+     "downloads": 728,
+     "version": "v1.2.5",
+     "date": "2026-12-14",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Guandor/Balatro-Lite/releases/download/v1.2.5/balatrolite-v1.2.5.apk",
+      "size": 7774200,
+      "sha256": "ded35e7f83fe0b8c41987d1775393c2fa82ca5405edc303b29ab7753890b54db"
+     },
+     "pick": "^balatrolite-v[0-9][0-9A-Za-z.-]*\\.apk$"
+    },
+    {
+     "name": "Balatro Royale",
+     "line": {
+      "en": "Steam Cloud saves and optional mods",
+      "pt": "Saves da Steam Cloud e mods opcionais"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "file",
+      "what": [
+       "Balatro.exe"
+      ]
+     },
+     "screens": 2,
+     "package": "dev.balatroroyale",
+     "signer": "f3b4a265b47c3835b7b0980650b16ae891310b5bab624c83741074a3fc5111df",
+     "repo": "GOLDKatastrophe/balatro-royale",
+     "by": "GOLDKatastrophe",
+     "stars": 7,
+     "downloads": 396,
+     "version": "v1.1.4",
+     "date": "2026-12-02",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/GOLDKatastrophe/balatro-royale/releases/download/v1.1.4/balatro-royale-1.1.4.apk",
+      "size": 33734599,
+      "sha256": "8400b4abe33488841dbbb1b8b7f3f66671cfe00114f876325df3ab49b1e34112"
+     }
+    }
+   ]
+  },
+  "2396980": {
+   "name": "Fate/stay night REMASTERED",
+   "versions": [
+    {
+     "name": "Fate/stay night REMASTERED Native",
+     "needs": "page",
+     "package": "org.fsnr.port",
+     "signer": "1ab7d38d3da382d55f8bd7fd5c460581d225292bf1aa770907404c45adadf480",
+     "repo": "hakobi0/fsnr-native",
+     "by": "hakobi0",
+     "stars": 7,
+     "downloads": 101,
+     "version": "v0.10",
+     "date": "2026-11-26",
+     "test": true,
+     "apk": {
+      "url": "https://github.com/hakobi0/fsnr-native/releases/download/v0.10/fsnr-native-android-0.10.apk",
+      "size": 4469538,
+      "sha256": "ac10fea96ccebad5b5f0fc274aa6139bca2a65dc34a924f968395caa1e3ce3e1"
+     },
+     "pick": "(?i)^fsnr-native-android-.*\\.apk$"
+    }
+   ]
+  },
+  "2416450": {
+   "name": "Mouse P.I For Hire",
+   "versions": [
+    {
+     "name": "Mouse P.I For Hire",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "dev.mousedroid",
+     "signer": "1173c7ee3c22912fbe8e9afb3a4b86f4f7dd9c2549e36b5cc459abfff219aa99",
+     "repo": "cybric7/MouseDroid",
+     "by": "cybric7",
+     "stars": 17,
+     "downloads": 3289,
+     "version": "v0.2.0",
+     "date": "2026-12-16",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/cybric7/MouseDroid/releases/download/v0.2.0/MouseDroid-v0.2.0.apk",
+      "size": 74695802,
+      "sha256": "81ff5dfc985bea2638ebb6789aab7cf3af22fc874233a7d1fa214eb755b50e29"
+     }
+    }
+   ]
+  },
+  "2868840": {
+   "name": "Slay the Spire 2",
+   "versions": [
+    {
+     "name": "StS2 Mobile Launcher",
+     "line": {
+      "en": "Mods and touch controls",
+      "pt": "Mods e controles na tela"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "zip",
+      "what": [
+       "**"
+      ]
+     },
+     "package": "com.megacrit.sts2re",
+     "signer": "8ce9b3586ca50d55e5cb80643da2500fc99fb1b596bf057a144d583df43e4f95",
+     "repo": "ModinMobileSTS/Sts2MobileLauncher",
+     "by": "ModinMobileSTS",
+     "stars": 868,
+     "downloads": 523966,
+     "version": "v0.1.16-fix",
+     "date": "2026-12-28",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/ModinMobileSTS/Sts2MobileLauncher/releases/download/v0.1.16-fix/sts2-re-v0.1.16-fix-importer.apk",
+      "size": 83798997,
+      "sha256": "3e8ed80bfa0b4aae82d38febe2d2d6d1ede01d08b7c3bb32fa4c62453c08b762"
+     }
+    },
+    {
+     "name": "StS2 Launcher",
+     "line": {
+      "en": "Gets the game from your Steam account",
+      "pt": "Baixa o jogo pela sua conta da Steam"
+     },
+     "needs": "account",
+     "package": "com.game.sts2launcher",
+     "signer": "c8143a913841535ef5012dfcbc3e938db1d2cae97fd25d944986b6fc9024f9b5",
+     "repo": "Ekyso/StS2-Launcher",
+     "by": "Ekyso",
+     "stars": 406,
+     "downloads": 43980,
+     "version": "0.2.0",
+     "date": "2026-03-15",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Ekyso/StS2-Launcher/releases/download/0.2.0/StS2Launcher-v0.2.0.apk",
+      "size": 46711279,
+      "sha256": "6dddbd6716c3830ec802e2672be2402bd06d4270dcf1bcd72c27e46ca05acf41"
+     }
+    }
+   ]
+  },
+  "3241660": {
+   "name": "R.E.P.O.",
+   "versions": [
+    {
+     "name": "R.E.P.O. Mobile Port",
+     "needs": "windows",
+     "take": {
+      "as": "zip",
+      "what": [
+       "REPO_Data/**"
+      ]
+     },
+     "package": "com.Zhes.REPOPort",
+     "signer": "4ee65910939f387363cf0bfc12eb44f82694ac48a78576766bbc9f7ba08b5bb4",
+     "repo": "Zhes-20/R.E.P.O.E.V.R",
+     "by": "Zhes-20",
+     "stars": 46,
+     "downloads": 21395,
+     "version": "R.E.P.O.E.V.R.-1.0.0",
+     "date": "2026-06-03",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Zhes-20/R.E.P.O.E.V.R/releases/download/R.E.P.O.E.V.R.-1.0.0/REPOEVR_Mobile_Android.apk",
+      "size": 631320363,
+      "sha256": "5c119f126f13de2357b0d9d85d38062100cceb22d27f17d09ad94a46ad4fb5a1"
+     }
+    }
+   ]
+  },
+  "3285880": {
+   "name": "MONOMOON",
+   "versions": [
+    {
+     "name": "MONOMOON",
+     "needs": "windows",
+     "take": {
+      "as": "file",
+      "what": [
+       "MONOMOON.pck"
+      ]
+     },
+     "screens": 2,
+     "package": "unofficial.android.monomoon",
+     "signer": "d411912be25759c02ac0398003dab1f48b68d33294a3def22348debbac7bc51c",
+     "repo": "clankerlicious/monomoon-android-unofficial",
+     "by": "clankerlicious",
+     "stars": 7,
+     "downloads": 221,
+     "version": "v0.8.1",
+     "date": "2026-12-12",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/clankerlicious/monomoon-android-unofficial/releases/download/v0.8.1/monomoon-android-unofficial-0.8.1.apk",
+      "size": 25999926,
+      "sha256": "f32bc5f4f5c567e2afa600018409a39500a898ebb4fbb7b62c8922889ee5c3f9"
+     }
+    }
+   ]
+  },
+  "3314060": {
+   "name": "The Sims: Legacy Collection",
+   "versions": [
+    {
+     "name": "OpenDollhouse (Complete Collection)",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "org.opendollhouse",
+     "signer": "2042a61eeb12c1725745b2f6cd71027e0a94b53dcb65bc336ee69e6d78f26450",
+     "repo": "zenaror/opendollhouse",
+     "by": "zenaror",
+     "stars": 7,
+     "downloads": 138,
+     "version": "v0.0.2",
+     "date": "2026-12-12",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/zenaror/opendollhouse/releases/download/v0.0.2/OpenDollhouse-arm64-debug.apk",
+      "size": 9665518,
+      "sha256": "ab93bfda161b909e62751c42d844c438f7408debe425bc7709f25ef6c08d99c0"
+     },
+     "pick": "(?i)OpenDollhouse-arm64.*\\.apk$"
+    }
+   ]
+  },
+  "3405340": {
+   "name": "Megabonk",
+   "versions": [
+    {
+     "name": "OpenBonk",
+     "line": {
+      "en": "With a mod catalog: maps, bosses and characters",
+      "pt": "Com catálogo de mods: mapas, chefes e personagens"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "zip",
+      "what": [
+       "Megabonk_Data/**"
+      ]
+     },
+     "package": "com.megabonk.nativeport.splittest",
+     "signer": "bb2167e814b376d57c1f6a685a9255953f07efe64a91725e56e59f6cebcd8774",
+     "repo": "martin2844/OpenBonk",
+     "by": "martin2844",
+     "stars": 101,
+     "downloads": 17234,
+     "version": "v0.1.46-beta",
+     "date": "2026-12-29",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/martin2844/OpenBonk/releases/download/v0.1.46-beta/OpenBonk.apk",
+      "size": 64984804,
+      "sha256": "008a4e00eb97fa613393837f43564dc633b767824521d3f5d3f78d4f478d56f3"
+     }
+    },
+    {
+     "name": "OpenBonkDS",
+     "line": {
+      "en": "Live map and upgrades on the second screen",
+      "pt": "Mapa ao vivo e melhorias na segunda tela"
+     },
+     "needs": "windows",
+     "take": {
+      "as": "zip",
+      "what": [
+       "Megabonk_Data/**"
+      ]
+     },
+     "screens": 2,
+     "package": "dev.thor.openbonk",
+     "signer": "340b1d96fab7c70fde3b39f82401cb1f925a5c1c6044073a94f8bd9554965570",
+     "repo": "Maddex712/OpenBonkDS",
+     "by": "Maddex712",
+     "stars": 1,
+     "downloads": 650,
+     "version": "v0.1.45-ds.5",
+     "date": "2026-12-26",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Maddex712/OpenBonkDS/releases/download/v0.1.45-ds.5/OpenBonkDS.apk",
+      "size": 68775123,
+      "sha256": "f149ea6601ab0f11b89663bbaf7a3eba3462518358dc872fedeb5642c2976e1e"
+     },
+     "pick": "(?i)^OpenBonkDS\\.apk$"
+    }
+   ]
+  },
+  "4150720": {
+   "name": "Drunken Goddess Reflux",
+   "versions": [
+    {
+     "name": "Reflux Player",
+     "needs": "windows",
+     "take": {
+      "as": "folder"
+     },
+     "package": "com.refluxplayer.app",
+     "signer": "ce76eca7ba2fc70958b15e34c69a6fde51781c0166220137e8780ff670d50060",
+     "repo": "Hector6729/reflux-player",
+     "by": "Hector6729",
+     "stars": 61,
+     "downloads": 11312,
+     "version": "v0.2.7",
+     "date": "2026-12-23",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/Hector6729/reflux-player/releases/download/v0.2.7/RefluxPlayer-0.2.7-android.apk",
+      "size": 154061379,
+      "sha256": "30f5f9d34491c701921691192f4e02b4afa2497a8f7eb51d7b84e574a94fd1d5"
+     },
+     "pick": "(?i)^RefluxPlayer-[\\d.]+-android\\.apk$"
+    }
+   ]
+  },
+  "4705510": {
+   "name": "Happy Wheels",
+   "versions": [
+    {
+     "name": "Happy Wheels",
+     "needs": "own:mobile",
+     "package": "org.openwheels.game",
+     "signer": "f17c0e138de70480ca3189396062ef02386188a04b25f69ccf800eb7666518ff",
+     "repo": "officialmelon/OpenWheels",
+     "by": "officialmelon",
+     "stars": 22,
+     "downloads": 2536,
+     "version": "v0.5.8",
+     "date": "2026-11-22",
+     "test": false,
+     "apk": {
+      "url": "https://github.com/officialmelon/OpenWheels/releases/download/v0.5.8/OpenWheels-release.apk",
+      "size": 110889157,
+      "sha256": "d42bddeca7fb6b13d8387e0e56a57c897f61273d7672cdbc23082b72debe8a01"
+     }
+    }
+   ]
+  }
+ }
+}

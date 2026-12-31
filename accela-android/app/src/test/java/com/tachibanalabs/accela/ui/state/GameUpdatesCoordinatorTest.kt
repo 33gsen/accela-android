@@ -77,7 +77,7 @@ class GameUpdatesCoordinatorTest {
 
     private inner class Engine : EngineBridge {
         override val capabilities = EngineCapabilities(realEngine = true)
-        override fun run(job: QueueJob, settings: AppSettings, nextJobName: String?): Flow<EngineEvent> = emptyFlow()
+        override fun run(job: QueueJob, settings: AppSettings, nextJobName: String?, steamInfo: suspend (String) -> SteamAppInfo?): Flow<EngineEvent> = emptyFlow()
         override suspend fun probe() = EngineInfo()
         override suspend fun listZip(zip: File): DepotList? = listing(zip)
     }

@@ -6,6 +6,9 @@
 package com.tachibanalabs.accela.ui.stage
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
@@ -52,10 +55,16 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.SystemUpdateAlt
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
@@ -83,6 +92,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -98,12 +108,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tachibanalabs.accela.ui.components.FillFrom
+import com.tachibanalabs.accela.ui.components.fillsIn
+import com.tachibanalabs.accela.ui.components.lands
+import com.tachibanalabs.accela.ui.components.unfolds
 import com.tachibanalabs.accela.ui.components.pressScale
 import com.tachibanalabs.accela.ui.components.surfaceVisible
 import com.tachibanalabs.accela.ui.i18n.tr
+import com.tachibanalabs.accela.ui.ports.PortCopy
+import com.tachibanalabs.accela.ui.ports.PortView
+import com.tachibanalabs.accela.ui.state.PortStep
+import com.tachibanalabs.accela.ui.state.formatBytes
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
 import com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics
 import com.tachibanalabs.accela.ui.theme.PillShape
+import com.tachibanalabs.accela.ui.theme.readable
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import kotlin.math.roundToInt
 
@@ -143,7 +162,10 @@ internal data class FocusCtaView(
     val label: String,
     val icon: ImageVector?,
     val caption: String,
-    val status: FocusStatusView,
+    /** Null when the button already says it. */
+    val status: FocusStatusView?,
+    /** Quieter words after the label, inside the button: the size of a download. */
+    val detail: String? = null,
 )
 
 internal fun hubcapCtaView(cta: FocusCta, fetch: PalcoManifestFetch?, sizeLabel: String, version: PalcoGameVersion = PalcoGameVersion()): FocusCtaView {
@@ -152,14 +174,14 @@ internal fun hubcapCtaView(cta: FocusCta, fetch: PalcoManifestFetch?, sizeLabel:
         FocusCta.FETCHING -> FocusCtaView(
             label = if (pct != null) tr("Fetching · $pct", "Buscando · $pct") else tr("Fetching manifest", "Buscando manifest"),
             icon = null,
-            caption = tr("Grabbing the manifest zip from Hubcap…", "Pegando o zip do manifest no Hubcap…"),
-            status = FocusStatusView(tr("Fetching manifest", "Buscando manifest"), Icons.Rounded.Download, FocusStatusView.Tone.BUSY),
+            caption = "",
+            status = null,
         )
         FocusCta.QUEUED -> FocusCtaView(
             label = tr("Added to queue", "Na fila"),
             icon = Icons.Rounded.CheckCircle,
-            caption = tr("Opening your download on Home…", "Abrindo seu download na Home…"),
-            status = FocusStatusView(tr("In your queue", "Na sua fila"), Icons.Rounded.CheckCircle, FocusStatusView.Tone.ACCENT),
+            caption = "",
+            status = null,
         )
         FocusCta.RETRY -> FocusCtaView(
             label = tr("Try again", "Tentar de novo"),
@@ -178,18 +200,57 @@ internal fun hubcapCtaView(cta: FocusCta, fetch: PalcoManifestFetch?, sizeLabel:
             label = tr("No manifest yet", "Sem manifest ainda"),
             icon = Icons.Rounded.CloudOff,
             caption = tr("Hubcap has no manifest for this game yet.", "O Hubcap ainda não tem manifest deste jogo."),
-            status = FocusStatusView(tr("No manifest", "Sem manifest"), Icons.Rounded.CloudOff, FocusStatusView.Tone.NEUTRAL),
+            status = null,
         )
         else -> FocusCtaView(
             label = tr("Download", "Baixar"),
             icon = Icons.Rounded.Download,
-            caption = if (sizeLabel.isNotBlank()) {
-                tr("$sizeLabel · the download runs on Home.", "$sizeLabel · o download segue na Home.")
-            } else {
-                tr("Fetches the manifest, then the download runs on Home.", "Busca o manifest e o download segue na Home.")
-            },
-            status = FocusStatusView(tr("Ready to download", "Pronto para baixar"), Icons.Rounded.Download, FocusStatusView.Tone.NEUTRAL),
+            caption = "",
+            status = null,
+            detail = sizeLabel.removePrefix("≈").trim().ifBlank { null },
         )
+    }
+}
+
+/** The Android side of a page. What Hubcap is doing for the game reads the same on both sides. */
+internal fun portCtaView(cta: FocusCta, port: PortView, fetch: PalcoManifestFetch?): FocusCtaView {
+    val step = port.step
+    val size = port.bytes?.let(::formatBytes)
+    return when {
+        step is PortStep.Working && cta == FocusCta.FETCHING && fetch == null ->
+            FocusCtaView(label = PortCopy.working(step.work), icon = null, caption = PortCopy.caption(port), status = null)
+        cta == FocusCta.RETRY && port.failure != null -> FocusCtaView(
+            label = tr("Try again", "Tentar de novo"),
+            icon = Icons.Rounded.Refresh,
+            caption = "${port.failure.title.text}. ${port.failure.body.text}",
+            status = null,
+        )
+        cta == FocusCta.DOWNLOAD -> FocusCtaView(
+            label = tr("Download", "Baixar"),
+            icon = Icons.Rounded.Download,
+            caption = if (port.count > 1) "" else PortCopy.caption(port),
+            status = null,
+            detail = if (port.count > 1) PortCopy.versions(port.count) else size,
+        )
+        cta == FocusCta.INSTALL && step == PortStep.Replace -> FocusCtaView(
+            label = PortCopy.replace(),
+            icon = Icons.Rounded.DeleteOutline,
+            caption = PortCopy.caption(port),
+            status = null,
+        )
+        cta == FocusCta.INSTALL -> FocusCtaView(
+            label = tr("Install", "Instalar"),
+            icon = Icons.Rounded.InstallMobile,
+            caption = PortCopy.caption(port),
+            status = null,
+        )
+        cta == FocusCta.PLAY -> FocusCtaView(
+            label = tr("Open", "Abrir"),
+            icon = Icons.Rounded.PlayArrow,
+            caption = PortCopy.caption(port),
+            status = FocusStatusView(tr("Ready to play", "Pronto para jogar"), Icons.Rounded.CheckCircle, FocusStatusView.Tone.ACCENT),
+        )
+        else -> hubcapCtaView(cta, fetch, "")
     }
 }
 
@@ -228,7 +289,7 @@ internal fun FocusTopBar(onBack: () -> Unit, source: FocusSource?, accent: Color
                 haptics.perform(AccelaHaptic.Tap)
                 onBack()
             },
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier.fillsIn(order = 1, from = FillFrom.PLACE).size(48.dp),
             shapes = IconButtonDefaults.shapes(),
             colors = IconButtonDefaults.filledTonalIconButtonColors(
                 containerColor = c.surfaceContainerHigh.copy(alpha = 0.78f),
@@ -255,7 +316,7 @@ internal fun SourceChip(source: FocusSource, accent: Color, modifier: Modifier =
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(source.icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+            Icon(source.icon, contentDescription = null, tint = accent.readable(), modifier = Modifier.size(18.dp))
             Text(source.label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
@@ -268,13 +329,15 @@ internal fun SourceChip(source: FocusSource, accent: Color, modifier: Modifier =
 @Composable
 internal fun FocusHeadline(
     title: String,
-    status: FocusStatusView,
+    status: FocusStatusView?,
     metaChips: List<String>,
     accent: Color,
     titleSize: Int,
     titleLines: Int,
     /** Thor Companion: no top bar, so the source rides at the head of the chip row. */
     inlineSource: FocusSource? = null,
+    /** Where height is short, the last tags give way to the photos. */
+    chipLines: Int = Int.MAX_VALUE,
     modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.colorScheme
@@ -290,16 +353,25 @@ internal fun FocusHeadline(
             color = c.onBackground,
             maxLines = titleLines,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.lands(order = 0, part = { it.title }, grows = true),
         )
-        Spacer(Modifier.height(12.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
+        // The tags come from Steam a moment after the title: the row opens for them.
+        AnimatedVisibility(
+            visible = inlineSource != null || status != null || metaChips.isNotEmpty(),
+            enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
         ) {
-            if (inlineSource != null) SourceChip(inlineSource, accent)
-            StatusChip(status, accent)
-            metaChips.forEach { MetaChip(it) }
+            FlowRow(
+                modifier = Modifier.padding(top = 12.dp).lands(order = 1, part = { it.tags }).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+                maxLines = chipLines,
+            ) {
+                if (inlineSource != null) SourceChip(inlineSource, accent)
+                if (status != null) StatusChip(status, accent)
+                metaChips.forEach { MetaChip(it) }
+            }
         }
     }
 }
@@ -322,7 +394,7 @@ internal fun StatusChip(status: FocusStatusView, accent: Color) {
     )
     val tint by animateColorAsState(
         when (status.tone) {
-            FocusStatusView.Tone.ACCENT, FocusStatusView.Tone.BUSY -> accent
+            FocusStatusView.Tone.ACCENT, FocusStatusView.Tone.BUSY -> accent.readable()
             FocusStatusView.Tone.ERROR -> c.onErrorContainer
             FocusStatusView.Tone.NEUTRAL -> c.onSurfaceVariant
         },
@@ -399,6 +471,8 @@ internal fun FocusActionGroup(
     height: Dp,
     fillWidth: Boolean,
     modifier: Modifier = Modifier,
+    /** Least width of the button when nothing is beside it. */
+    aloneWidth: Dp = 180.dp,
     side: FocusSide? = null,
     onSide: (FocusSide) -> Unit = {},
 ) {
@@ -460,14 +534,14 @@ internal fun FocusActionGroup(
     }
 
     Row(
-        modifier = modifier.then(if (fillWidth) Modifier.fillMaxWidth() else Modifier),
+        modifier = modifier.unfolds(order = 2).then(if (fillWidth) Modifier.fillMaxWidth() else Modifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         val shape = RoundedCornerShape(topStart = full, bottomStart = full, topEnd = primaryInner, bottomEnd = primaryInner)
         Box(
             modifier = Modifier
-                .then(if (fillWidth) Modifier.weight(1f) else Modifier.widthIn(min = if (side == FocusSide.TRAILER || side == null) 180.dp else 148.dp))
+                .then(if (fillWidth) Modifier.weight(1f) else Modifier.widthIn(min = if (side == null) aloneWidth else if (side == FocusSide.TRAILER) 180.dp else 148.dp))
                 .height(height)
                 .graphicsLayer {
                     scaleX = primaryScale
@@ -525,7 +599,7 @@ internal fun FocusActionGroup(
                 label = "cta-content",
             ) { (state, shown) ->
                 Row(
-                    modifier = Modifier.padding(horizontal = 22.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
@@ -535,14 +609,28 @@ internal fun FocusActionGroup(
                         Icon(shown.icon, contentDescription = null, tint = content, modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.width(10.dp))
-                    Text(
-                        // Same key → recomposed in place: the % ticks without re-running the morph.
-                        text = shown.label,
-                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.Bold,
-                        color = content,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    LabelAndDetail(
+                        label = {
+                            Text(
+                                // Same key → recomposed in place: the % ticks without re-running the morph.
+                                text = shown.label,
+                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.Bold,
+                                color = content,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        detail = {
+                            if (shown.detail != null) Text(
+                                text = shown.detail,
+                                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                color = content.copy(alpha = 0.74f),
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(start = 10.dp),
+                            )
+                        },
                     )
                 }
             }
@@ -561,12 +649,14 @@ internal fun FocusActionGroup(
 }
 
 private fun FocusSide.icon(): ImageVector = when (this) {
-    FocusSide.TRAILER -> Icons.Rounded.PlayArrow
-    // The trailer owns the bare triangle: opening the game is a gamepad with its name on it.
+    FocusSide.TRAILER -> Icons.Rounded.Movie
     FocusSide.PLAY -> Icons.Rounded.SportsEsports
     FocusSide.RUNNERS -> Icons.Rounded.KeyboardArrowDown
     FocusSide.LIBRARY -> Icons.Rounded.LibraryMusic
-    FocusSide.CANCEL_UPDATE -> Icons.Rounded.Close
+    FocusSide.CANCEL_UPDATE, FocusSide.CANCEL_APP -> Icons.Rounded.Close
+    FocusSide.VERSIONS -> Icons.Rounded.SwapHoriz
+    FocusSide.PAGE -> Icons.AutoMirrored.Rounded.OpenInNew
+    FocusSide.UPDATE_APP -> Icons.Rounded.SystemUpdateAlt
 }
 
 private fun FocusSide.spoken(): String = when (this) {
@@ -575,6 +665,10 @@ private fun FocusSide.spoken(): String = when (this) {
     FocusSide.RUNNERS -> tr("Ways to open the game", "Formas de abrir o jogo")
     FocusSide.LIBRARY -> tr("Open library", "Abrir biblioteca")
     FocusSide.CANCEL_UPDATE -> tr("Cancel this update", "Cancelar esta atualização")
+    FocusSide.VERSIONS -> tr("Other versions", "Outras versões")
+    FocusSide.PAGE -> tr("Open its page", "Abrir a página")
+    FocusSide.UPDATE_APP -> tr("Update the app", "Atualizar o app")
+    FocusSide.CANCEL_APP -> tr("Cancel", "Cancelar")
 }
 
 @Composable
@@ -671,5 +765,20 @@ internal fun FocusCaption(
             textAlign = align,
             modifier = Modifier.fillMaxWidth().padding(horizontal = indent),
         )
+    }
+}
+
+/** What a button does, whole, and beside it what comes with it, only where both fit. */
+@Composable
+private fun LabelAndDetail(label: @Composable () -> Unit, detail: @Composable () -> Unit) {
+    Layout(contents = listOf(label, detail)) { (labels, details), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val name = labels.first().measure(loose)
+        val extra = details.firstOrNull()?.takeIf { name.width + it.maxIntrinsicWidth(name.height) <= constraints.maxWidth }?.measure(loose)
+        val height = maxOf(name.height, extra?.height ?: 0)
+        layout(name.width + (extra?.width ?: 0), height) {
+            name.placeRelative(0, (height - name.height) / 2)
+            extra?.placeRelative(name.width, (height - extra.height) / 2)
+        }
     }
 }

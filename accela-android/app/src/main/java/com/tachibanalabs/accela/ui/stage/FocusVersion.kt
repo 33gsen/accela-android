@@ -97,10 +97,6 @@ internal fun installedVersionLine(version: PalcoGameVersion): String? {
     return if (current) listOfNotNull(tr("Up to date", "Atualizado"), build).joinToString(" · ") else build
 }
 
-/** "≈ 4.9 GB · Build 22529139": what a download brings, as far as it is known. */
-internal fun downloadLine(focus: PalcoHubcapFocus): String =
-    listOfNotNull(focus.sizeLabel.takeIf { it.isNotBlank() }, focus.version.latestBuild?.let { "Build $it" }).joinToString(" · ")
-
 // ---------------------------------------------------------------------------------------------
 // At a glance
 // ---------------------------------------------------------------------------------------------

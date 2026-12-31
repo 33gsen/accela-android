@@ -10,7 +10,7 @@ import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.util.startOnMainDisplay
 
 /** Web pages ACCELA sends people to. */
-internal const val DISCORD_INVITE_URL = "https://discord.gg/8rCCzYytn"
+internal const val DISCORD_INVITE_URL = "https://discord.gg/pZRAnsqAKp"
 
 /** Opens [url] outside the app, always on the main display. False when nothing can open it. */
 internal fun Context.openLink(url: String): Boolean = startOnMainDisplay(Intent(Intent.ACTION_VIEW, Uri.parse(url)))

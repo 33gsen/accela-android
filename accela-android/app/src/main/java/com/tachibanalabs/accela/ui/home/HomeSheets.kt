@@ -75,13 +75,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import com.tachibanalabs.accela.ui.components.AccelaChip
 import com.tachibanalabs.accela.ui.components.ConsoleLines
 import com.tachibanalabs.accela.ui.i18n.tr
+import com.tachibanalabs.accela.ui.stage.rememberStoreItem
+import com.tachibanalabs.accela.ui.stage.steamHeaderOf
 import com.tachibanalabs.accela.ui.state.JobStatus
 import com.tachibanalabs.accela.ui.state.LogLevel
 import com.tachibanalabs.accela.ui.state.LogLine
@@ -92,7 +96,6 @@ import com.tachibanalabs.accela.ui.theme.LocalAccelaColors
 import com.tachibanalabs.accela.ui.theme.monoSmall
 import com.tachibanalabs.accela.ui.theme.PillShape
 import com.tachibanalabs.accela.ui.theme.SheetShape
-import com.tachibanalabs.accela.ui.theme.StatusTone
 
 @Composable
 internal fun SheetHandle() {
@@ -180,6 +183,7 @@ internal fun listShape(index: Int, total: Int): RoundedCornerShape {
 
 /**
  * Full download queue: reorder with ↑/↓, remove queued, cancel the running one, add another zip.
+ * With [nextOnly] the running one is left to the other screen, which already shows all of it.
  * Items animate on reorder (`animateItem`); the list is an M3E connected list.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -187,6 +191,7 @@ internal fun listShape(index: Int, total: Int): RoundedCornerShape {
 fun QueueSheet(
     jobs: List<QueueJob>,
     activeId: String?,
+    nextOnly: Boolean,
     onDismiss: () -> Unit,
     onMoveUp: (String) -> Unit,
     onMoveDown: (String) -> Unit,
@@ -199,6 +204,7 @@ fun QueueSheet(
     val palette = MaterialTheme.colorScheme
     val haptics = LocalAccelaHaptics.current
     val waiting = jobs.count { it.status == JobStatus.QUEUED }
+    val shown = if (nextOnly) jobs.filter { it.id != activeId } else jobs
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -215,18 +221,18 @@ fun QueueSheet(
                 .animateContentSize(spring(dampingRatio = 0.9f, stiffness = 380f)),
         ) {
             SheetHeader(
-                title = tr("Download queue", "Fila de downloads"),
+                title = if (nextOnly) tr("Up next", "A seguir") else tr("Download queue", "Fila de downloads"),
                 subtitle = when {
-                    jobs.isEmpty() -> tr("Nothing waiting", "Nada esperando")
+                    shown.isEmpty() -> tr("Nothing waiting", "Nada esperando")
                     waiting == 0 -> tr("Only the current download", "Só o download atual")
-                    else -> tr("$waiting waiting · next starts when the current one ends", "$waiting esperando · o próximo começa quando o atual terminar")
+                    else -> tr("The next one starts when the current one ends", "O próximo começa quando o atual terminar")
                 },
-                badge = jobs.size.takeIf { it > 0 }?.toString(),
+                badge = shown.size.takeIf { it > 0 }?.toString(),
                 closeLabel = tr("Close queue", "Fechar fila"),
                 onClose = onDismiss,
             )
             Spacer(Modifier.height(16.dp))
-            if (jobs.isEmpty()) {
+            if (shown.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -251,14 +257,14 @@ fun QueueSheet(
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                     contentPadding = PaddingValues(bottom = 6.dp),
                 ) {
-                    itemsIndexed(jobs, key = { _, job -> job.id }) { index, job ->
+                    itemsIndexed(shown, key = { _, job -> job.id }) { index, job ->
                         QueueRow(
                             job = job,
                             index = index,
-                            total = jobs.size,
+                            total = shown.size,
                             isActive = job.id == activeId,
-                            previousIsActive = index > 0 && jobs[index - 1].id == activeId,
-                            nextIsActive = index < jobs.lastIndex && jobs[index + 1].id == activeId,
+                            previousIsActive = index > 0 && shown[index - 1].id == activeId,
+                            nextIsActive = index < shown.lastIndex && shown[index + 1].id == activeId,
                             onMoveUp = { onMoveUp(job.id) },
                             onMoveDown = { onMoveDown(job.id) },
                             onRemove = { onRemove(job.id) },
@@ -329,6 +335,18 @@ private fun QueueRow(
         shape = listShape(index, total),
         color = container,
     ) {
+        if (!isActive) {
+            WaitingRow(
+                job = job,
+                place = index + 1,
+                upEnabled = index > 0 && !previousIsActive,
+                downEnabled = index < total - 1 && !nextIsActive,
+                onMoveUp = onMoveUp,
+                onMoveDown = onMoveDown,
+                onRemove = onRemove,
+            )
+            return@Surface
+        }
         Column(modifier = Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -338,19 +356,11 @@ private fun QueueRow(
                 Box(
                     modifier = Modifier
                         .size(42.dp)
-                        .clip(if (isActive) MaterialShapes.Cookie9Sided.toShape() else RoundedCornerShape(14.dp))
-                        .background(if (isActive) palette.primaryContainer else palette.surfaceContainerHigh),
+                        .clip(MaterialShapes.Cookie9Sided.toShape())
+                        .background(palette.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (isActive) {
-                        LoadingIndicator(modifier = Modifier.size(26.dp), color = palette.onPrimaryContainer)
-                    } else {
-                        Text(
-                            text = (index + 1).toString(),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = palette.onSurfaceVariant,
-                        )
-                    }
+                    LoadingIndicator(modifier = Modifier.size(26.dp), color = palette.onPrimaryContainer)
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
@@ -360,97 +370,125 @@ private fun QueueRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    // Raw file name / builds + size = technical data → monospace.
-                    Text(
-                        text = listOfNotNull(
-                            job.updateLabel ?: job.fileName,
-                            job.totalBytes.takeIf { it > 0L }?.let(::approxSize),
-                            job.depotsTotal.takeIf { it > 0 }?.let(com.tachibanalabs.accela.ui.state.EngineCopy::itemCount),
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.monoSmall.copy(fontSize = 11.5.sp),
-                        color = palette.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.MiddleEllipsis,
-                    )
+                    QueueSize(job)
                 }
-                if (isActive) {
-                    FilledTonalIconButton(
-                        onClick = {
-                            haptics.perform(AccelaHaptic.Reject)
-                            onCancelActive()
-                        },
-                        shapes = IconButtonDefaults.shapes(),
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = palette.errorContainer, contentColor = palette.onErrorContainer),
-                        modifier = Modifier.size(44.dp),
-                    ) {
-                        Icon(Icons.Outlined.Close, contentDescription = tr("Cancel running job", "Cancelar job em andamento"))
-                    }
+                FilledTonalIconButton(
+                    onClick = {
+                        haptics.perform(AccelaHaptic.Reject)
+                        onCancelActive()
+                    },
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = palette.errorContainer, contentColor = palette.onErrorContainer),
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(Icons.Outlined.Close, contentDescription = tr("Cancel running job", "Cancelar job em andamento"))
                 }
             }
-            if (isActive) {
-                Spacer(Modifier.height(12.dp))
-                val progress = job.progress
-                if (progress != null) {
-                    val animated by animateFloatAsState(progress.coerceIn(0f, 1f), spring(stiffness = 120f), label = "queue-progress")
-                    LinearWavyProgressIndicator(progress = { animated }, modifier = Modifier.fillMaxWidth().height(10.dp))
-                } else {
-                    LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth().height(10.dp))
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "${job.phase.label} · ${job.progress?.let { "${(it * 100).toInt()}%" } ?: "…"}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = palette.onSurface,
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    if (job.speedBps > 0) {
-                        Text(
-                            text = formatSpeed(job.speedBps),
-                            style = MaterialTheme.typography.monoSmall.copy(fontSize = 12.sp),
-                            color = palette.onSurfaceVariant,
-                        )
-                    }
-                }
+            Spacer(Modifier.height(12.dp))
+            val progress = job.progress
+            if (progress != null) {
+                val animated by animateFloatAsState(progress.coerceIn(0f, 1f), spring(stiffness = 120f), label = "queue-progress")
+                LinearWavyProgressIndicator(progress = { animated }, modifier = Modifier.fillMaxWidth().height(10.dp))
             } else {
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth().height(10.dp))
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "${job.phase.label} · ${job.progress?.let { "${(it * 100).toInt()}%" } ?: "…"}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.onSurface,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.weight(1f))
+                if (job.speedBps > 0) {
                     Text(
-                        text = tr("Waiting", "Aguardando"),
-                        style = MaterialTheme.typography.bodySmall,
+                        text = formatSpeed(job.speedBps),
+                        style = MaterialTheme.typography.monoSmall.copy(fontSize = 12.sp),
                         color = palette.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
                     )
-                    val upEnabled = index > 0 && !previousIsActive
-                    val downEnabled = index < total - 1 && !nextIsActive
-                    FilledTonalIconButton(
-                        onClick = {
-                            haptics.perform(AccelaHaptic.DragTick)
-                            onMoveUp()
-                        },
-                        enabled = upEnabled,
-                        shapes = IconButtonDefaults.shapes(),
-                        modifier = Modifier.size(40.dp),
-                    ) { Icon(Icons.Outlined.ArrowUpward, contentDescription = tr("Move up", "Mover para cima"), modifier = Modifier.size(20.dp)) }
-                    FilledTonalIconButton(
-                        onClick = {
-                            haptics.perform(AccelaHaptic.DragTick)
-                            onMoveDown()
-                        },
-                        enabled = downEnabled,
-                        shapes = IconButtonDefaults.shapes(),
-                        modifier = Modifier.size(40.dp),
-                    ) { Icon(Icons.Outlined.ArrowDownward, contentDescription = tr("Move down", "Mover para baixo"), modifier = Modifier.size(20.dp)) }
-                    IconButton(
-                        onClick = {
-                            haptics.perform(AccelaHaptic.Reject)
-                            onRemove()
-                        },
-                        shapes = IconButtonDefaults.shapes(),
-                        modifier = Modifier.size(40.dp),
-                    ) { Icon(Icons.Outlined.Delete, contentDescription = tr("Remove from queue", "Remover da fila"), tint = palette.error, modifier = Modifier.size(20.dp)) }
                 }
+            }
+        }
+    }
+}
+
+/** What a queued item weighs, or which version it goes to. File names are the console's business. */
+@Composable
+private fun QueueSize(job: QueueJob, modifier: Modifier = Modifier) {
+    val text = listOfNotNull(job.updateLabel, job.totalBytes.takeIf { it > 0L }?.let(::approxSize)).joinToString(" · ")
+    if (text.isEmpty()) {
+        Spacer(modifier)
+    } else {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+    }
+}
+
+@Composable
+private fun WaitingRow(
+    job: QueueJob,
+    place: Int,
+    upEnabled: Boolean,
+    downEnabled: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val palette = MaterialTheme.colorScheme
+    val haptics = LocalAccelaHaptics.current
+    val art = rememberStoreItem(job.appId)?.posterUrl ?: steamHeaderOf(job.appId)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(52.dp, 78.dp).clip(RoundedCornerShape(14.dp)).background(palette.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (art == null) {
+                Text(place.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = palette.onSurfaceVariant)
+            } else {
+                AsyncImage(model = art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = job.titleLabel,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                QueueSize(job, Modifier.weight(1f))
+                FilledTonalIconButton(
+                    onClick = {
+                        haptics.perform(AccelaHaptic.DragTick)
+                        onMoveUp()
+                    },
+                    enabled = upEnabled,
+                    shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.size(40.dp),
+                ) { Icon(Icons.Outlined.ArrowUpward, contentDescription = tr("Move up", "Mover para cima"), modifier = Modifier.size(20.dp)) }
+                FilledTonalIconButton(
+                    onClick = {
+                        haptics.perform(AccelaHaptic.DragTick)
+                        onMoveDown()
+                    },
+                    enabled = downEnabled,
+                    shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.size(40.dp),
+                ) { Icon(Icons.Outlined.ArrowDownward, contentDescription = tr("Move down", "Mover para baixo"), modifier = Modifier.size(20.dp)) }
+                IconButton(
+                    onClick = {
+                        haptics.perform(AccelaHaptic.Reject)
+                        onRemove()
+                    },
+                    shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.size(40.dp),
+                ) { Icon(Icons.Outlined.Delete, contentDescription = tr("Remove from queue", "Remover da fila"), tint = palette.error, modifier = Modifier.size(20.dp)) }
             }
         }
     }

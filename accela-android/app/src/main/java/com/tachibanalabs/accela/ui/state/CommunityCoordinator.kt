@@ -31,7 +31,8 @@ import kotlinx.coroutines.withContext
 /**
  * Community data (EmuReady) for the game on screen.
  *
- * Nothing is fetched in bulk or in the background: a game is asked about only once it has been on
+ * Here nothing is fetched in bulk or in the background (Home's shelves, once a day, are the one
+ * exception: [DiscoverCoordinator]): a game is asked about only once it has been on
  * screen for [SETTLE_MS], so browsing does not turn into a stream of requests. With the setting
  * off nothing is asked at all, and what was fetched before is erased.
  */
