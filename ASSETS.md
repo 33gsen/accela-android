@@ -17,7 +17,8 @@ simulated. The phone plays a recording of ACCELA's Home made on a Galaxy S25+.
 
 - **Lain and Wired art**: fauux (https://fauux.neocities.org/). *Serial Experiments Lain* and its art belong to their
   respective creators. The art is used with credit and is not covered by ACCELA's GPL-3.0 licence.
-- **Helltaker**: its name and art belong to their owner and are shown for identification only.
+- **Games on the screens** (Helltaker, Doki Doki Literature Club!, Dagon, Crab Game, Emily is Away, Muck and others): their
+  names and art belong to their owners and are shown for identification only.
 - **Discord**: the name and mark belong to Discord Inc. and are used to link to the ACCELA community.
 - **Obtainium**: the badge comes from the Obtainium project (https://github.com/ImranR98/Obtainium).
 - **ACCELA icon, wordmark and brand art**: the project's own identity.
