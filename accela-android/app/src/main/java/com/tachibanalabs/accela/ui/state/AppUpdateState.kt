@@ -43,6 +43,14 @@ data class AppUpdateState(
 ) {
     /** Something to install: drives the discreet mark in Settings. */
     val available: Boolean get() = newer && latest != null
+
+    /**
+     * Updates aren't optional. The way out is only there while it can't be done: a game is being
+     * downloaded, something went wrong that isn't the user's answer to give, or only GitHub has it.
+     */
+    fun canPutOff(gameJobRunning: Boolean): Boolean =
+        latest?.installable != true || gameJobRunning || (phase as? AppUpdatePhase.Failed)?.let { it.kind != AppUpdateFailure.PERMISSION } == true
+
     val busy: Boolean
         get() = phase == AppUpdatePhase.Checking || phase is AppUpdatePhase.Downloading || phase == AppUpdatePhase.Installing
 }
@@ -121,7 +129,7 @@ fun AppUpdateState.on(event: AppUpdateEvent): AppUpdateState = when (event) {
 
 /**
  * Whether the main screen can give way to a moment that opens by itself: not over something the user
- * opened or is typing. It waits and opens afterwards.
+ * opened or is typing, nor in the middle of a game's download. It waits and opens afterwards.
  */
-fun quietForMoment(screenPushed: Boolean, detailOpen: Boolean, sheetOpen: Boolean, typing: Boolean): Boolean =
-    !screenPushed && !detailOpen && !sheetOpen && !typing
+fun quietForMoment(screenPushed: Boolean, detailOpen: Boolean, sheetOpen: Boolean, typing: Boolean, downloading: Boolean): Boolean =
+    !screenPushed && !detailOpen && !sheetOpen && !typing && !downloading

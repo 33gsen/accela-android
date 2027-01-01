@@ -120,12 +120,15 @@ object GameMediaRepository {
 
     private fun keyOf(appId: String?, language: AppLanguage): String? {
         val id = appId?.trim().orEmpty()
-        if (id.isEmpty() || !id.all { it.isDigit() }) return null
+        if (id.isEmpty()) return null
         return "$id:${if (language == AppLanguage.PT_BR) "portuguese" else "english"}"
     }
 
     /** What an earlier visit already fetched (memory only): a game opened again is complete at once. */
     fun peek(appId: String?, language: AppLanguage = AppText.language): GameMedia? = keyOf(appId, language)?.let { cache[it] }
+
+    /** A game Steam doesn't have. */
+    fun know(id: String, media: GameMedia) = AppLanguage.entries.forEach { language -> keyOf(id, language)?.let { cache[it] = media } }
 
     /** Tolerant fetch; returns null when Steam has no entry / network fails. Never throws. */
     suspend fun load(appId: String?, language: AppLanguage = AppText.language): GameMedia? {
@@ -133,7 +136,7 @@ object GameMediaRepository {
         val (id, lang) = key.split(':')
         val cc = if (language == AppLanguage.PT_BR) "br" else "us"
         cache[key]?.let { return it }
-        if (key in failed) return null
+        if (key in failed || !id.all { it.isDigit() }) return null
         return withContext(Dispatchers.IO) {
             runCatching {
                 val request = Request.Builder()

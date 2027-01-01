@@ -37,7 +37,6 @@ private const val EXTRA_BYTES_TOTAL = "bytes_total"
 private const val EXTRA_SPEED = "speed"
 private const val EXTRA_DETAIL = "detail"
 private const val EXTRA_NOTIFS = "notifs"
-private const val EXTRA_SOUND = "sound"
 private const val EXTRA_SUCCESS = "success"
 private const val EXTRA_MESSAGE = "message"
 private const val EXTRA_TO_INSTALL = "to_install"
@@ -70,25 +69,13 @@ fun ensureAccelaNotificationChannels(context: Context) {
         setSound(null, null)
     }
     val results = NotificationChannel(
-        "accela_results",
+        "accela_results_silent",
         tr("Download complete", "Download concluído"),
         NotificationManager.IMPORTANCE_DEFAULT,
     ).apply {
         description = tr(
-            "Notifies when a game finishes downloading (or fails).",
-            "Avisa quando um jogo termina de baixar (ou falha).",
-        )
-        setShowBadge(true)
-        enableVibration(true)
-    }
-    val silent = NotificationChannel(
-        "accela_results_silent",
-        tr("Download complete (silent)", "Download concluído (silencioso)"),
-        NotificationManager.IMPORTANCE_DEFAULT,
-    ).apply {
-        description = tr(
-            "Notifies when a game finishes downloading, without sound or vibration.",
-            "Avisa quando um jogo termina de baixar, sem som nem vibração.",
+            "Notifies when a game finishes downloading (or fails), without sound or vibration.",
+            "Avisa quando um jogo termina de baixar (ou falha), sem som nem vibração.",
         )
         setShowBadge(true)
         enableVibration(false)
@@ -105,7 +92,9 @@ fun ensureAccelaNotificationChannels(context: Context) {
         )
         setShowBadge(true)
     }
-    mgr.createNotificationChannels(listOf(download, results, silent, appUpdates))
+    mgr.createNotificationChannels(listOf(download, results, appUpdates))
+    // ACCELA used to have one with sound.
+    mgr.deleteNotificationChannel("accela_results")
 }
 
 object DownloadControl {
@@ -175,7 +164,6 @@ object AccelaDownloads {
         success: Boolean,
         message: String,
         notificationsEnabled: Boolean,
-        soundEnabled: Boolean,
         cancelled: Boolean = false,
         /** Everything is here, but Android still has to install the game's app. */
         toInstall: Boolean = false,
@@ -187,7 +175,6 @@ object AccelaDownloads {
             putExtra(EXTRA_SUCCESS, success)
             putExtra(EXTRA_MESSAGE, message)
             putExtra(EXTRA_NOTIFS, notificationsEnabled)
-            putExtra(EXTRA_SOUND, soundEnabled)
             putExtra(EXTRA_CANCELLED, cancelled)
             putExtra(EXTRA_TO_INSTALL, toInstall)
         }
@@ -298,14 +285,13 @@ class AccelaDownloadService : Service() {
                 val success = intent.getBooleanExtra(EXTRA_SUCCESS, false)
                 val message = intent.getStringExtra(EXTRA_MESSAGE).orEmpty()
                 val notificationsEnabled = intent.getBooleanExtra(EXTRA_NOTIFS, true)
-                val soundEnabled = intent.getBooleanExtra(EXTRA_SOUND, false)
                 val cancelled = intent.getBooleanExtra(EXTRA_CANCELLED, false)
 
                 stopForegroundCompat()
                 releaseWakeLock()
                 snapshot = null
                 if (notificationsEnabled && cur != null) {
-                    postResultNotification(title, success, message, soundEnabled, cancelled, toInstall = intent.getBooleanExtra(EXTRA_TO_INSTALL, false))
+                    postResultNotification(title, success, message, cancelled, toInstall = intent.getBooleanExtra(EXTRA_TO_INSTALL, false))
                 }
                 // Android only heeds the newest id: a download that starts meanwhile keeps the service.
                 stopSelf(startId)
@@ -393,12 +379,10 @@ class AccelaDownloadService : Service() {
         title: String,
         success: Boolean,
         message: String,
-        soundEnabled: Boolean,
         cancelled: Boolean,
         toInstall: Boolean = false,
     ) {
         ensureChannels()
-        val channel = if (soundEnabled) CHANNEL_RESULTS else CHANNEL_RESULTS_SILENT
         val notifTitle = when {
             cancelled -> tr("Download cancelled: $title", "Download cancelado: $title")
             success && toInstall -> tr("Downloaded: $title", "Baixado: $title")
@@ -411,7 +395,7 @@ class AccelaDownloadService : Service() {
             success -> message.ifBlank { tr("Tap to open the Library.", "Toque para abrir a Biblioteca.") }
             else -> message.ifBlank { tr("Tap to see the error and try again.", "Toque para ver o erro e tentar de novo.") }
         }
-        val builder = NotificationCompat.Builder(this, channel)
+        val builder = NotificationCompat.Builder(this, CHANNEL_RESULTS)
             .setSmallIcon(R.drawable.ic_stat_accela)
             .setContentTitle(notifTitle)
             .setContentText(body)
@@ -422,12 +406,12 @@ class AccelaDownloadService : Service() {
             .setContentIntent(openAppIntent(if (success) "library" else "home"))
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setSilent(true)
             .addAction(
                 0,
                 if (success) tr("Open Library", "Abrir Biblioteca") else tr("Open ACCELA", "Abrir ACCELA"),
                 openAppIntent(if (success) "library" else "home"),
             )
-        if (!soundEnabled) builder.setSilent(true)
         runCatching { notificationManager.notify(RESULT_ID, builder.build()) }
     }
 
@@ -496,7 +480,7 @@ class AccelaDownloadService : Service() {
             releaseWakeLock()
             snapshot = null
             if (cur != null) {
-                postResultNotification(cur.title, success = false, message = tr("Download cancelled.", "Download cancelado."), soundEnabled = false, cancelled = true)
+                postResultNotification(cur.title, success = false, message = tr("Download cancelled.", "Download cancelado."), cancelled = true)
             }
             stopSelf()
         }
@@ -506,7 +490,6 @@ class AccelaDownloadService : Service() {
         private const val ONGOING_ID = 4101
         private const val RESULT_ID = 4102
         private const val CHANNEL_DOWNLOAD = "accela_download"
-        private const val CHANNEL_RESULTS = "accela_results"
-        private const val CHANNEL_RESULTS_SILENT = "accela_results_silent"
+        private const val CHANNEL_RESULTS = "accela_results_silent"
     }
 }

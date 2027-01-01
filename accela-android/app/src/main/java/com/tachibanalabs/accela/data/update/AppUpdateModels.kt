@@ -77,7 +77,7 @@ data class UpdateRecord(
     /** Null after a successful check = nothing published yet. */
     val latest: UpdateInfo? = null,
     val notifiedTag: String? = null,
-    /** Release the user closed on screen: it doesn't open by itself again. */
+    /** Release the user closed on screen. One that has to come from GitHub doesn't open by itself again. */
     val dismissedTag: String? = null,
     /** Newest version whose "What's new" was already shown here (or that was installed fresh). */
     val seenVersionCode: Int? = null,
@@ -85,13 +85,13 @@ data class UpdateRecord(
 
 /** When to look and when to tell, without Android. */
 object AppUpdatePolicy {
-    const val CHECK_TTL_MS = 24L * 60 * 60 * 1000
+    const val CHECK_TTL_MS = 4L * 60 * 60 * 1000
 
     /** A failed silent check is not repeated on every return to the app. */
     const val RETRY_MS = 60L * 60 * 1000
 
-    fun shouldAutoCheck(enabled: Boolean, online: Boolean, checkedAtMs: Long, lastTryMs: Long?, now: Long): Boolean =
-        enabled && online &&
+    fun shouldAutoCheck(online: Boolean, checkedAtMs: Long, lastTryMs: Long?, now: Long): Boolean =
+        online &&
             // A date in the future (clock moved back) counts as old.
             now - checkedAtMs !in 0 until CHECK_TTL_MS &&
             (lastTryMs == null || now - lastTryMs !in 0 until RETRY_MS)
@@ -100,11 +100,11 @@ object AppUpdatePolicy {
         enabled && permitted && newer && latest != null && latest.tag != notifiedTag
 
     /**
-     * Whether an update opens on screen: by itself once per release and only with the automatic check
-     * on; always when the user [asked] (a manual check, the notification).
+     * Whether an update opens on screen. One that ACCELA can install always does; one that only GitHub can
+     * deliver does once, and again when the user [asked] (a manual check, the notification).
      */
-    fun shouldOffer(asked: Boolean, autoCheck: Boolean, latest: UpdateInfo?, dismissedTag: String?, newer: Boolean): Boolean =
-        newer && latest != null && (asked || (autoCheck && latest.tag != dismissedTag))
+    fun shouldOffer(asked: Boolean, latest: UpdateInfo?, dismissedTag: String?, newer: Boolean): Boolean =
+        newer && latest != null && (asked || latest.installable || latest.tag != dismissedTag)
 
     /** The APK is copied into the installer's session, so it takes its size twice. */
     fun requiredBytes(apkBytes: Long): Long = apkBytes * 2 + 64L * 1024 * 1024

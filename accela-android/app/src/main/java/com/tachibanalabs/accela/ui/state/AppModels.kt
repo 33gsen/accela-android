@@ -333,7 +333,6 @@ data class AppSettings(
     val secondScreenEnabled: Boolean = false,
     val secondScreenMode: String = "AUTO",
     val showLogs: Boolean = true,
-    val soundEnabled: Boolean = true,
     val notificationsEnabled: Boolean = true,
     val sonicUnlocked: Boolean = false,
     val gameNativeHintDismissed: Boolean = false,
@@ -344,8 +343,6 @@ data class AppSettings(
     val reduceDynamicBlur: Boolean = false,
     /** Community data from EmuReady; off = no request is made. Default ON. */
     val communityEnabled: Boolean = true,
-    /** Looks for a new ACCELA when the app is opened, at most once a day. Default ON. */
-    val autoCheckUpdates: Boolean = true,
     /** One discreet notification per new version. Default ON. */
     val notifyUpdates: Boolean = true,
 ) {

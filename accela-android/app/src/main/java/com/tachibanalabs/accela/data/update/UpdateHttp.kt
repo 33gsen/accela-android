@@ -33,13 +33,13 @@ class UpdateHttp(versionName: String, client: OkHttpClient = OkHttpClient()) {
     private val quick = http.newBuilder().callTimeout(20, TimeUnit.SECONDS).build()
 
     /** Null = 404. */
-    suspend fun text(url: String): String? = run(quick, url) { response, _ ->
+    suspend fun text(url: String, maxBytes: Long = MAX_TEXT): String? = run(quick, url) { response, _ ->
         when {
             response.code == 404 -> null
             !response.isSuccessful -> throw AppUpdateException(AppUpdateFailure.SERVER, "HTTP ${response.code}")
             else -> {
                 val source = response.body.source()
-                if (source.request(MAX_TEXT + 1)) throw AppUpdateException(AppUpdateFailure.SERVER, "Answer too large")
+                if (source.request(maxBytes + 1)) throw AppUpdateException(AppUpdateFailure.SERVER, "Answer too large")
                 source.readUtf8()
             }
         }

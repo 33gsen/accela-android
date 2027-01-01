@@ -45,6 +45,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SentimentDissatisfied
@@ -93,7 +94,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.tachibanalabs.accela.data.ConfigLaunchBlock
 import com.tachibanalabs.accela.data.ConfigLaunchResult
-import com.tachibanalabs.accela.data.GameNativeConfigLaunch
+import com.tachibanalabs.accela.data.GameNativeConfigFile
 import com.tachibanalabs.accela.data.community.CommunityReport
 import com.tachibanalabs.accela.data.community.EmuReadyApi
 import com.tachibanalabs.accela.data.community.RunnerCatalog
@@ -560,6 +561,9 @@ private fun ReportDetails(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Before the settings: they fill several screens.
+        val ready = config as? CommunityConfigState.Ready
+        if (gameNative && ready != null) UseConfig(game, report, ready.json, focus, actions, dialogs)
         if (rows.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 rows.forEach { (label, value) ->
@@ -574,8 +578,6 @@ private fun ReportDetails(
         }
         if (rows.isNotEmpty() && !gameNative) Note(copyByHandNote(report.runner))
         if (gameNative) GameNativeConfig(report.id, config, actions, accent)
-        val ready = config as? CommunityConfigState.Ready
-        if (gameNative && ready != null) OpenWithConfig(report, ready.json, focus, actions, dialogs)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -605,6 +607,7 @@ private fun ReportDetails(
 
 @Composable
 private fun GameNativeConfig(reportId: String, config: CommunityConfigState?, actions: CommunityActions, accent: Color) {
+    var shown by rememberSaveable(reportId) { mutableStateOf(false) }
     AnimatedContent(
         targetState = config,
         contentKey = { it?.javaClass },
@@ -613,7 +616,9 @@ private fun GameNativeConfig(reportId: String, config: CommunityConfigState?, ac
     ) { state ->
         when (state) {
             null, CommunityConfigState.Loading -> SkeletonLines(lines = 2, reduced = rememberReducedMotion())
-            is CommunityConfigState.Ready -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            is CommunityConfigState.Ready -> if (!shown) {
+                ActionPill(tr("See the config file", "Ver o arquivo da config"), Icons.Rounded.ExpandMore, accent, haptic = AccelaHaptic.Expand) { shown = true }
+            } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val text = remember(state.json) { prettyConfig(state.json) }
                 MonospaceValuePanel(value = text, label = tr("GameNative configuration, from EmuReady", "Configuração do GameNative, do EmuReady"))
                 Note(
@@ -632,12 +637,12 @@ private fun GameNativeConfig(reportId: String, config: CommunityConfigState?, ac
 }
 
 /**
- * Starts the game in GameNative with this report's configuration. The main display confirms in a
- * dialog; the second screen can't open one ([dialogs] false), so there the button itself turns
- * into the question.
+ * Takes this report's configuration to GameNative. The main display explains it in a dialog; the
+ * second screen can't open one ([dialogs] false), so there the button itself turns into the steps.
  */
 @Composable
-private fun OpenWithConfig(
+private fun UseConfig(
+    game: String,
     report: CommunityReport,
     configJson: String,
     focus: CommunityFocus,
@@ -650,12 +655,12 @@ private fun OpenWithConfig(
     var asking by rememberSaveable(report.id) { mutableStateOf(false) }
     var opening by remember(report.id) { mutableStateOf(false) }
     var failure by remember(report.id) { mutableStateOf<ConfigLaunchResult?>(null) }
-    val ignored = remember(configJson, AppText.language) { ignoredKeysNote(configJson) }
-    val usable = remember(configJson) { GameNativeConfigLaunch.keys(configJson) != null }
+    val complete = remember(configJson) { GameNativeConfigFile.complete(configJson) }
     // GameNative may have been installed, updated or given this game while ACCELA was away.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { actions.checkLaunch(focus.appId) }
     val launch = focus.launch
-    if (!usable || launch == null || launch.block == ConfigLaunchBlock.NOT_IN_LIBRARY) return
+    if (launch == null || launch.block == ConfigLaunchBlock.NOT_IN_LIBRARY) return
+    val added = launch.block != ConfigLaunchBlock.NOT_REGISTERED
 
     fun open() {
         asking = false
@@ -669,7 +674,7 @@ private fun OpenWithConfig(
     }
 
     Column(modifier = Modifier.fillMaxWidth().animateContentSize(sizeSpec()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val reason = launch.block?.let(::blockReason)
+        val reason = if (complete) launch.block?.let(::blockReason) else incompleteConfigNote()
         when {
             reason != null -> Surface(shape = PillShape, color = c.surfaceContainerHighest, contentColor = c.onSurfaceVariant) {
                 Row(
@@ -684,10 +689,10 @@ private fun OpenWithConfig(
             asking && !dialogs -> Surface(shape = RoundedCornerShape(24.dp), color = c.surfaceContainerHighest) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(reportIdentity(report), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = c.onSurface)
-                    Note(launchExplanation())
-                    ignored?.let { Note(it) }
+                    Note(configExplanation())
+                    ConfigSteps(game, added)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AccelaButton(text = tr("Open", "Abrir"), onClick = ::open, icon = Icons.Rounded.PlayArrow, modifier = Modifier.weight(1f), height = 48.dp)
+                        AccelaButton(text = tr("Open GameNative", "Abrir o GameNative"), onClick = ::open, icon = Icons.Rounded.PlayArrow, modifier = Modifier.weight(1f), height = 48.dp)
                         AccelaButton(
                             text = tr("Cancel", "Cancelar"),
                             onClick = { asking = false },
@@ -699,7 +704,7 @@ private fun OpenWithConfig(
                 }
             }
             else -> AccelaButton(
-                text = tr("Open with this config", "Abrir com esta config"),
+                text = tr("Use this config", "Usar esta config"),
                 onClick = {
                     failure = null
                     asking = true
@@ -722,17 +727,31 @@ private fun OpenWithConfig(
 
     if (asking && dialogs) {
         AccelaDialog(
-            title = tr("Open with this config?", "Abrir com esta config?"),
-            body = launchExplanation(),
+            title = tr("Use this config", "Usar esta config"),
+            body = configExplanation(),
             onDismiss = { asking = false },
-            confirmLabel = tr("Open", "Abrir"),
+            confirmLabel = tr("Open GameNative", "Abrir o GameNative"),
             onConfirm = ::open,
             icon = Icons.Rounded.PlayArrow,
             extraContent = {
                 Text(reportIdentity(report), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = c.onSurface)
-                ignored?.let { Note(it) }
+                ConfigSteps(game, added)
             },
         )
+    }
+}
+
+@Composable
+private fun ConfigSteps(game: String, added: Boolean) {
+    val c = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        configSteps(game, added).forEachIndexed { i, step ->
+            Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("${i + 1}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = c.primary)
+                Text(step, style = MaterialTheme.typography.bodyMedium, color = c.onSurface)
+            }
+        }
+        Note(configMissingPartsNote())
     }
 }
 

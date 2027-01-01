@@ -15,6 +15,7 @@ work = "2.12.0"
 
 # Networking / serialization
 okhttp = "5.5.1"
+conscrypt = "2.10.0"
 kotlinx-serialization = "1.13.0"
 kotlinx-coroutines = "1.11.0"
 
@@ -61,6 +62,7 @@ coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version
 
 # Networking / serialization / coroutines
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+conscrypt-android = { module = "org.conscrypt:conscrypt-android", version.ref = "conscrypt" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }

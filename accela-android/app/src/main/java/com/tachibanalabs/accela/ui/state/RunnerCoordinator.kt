@@ -41,14 +41,19 @@ data class RunnerSheetState(
     val guide: RunnerGuide? = null,
 )
 
-data class RunnerGuide(val row: RunnerRow, val failed: Boolean = false)
+data class RunnerGuide(
+    val row: RunnerRow,
+    val failed: Boolean = false,
+    /** What was pasted is not the ID this runner gives to games. */
+    val badId: Boolean = false,
+)
 
 /** The runner was asked for [game]; only it knows whether the game is in its library. */
 data class RunnerAsked(val game: RunnerGame, val runner: InstalledRunner)
 
 /**
  * Opening games in the installed runners. With one installed, a tap opens the game in it; with
- * several the user picks every time, and none is preferred.
+ * several the user picks every time. An experimental one shows its page first, which says so.
  */
 class RunnerCoordinator(
     private val scope: CoroutineScope,
@@ -77,7 +82,11 @@ class RunnerCoordinator(
         val found = look()
         val only = found.singleOrNull()
         val rows = rows(found, game)
-        if (only == null) sheet { RunnerSheetState(game, rows) } else launchIn(only, game, rows)
+        when {
+            only == null -> sheet { RunnerSheetState(game, rows) }
+            only.info.kind.experimental -> sheet { RunnerSheetState(game, rows, RunnerGuide(rows.single())) }
+            else -> launchIn(only, game, rows)
+        }
     }
 
     /** The list, even with a single runner: it is also the way to each runner's instructions. */
@@ -87,20 +96,37 @@ class RunnerCoordinator(
         sheet { RunnerSheetState(game, rows) }
     }
 
-    /** Opens the game of the sheet in [runner]. */
+    /** Opens the game of the sheet in [runner]; an experimental one only from its own page. */
     fun pick(runner: InstalledRunner) = act {
         val open = state.value.runners.sheet ?: return@act
         val found = look()
         val rows = rows(found, open.game)
         val target = found.firstOrNull { it.info.sameAppAs(runner) }
-        // Removed since the list was drawn: the new list says so better than an error.
-        if (target == null) sheet { RunnerSheetState(open.game, rows) } else launchIn(target, open.game, rows)
+        when {
+            // Removed since the list was drawn: the new list says so better than an error.
+            target == null -> sheet { RunnerSheetState(open.game, rows) }
+            target.info.kind.experimental && open.guide?.row?.runner?.sameAppAs(runner) != true ->
+                sheet { RunnerSheetState(open.game, rows, rows.firstOrNull { it.runner.sameAppAs(runner) }?.let(::RunnerGuide)) }
+            else -> launchIn(target, open.game, rows)
+        }
     }
 
     fun openApp(runner: InstalledRunner) = act {
         val row = state.value.runners.sheet?.guide?.row ?: return@act
         val opened = withContext(io) { runners.installed().firstOrNull { it.info.sameAppAs(runner) }?.openApp() == true }
         sheet { it?.copy(guide = RunnerGuide(row, failed = !opened)) }
+    }
+
+    /** Takes the game's ID the user [copied] in [runner]. From then on the game opens there directly. */
+    fun paste(runner: InstalledRunner, copied: String?) = act {
+        val open = state.value.runners.sheet ?: return@act
+        val found = look()
+        val learned = withContext(io) { found.firstOrNull { it.info.sameAppAs(runner) }?.learn(open.game, copied) == true }
+        val rows = rows(found, open.game)
+        sheet { now ->
+            if (now?.game != open.game) now
+            else now.copy(rows = rows, guide = rows.firstOrNull { it.runner.sameAppAs(runner) }?.let { RunnerGuide(it, badId = !learned) })
+        }
     }
 
     /** Instructions for one runner of the open sheet. */
@@ -149,9 +175,10 @@ class RunnerCoordinator(
         RunnerGame(name, path.orEmpty(), SteamAppIds.of(path.orEmpty(), appId))
     }
 
-    /** Runners that already know the game come first. */
+    /** The recommended runner first, then the ones that already know the game, the experimental ones last. */
     private suspend fun rows(found: List<GameRunner>, game: RunnerGame): List<RunnerRow> = withContext(io) {
-        found.map { RunnerRow(it.info, it.readiness(game)) }.sortedBy { it.readiness }
+        found.map { RunnerRow(it.info, it.readiness(game)) }
+            .sortedWith(compareBy({ !it.runner.kind.recommended }, { it.runner.kind.experimental }, { it.readiness }))
     }
 
     private fun sheet(change: (RunnerSheetState?) -> RunnerSheetState?) =

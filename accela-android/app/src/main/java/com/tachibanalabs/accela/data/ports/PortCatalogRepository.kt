@@ -3,48 +3,87 @@ package com.tachibanalabs.accela.data.ports
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** One published file with games: the one inside the app until a newer one is known. */
+class PortList(
+    /** The last one that came from the network; its date is when it came. */
+    val saved: File,
+    /** The one this ACCELA was built with. */
+    val bundled: () -> String?,
+    /** The published one. Null (or a failure) when there is none to be had. */
+    val published: suspend () -> String?,
+)
+
 /**
- * The list of Android versions: the one inside the app until a newer one is published. Asked for once
- * a day; offline, the last known one stays.
+ * The games with an Android version. Every time the app is opened it looks at how long ago it asked for
+ * the lists; past [ASK_EVERY_MS] it asks again and keeps whatever is newer. Offline, the last known ones stay.
  */
 class PortCatalogRepository(
-    private val cacheFile: File,
-    /** The list this ACCELA was built with. */
-    private val bundled: () -> String?,
-    /** The published one. Null (or a failure) when there is none to be had. */
-    private val published: suspend () -> String?,
+    private val lists: List<PortList>,
     private val clock: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    /** What is known without asking anyone. A new ACCELA may bring a newer list than the saved one. */
-    suspend fun known(): PortCatalog = withContext(io) {
-        val own = runCatching { bundled() }.getOrNull()?.let(PortCatalogCodec::decode)
-        val saved = runCatching { cacheFile.readText() }.getOrNull()?.let(PortCatalogCodec::decode)
-        listOfNotNull(own, saved).maxByOrNull { it.updated } ?: PortCatalog()
+    private val turn = Mutex()
+    private var have: List<PortCatalog>? = null
+
+    /** What is known without asking anyone. */
+    suspend fun known(): PortCatalog = turn.withLock { withContext(io) { mine() }.merged() }
+
+    /** Everything known after asking, when it was time to ask and something newer came; null otherwise. */
+    suspend fun newer(): PortCatalog? = turn.withLock {
+        withContext(io) {
+            val before = mine()
+            val after = coroutineScope { lists.mapIndexed { i, list -> async { fresh(list, before[i]) ?: before[i] } }.awaitAll() }
+            have = after
+            after.takeIf { it != before }?.merged()
+        }
     }
 
-    /** A newer list than [current], if there is one and it is time to ask. */
-    suspend fun newer(current: PortCatalog): PortCatalog? = withContext(io) {
-        val age = clock() - cacheFile.lastModified()
-        if (cacheFile.isFile && age in 0 until TTL_MS) return@withContext null
-        val text = published() ?: return@withContext null
-        val fresh = PortCatalogCodec.decode(text)?.takeIf { it.games.isNotEmpty() } ?: return@withContext null
+    /** A new ACCELA may bring a newer list than the saved one. */
+    private fun mine(): List<PortCatalog> = have ?: lists.map { list ->
+        val own = runCatching { list.bundled() }.getOrNull()?.let(PortCatalogCodec::decode)
+        val saved = runCatching { list.saved.readText() }.getOrNull()?.let(PortCatalogCodec::decode)
+        listOfNotNull(own, saved).maxByOrNull { it.updated } ?: PortCatalog()
+    }.also { have = it }
+
+    private suspend fun fresh(list: PortList, current: PortCatalog): PortCatalog? {
+        val age = clock() - list.saved.lastModified()
+        if (list.saved.isFile && age in 0 until ASK_EVERY_MS) return null
+        val text = list.published() ?: return null
+        val came = PortCatalogCodec.decode(text)?.takeIf { it.games.isNotEmpty() } ?: return null
         runCatching {
-            cacheFile.parentFile?.mkdirs()
-            val tmp = File(cacheFile.path + ".tmp")
+            list.saved.parentFile?.mkdirs()
+            val tmp = File(list.saved.path + ".tmp")
             tmp.writeText(text)
-            if (!tmp.renameTo(cacheFile)) {
-                tmp.copyTo(cacheFile, overwrite = true)
+            if (!tmp.renameTo(list.saved)) {
+                tmp.copyTo(list.saved, overwrite = true)
                 tmp.delete()
             }
         }
-        fresh.takeIf { it.updated > current.updated }
+        return came.takeIf { it.updated > current.updated }
     }
 
+    private fun List<PortCatalog>.merged() = PortCatalog(maxOfOrNull { it.updated }.orEmpty(), flatMap { it.games.entries }.associate { it.key to it.value })
+
     companion object {
-        const val URL = "https://raw.githubusercontent.com/33gsen/accela-android/main/recomps/recomps.json"
-        private const val TTL_MS = 24L * 60 * 60 * 1000
+        private const val PUBLISHED = "https://raw.githubusercontent.com/33gsen/accela-android/main/recomps/"
+
+        /** Games that are on Steam. ACCELA 1.8.0 reads this one too, and refuses it over 512 KB. */
+        const val STEAM_URL = PUBLISHED + "recomps.json"
+        const val STEAM_ASSET = "android-versions.json"
+
+        /** Every other game. */
+        const val OTHERS_URL = PUBLISHED + "others.json"
+        const val OTHERS_ASSET = "android-versions-others.json"
+
+        /** Room for the lists to grow. */
+        const val MAX_BYTES = 4L * 1024 * 1024
+        const val ASK_EVERY_MS = 4L * 60 * 60 * 1000
     }
 }

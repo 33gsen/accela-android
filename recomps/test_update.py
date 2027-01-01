@@ -66,6 +66,13 @@ class UpdateTest(unittest.TestCase):
         games, _ = update.build([seed("a/switch", needs="console:switch"), seed("a/login", needs="account"), seed("a/pc")], many, {})
         self.assertEqual(["a/pc", "a/login", "a/switch"], [v["repo"] for v in games["1"]["versions"]])
 
+    def test_what_is_left_to_the_person_goes_along_and_comes_after_a_sign_in(self):
+        also = {"en": "Get the mod.", "pt": "Pegue o mod."}
+        many = {n: repo(n, release("1", asset("a.apk", d))) for n, d in (("a/mod", 900), ("a/login", 5), ("a/pc", 1))}
+        games, _ = update.build([seed("a/mod", also=also), seed("a/login", needs="account"), seed("a/pc")], many, {})
+        self.assertEqual(["a/pc", "a/login", "a/mod"], [v["repo"] for v in games["1"]["versions"]])
+        self.assertEqual(also, games["1"]["versions"][2]["also"])
+
     def test_the_hand_over_goes_along_with_the_package_filled_in(self):
         made = update.entry(seed("a/b", package="com.x", take={"as": "hand", "to": "Android/data/{package}/files"}, clean=True),
                             repo("a/b", release("1", asset("a.apk"))))
@@ -76,10 +83,26 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(line, update.entry(seed("a/b", line=line), repo("a/b", release("1", asset("a.apk"))))["line"])
 
     def test_every_game_with_a_choice_says_what_is_different_in_both_languages(self):
-        games = json.loads((update.HERE / "recomps.json").read_text())["games"]
-        for game in games.values():
+        for game in [g for name in ("recomps.json", "others.json") for g in update.known(update.HERE / name).values()]:
             for v in game["versions"] if len(game["versions"]) > 1 else []:
                 self.assertTrue(v.get("line", {}).get("en") and v["line"].get("pt"), v["repo"])
+
+    def test_games_outside_steam_bring_their_art_along(self):
+        about = {"x-b": {"art": {"cover": "https://x/c.png"}, "tags": [{"en": "Racing", "pt": "Corrida"}]}}
+        many = {n: repo(n, release("1", asset("a.apk"))) for n in ("a/a", "a/b")}
+        games, _ = update.build([seed("a/b", app="x-b", needs="console:n64", wants={"en": "US", "pt": "americana"}), seed("a/a", app="x-a", needs="none")], many, {}, about)
+        self.assertEqual(["x-a", "x-b"], list(games))
+        self.assertEqual(about["x-b"]["art"], games["x-b"]["art"])
+        self.assertEqual("US", games["x-b"]["versions"][0]["wants"]["en"])
+
+    def test_the_file_is_one_game_per_line_and_reads_back(self):
+        games = {"10": {"name": "Ação", "versions": []}, "x-a": {"name": "B", "versions": []}}
+        text = update.text(games, "2027-01-01T10:00Z")
+        self.assertEqual({"schema": 1, "updated": "2027-01-01T10:00Z", "games": games}, json.loads(text))
+        self.assertEqual(4, text.count("\n"))
+
+    def test_accela_1_8_0_can_still_read_the_steam_list(self):
+        self.assertLess((update.HERE / "recomps.json").stat().st_size, update.OLD_APP_LIMIT)
 
 
 if __name__ == "__main__":

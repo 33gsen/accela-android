@@ -19,6 +19,7 @@ import com.tachibanalabs.accela.data.ConfigLaunchResult
 import com.tachibanalabs.accela.data.GameItem
 import com.tachibanalabs.accela.data.GameSystem
 import com.tachibanalabs.accela.data.ports.PortCatalogRepository
+import com.tachibanalabs.accela.data.ports.PortList
 import com.tachibanalabs.accela.data.ports.PortReleases
 import com.tachibanalabs.accela.data.ports.PortStore
 import com.tachibanalabs.accela.data.GameNativeLauncher
@@ -41,9 +42,6 @@ import com.tachibanalabs.accela.ui.stage.StageDisplays
 import com.tachibanalabs.accela.ui.theme.AccentPreset
 import com.tachibanalabs.accela.ui.theme.ThemeMode
 import com.tachibanalabs.accela.service.AccelaDownloads
-import com.tachibanalabs.accela.service.AccelaSound
-import com.tachibanalabs.accela.service.AccelaSounds
-import com.tachibanalabs.accela.service.SoundPolicy
 import com.tachibanalabs.accela.service.DownloadControl
 import com.tachibanalabs.accela.service.ProgressNotice
 import com.tachibanalabs.accela.service.ProgressNoticeGate
@@ -104,7 +102,6 @@ class AppController(
     val logs: StateFlow<List<LogLine>> = logBuffer.lines
 
     /** Main thread only, like everything that starts or ends a job. */
-    private val sounds = AccelaSounds(appContext)
 
     private val progressNotices = ProgressNoticeGate(clock = SystemClock::elapsedRealtime)
 
@@ -177,7 +174,7 @@ class AppController(
         launchConfig = { appId, config ->
             val games = installedGames(appId)
             (games.firstOrNull { gameNative.configBlock(it) == null } ?: games.firstOrNull())
-                ?.let { gameNative.launchWithConfig(it, config) } ?: ConfigLaunchResult.NotRegistered
+                ?.let { gameNative.offerConfig(it, config) } ?: ConfigLaunchResult.Failed
         },
     )
 
@@ -188,14 +185,21 @@ class AppController(
 
     private val portStore = PortStore.of(appContext.filesDir)
 
+    private fun portList(saved: String, asset: String, url: String) = PortList(
+        saved = File(appContext.filesDir, saved),
+        bundled = { appContext.assets.open(asset).bufferedReader().use { it.readText() } },
+        published = { runCatching { github.text(url, PortCatalogRepository.MAX_BYTES) }.getOrNull() },
+    )
+
     /** Versions of the games made for Android. */
     val ports: PortsCoordinator = PortsCoordinator(
         scope = scope,
         state = _state,
         catalog = PortCatalogRepository(
-            cacheFile = File(appContext.filesDir, "android_versions.json"),
-            bundled = { appContext.assets.open("android-versions.json").bufferedReader().use { it.readText() } },
-            published = { runCatching { github.text(PortCatalogRepository.URL) }.getOrNull() },
+            listOf(
+                portList("android_versions.json", PortCatalogRepository.STEAM_ASSET, PortCatalogRepository.STEAM_URL),
+                portList("android_versions_others.json", PortCatalogRepository.OTHERS_ASSET, PortCatalogRepository.OTHERS_URL),
+            ),
         ),
         platform = AndroidPortPlatform(appContext),
         store = portStore,
@@ -256,7 +260,6 @@ class AppController(
         runJob?.cancel()
         searchJob?.cancel()
         AccelaDownloads.stop(appContext)
-        sounds.onBackground()
         backend.dispose()
         scope.cancel()
     }
@@ -606,7 +609,6 @@ class AppController(
             fileName = started.fileName,
             notificationsEnabled = startSettings.notificationsEnabled,
         )
-        sounds.play(AccelaSound.ENTER, startSettings.soundEnabled)
         runJob = scope.launch {
             try {
                 engine.run(started, _state.value.settings, nextQueuedName, steamInfo = updates::lookup)
@@ -690,7 +692,6 @@ class AppController(
                         )
                     }
                     val stNow = _state.value
-                    val played = sounds.play(AccelaSound.LEAVE, stNow.settings.soundEnabled)
                     AccelaDownloads.finish(
                         context = appContext,
                         jobId = jobId,
@@ -698,7 +699,6 @@ class AppController(
                         success = true,
                         message = if (finished.isUpdate) finished.doneLabel else tr("Saved to ${event.destination}", "Salvo em ${event.destination}"),
                         notificationsEnabled = stNow.settings.notificationsEnabled,
-                        soundEnabled = SoundPolicy.notificationSound(stNow.settings.soundEnabled, played),
                         toInstall = finished.port?.let { port ->
                             stNow.ports.game(finished.appId)?.versions?.firstOrNull { it.repo == port.repo }?.let { !stNow.ports.has(it) }
                         } == true,
@@ -730,7 +730,6 @@ class AppController(
                         )
                     }
                     val stNow = _state.value
-                    val played = sounds.play(AccelaSound.LEAVE, stNow.settings.soundEnabled)
                     AccelaDownloads.finish(
                         context = appContext,
                         jobId = jobId,
@@ -738,7 +737,6 @@ class AppController(
                         success = false,
                         message = "${event.title}: ${event.message}",
                         notificationsEnabled = stNow.settings.notificationsEnabled,
-                        soundEnabled = SoundPolicy.notificationSound(stNow.settings.soundEnabled, played),
                     )
                 }
                 // Failed jobs never count as installed; the bridge removes the partial folder in
@@ -786,7 +784,6 @@ class AppController(
             success = false,
             message = active.cancelledMessage(),
             notificationsEnabled = stNow.settings.notificationsEnabled,
-            soundEnabled = stNow.settings.soundEnabled,
             cancelled = true,
         )
         startNextIfIdle()
@@ -822,7 +819,6 @@ class AppController(
             success = false,
             message = active.cancelledMessage(),
             notificationsEnabled = stNow.settings.notificationsEnabled,
-            soundEnabled = stNow.settings.soundEnabled,
             cancelled = true,
         )
         startNextIfIdle()
@@ -1375,19 +1371,11 @@ class AppController(
 
     fun setNotifications(enabled: Boolean) = updateSettings { it.copy(notificationsEnabled = enabled) }
 
-    fun setSound(enabled: Boolean) {
-        updateSettings { it.copy(soundEnabled = enabled) }
-        // Turning it on answers with the sound itself.
-        if (enabled) sounds.play(AccelaSound.ENTER, enabled = true) else sounds.stop()
-    }
-
     fun onForeground() {
-        sounds.onForeground()
         appUpdate.onForeground()
     }
 
     fun onBackground() {
-        sounds.onBackground()
         appUpdate.onBackground()
     }
 
@@ -1396,8 +1384,6 @@ class AppController(
     fun setHapticsEnabled(enabled: Boolean) = updateSettings { it.copy(hapticsEnabled = enabled) }
 
     fun setReduceDynamicBlur(enabled: Boolean) = updateSettings { it.copy(reduceDynamicBlur = enabled) }
-
-    fun setAutoCheckUpdates(enabled: Boolean) = updateSettings { it.copy(autoCheckUpdates = enabled) }
 
     fun setNotifyUpdates(enabled: Boolean) {
         updateSettings { it.copy(notifyUpdates = enabled) }

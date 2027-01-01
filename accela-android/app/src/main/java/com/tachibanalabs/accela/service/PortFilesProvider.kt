@@ -8,18 +8,20 @@ import android.provider.DocumentsContract.Document
 import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
 import com.tachibanalabs.accela.R
+import com.tachibanalabs.accela.data.GameNativeConfigFile
 import com.tachibanalabs.accela.data.ports.PortStore
 import com.tachibanalabs.accela.ui.i18n.tr
 import java.io.File
 import java.io.FileNotFoundException
 
 /**
- * "ACCELA" in Android's file picker. When an Android version asks for a file of the game, the file is
- * right there, among the recent ones, instead of three folders deep. It never shows anything else, and
- * Android only lets the picker itself in.
+ * "ACCELA" in Android's file picker. When an Android version asks for a file of the game, or GameNative
+ * for a configuration, the file is right there, among the recent ones, instead of three folders deep.
+ * It never shows anything else, and Android only lets the picker itself in.
  */
 class PortFilesProvider : DocumentsProvider() {
-    private val files: List<File> get() = PortStore.of(requireNotNull(context).filesDir).files()
+    private val files: List<File>
+        get() = requireNotNull(context).filesDir.let { GameNativeConfigFile.offered(it) + PortStore.of(it).files() }
 
     override fun onCreate(): Boolean = true
 
@@ -29,7 +31,7 @@ class PortFilesProvider : DocumentsProvider() {
             .add(Root.COLUMN_ROOT_ID, ID)
             .add(Root.COLUMN_DOCUMENT_ID, ID)
             .add(Root.COLUMN_TITLE, "ACCELA")
-            .add(Root.COLUMN_SUMMARY, tr("Files for your Android games", "Arquivos para seus jogos de Android"))
+            .add(Root.COLUMN_SUMMARY, tr("Files for your games", "Arquivos para seus jogos"))
             .add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
             .add(Root.COLUMN_FLAGS, Root.FLAG_LOCAL_ONLY or Root.FLAG_SUPPORTS_RECENTS)
     }
@@ -63,12 +65,18 @@ class PortFilesProvider : DocumentsProvider() {
             .add(Document.COLUMN_DISPLAY_NAME, file.name)
             .add(Document.COLUMN_SUMMARY, file.parentFile?.name)
             .add(Document.COLUMN_SIZE, file.length())
-            .add(Document.COLUMN_MIME_TYPE, if (file.extension.equals("zip", ignoreCase = true)) "application/zip" else "application/octet-stream")
+            .add(Document.COLUMN_MIME_TYPE, mimeType(file))
             .add(Document.COLUMN_LAST_MODIFIED, file.lastModified())
             .add(Document.COLUMN_FLAGS, 0)
     }
 
     private fun find(id: String): File = files.firstOrNull { it.path == id } ?: throw FileNotFoundException(id)
+
+    private fun mimeType(file: File) = when (file.extension.lowercase()) {
+        "zip" -> "application/zip"
+        "json" -> "application/json"
+        else -> "application/octet-stream"
+    }
 
     companion object {
         private const val ID = "accela"

@@ -126,7 +126,7 @@ object FocusCtaPolicy {
         port.step is PortStep.Working -> FocusSide.CANCEL_APP
         cta == FocusCta.PLAY && port.outdated -> FocusSide.UPDATE_APP
         cta != FocusCta.DOWNLOAD && FocusCtaPolicy.acceptsTap(cta, false) && port.count > 1 -> FocusSide.VERSIONS
-        port.version.need == PortNeed.PAGE -> FocusSide.PAGE
+        port.version.need == PortNeed.PAGE || port.version.also != null -> FocusSide.PAGE
         else -> null
     }
 

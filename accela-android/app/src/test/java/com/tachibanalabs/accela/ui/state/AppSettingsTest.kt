@@ -13,7 +13,6 @@ class AppSettingsTest {
             sonicUnlocked = true,
             destination = "/storage/emulated/0/Elsewhere",
             maxDownloads = 3,
-            soundEnabled = false,
             hapticsEnabled = false,
             communityEnabled = false,
             secondScreenEnabled = true,

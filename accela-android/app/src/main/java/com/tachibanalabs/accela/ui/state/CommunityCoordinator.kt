@@ -47,7 +47,7 @@ class CommunityCoordinator(
     /** The choice as saved: right after launch [settings] is still the default, which is "on". */
     private val savedSettings: suspend () -> AppSettings = { settings.value },
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    /** Steam AppID → what stops GameNative from opening it with a configuration (blocking). */
+    /** Steam AppID → what stops GameNative from taking a configuration for it (blocking). */
     private val launchBlock: (String) -> ConfigLaunchBlock? = { ConfigLaunchBlock.NOT_IN_LIBRARY },
     private val launchConfig: (appId: String, configJson: String) -> ConfigLaunchResult = { _, _ -> ConfigLaunchResult.Failed },
 ) : CommunityActions {

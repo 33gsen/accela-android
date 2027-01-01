@@ -412,16 +412,19 @@ private fun UpdatePanel(view: UpdateMomentView, onAction: (AppUpdateAction) -> U
             ) {
                 AccelaProgressBar(progress = view.flow.progress, modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp))
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val action = view.flow.action
-                val alone = action == null && !view.githubOnly
-                AccelaButton(
-                    text = view.closeLabel,
-                    onClick = onClose,
-                    style = if (alone) AccelaButtonStyle.TONAL else AccelaButtonStyle.GHOST,
-                    modifier = if (alone) Modifier.weight(1f) else Modifier,
-                    height = 56.dp,
-                )
+            val action = view.flow.action
+            val alone = action == null && !view.githubOnly
+            // Android's installer is asking: nothing to press here.
+            if (!alone || view.closeLabel != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                view.closeLabel?.let { label ->
+                    AccelaButton(
+                        text = label,
+                        onClick = onClose,
+                        style = if (alone) AccelaButtonStyle.TONAL else AccelaButtonStyle.GHOST,
+                        modifier = if (alone) Modifier.weight(1f) else Modifier,
+                        height = 56.dp,
+                    )
+                }
                 if (view.githubOnly) {
                     AccelaButton(
                         text = tr("Get it on GitHub", "Baixar pelo GitHub"),

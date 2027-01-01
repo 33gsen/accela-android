@@ -6,6 +6,7 @@
 package com.tachibanalabs.accela.ui.runner
 
 import com.tachibanalabs.accela.ui.ports.PortView
+import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
@@ -36,6 +37,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -73,10 +76,12 @@ import com.tachibanalabs.accela.data.runner.RunnerReadiness
 import com.tachibanalabs.accela.ui.components.AccelaButton
 import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
 import com.tachibanalabs.accela.ui.components.AccelaSmallIconButton
+import com.tachibanalabs.accela.ui.components.LinkCopy
 import com.tachibanalabs.accela.ui.components.MonospaceValuePanel
 import com.tachibanalabs.accela.ui.components.PressDefaults
 import com.tachibanalabs.accela.ui.components.copyText
 import com.tachibanalabs.accela.ui.components.expressiveClickable
+import com.tachibanalabs.accela.ui.components.openLink
 import com.tachibanalabs.accela.ui.home.SheetHandle
 import com.tachibanalabs.accela.ui.home.SheetHeader
 import com.tachibanalabs.accela.ui.home.listShape
@@ -219,7 +224,7 @@ private fun RunnerItem(row: RunnerRow, shape: RoundedCornerShape, onOpen: () -> 
                 AppIcon(row.runner.packageName, 44.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(readinessLine(row.readiness), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                    Text(runnerLine(row), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 }
             }
             AccelaSmallIconButton(
@@ -257,16 +262,28 @@ private fun GuidePage(sheet: RunnerSheetState, guide: RunnerGuide, runners: Runn
             Text(text.intro, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
         }
     }
+    // The way out comes before the instructions: on a low screen those are below the edge.
+    val warns = runner.kind.experimental && !guide.failed
+    val ready = guide.row.readiness == RunnerReadiness.READY && !guide.failed
+    if (warns) ExperimentalChoice(sheet, guide.row, runners) else if (ready) OpenChoice(sheet, guide, runners)
     if (text.steps.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             text.stepsTitle?.let { Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = c.onSurface) }
             text.steps.forEachIndexed { i, step -> Step(i + 1, step) }
         }
     }
+    if (runner.needsGameId && !guide.failed) PasteId(guide, runners)
     GameFolder(sheet.game, runners)
     if (text.steps.isNotEmpty()) {
         Text(handsOffNote(runner.name), style = MaterialTheme.typography.bodySmall, color = LocalAccelaColors.current.dimText)
     }
+    if (!warns && !ready) OpenChoice(sheet, guide, runners)
+}
+
+/** The list again, or this runner. */
+@Composable
+private fun OpenChoice(sheet: RunnerSheetState, guide: RunnerGuide, runners: RunnerCoordinator) {
+    val runner = guide.row.runner
     val opensGame = guide.row.readiness == RunnerReadiness.READY || guide.row.readiness == RunnerReadiness.IF_IN_LIBRARY
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         if (sheet.rows.size > 1) {
@@ -294,6 +311,83 @@ private fun GuidePage(sheet: RunnerSheetState, guide: RunnerGuide, runners: Runn
     }
 }
 
+/** Takes the ID copied in the runner. Only read when tapped: Android tells the user about every look at the clipboard. */
+@Composable
+private fun PasteId(guide: RunnerGuide, runners: RunnerCoordinator) {
+    val context = LocalContext.current
+    val runner = guide.row.runner
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AccelaButton(
+            text = pasteId(),
+            onClick = { runners.paste(runner, copiedText(context)) },
+            icon = Icons.Rounded.ContentPaste,
+            style = AccelaButtonStyle.TONAL,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 8.dp),
+        )
+        if (guide.badId) {
+            Text(
+                badIdNote(runner.name),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
+private fun copiedText(context: Context): String? = runCatching {
+    context.getSystemService(ClipboardManager::class.java)?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+}.getOrNull()
+
+/** GameNative, or this one in spite of the warning above. */
+@Composable
+private fun ExperimentalChoice(sheet: RunnerSheetState, row: RunnerRow, runners: RunnerCoordinator) {
+    val recommended = sheet.rows.firstOrNull { it.runner.kind.recommended }?.runner
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        AccelaButton(
+            text = openAnyway(),
+            onClick = { if (row.readiness == RunnerReadiness.APP_ONLY) runners.openApp(row.runner) else runners.pick(row.runner) },
+            style = AccelaButtonStyle.GHOST,
+            modifier = Modifier.weight(1f),
+            height = 52.dp,
+            contentPadding = PaddingValues(horizontal = 8.dp),
+        )
+        if (recommended != null) {
+            AccelaButton(
+                text = useRecommended(recommended.name),
+                onClick = { runners.pick(recommended) },
+                icon = Icons.Rounded.PlayArrow,
+                modifier = Modifier.weight(1.3f),
+                height = 52.dp,
+                contentPadding = PaddingValues(horizontal = 8.dp),
+            )
+        } else {
+            GetGameNative(Modifier.weight(1.3f))
+        }
+    }
+}
+
+/** Opens GameNative's site. Without a browser the address is copied, and the button says so. */
+@Composable
+private fun GetGameNative(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var copied by remember { mutableStateOf(false) }
+    AccelaButton(
+        text = if (copied) LinkCopy.copied() else getGameNative(),
+        onClick = {
+            if (!context.openLink(GAMENATIVE_SITE)) {
+                copyText(context, GAMENATIVE_SITE)
+                copied = true
+            }
+        },
+        icon = Icons.Rounded.Download,
+        modifier = modifier,
+        height = 52.dp,
+        contentPadding = PaddingValues(horizontal = 8.dp),
+    )
+}
+
 @Composable
 private fun NoRunnerPage(game: RunnerGame, runners: RunnerCoordinator) {
     SheetHeader(
@@ -305,6 +399,7 @@ private fun NoRunnerPage(game: RunnerGame, runners: RunnerCoordinator) {
     )
     Text(noRunnerTitle(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
     Text(noRunnerText(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    GetGameNative(Modifier.fillMaxWidth())
     GameFolder(game, runners)
 }
 

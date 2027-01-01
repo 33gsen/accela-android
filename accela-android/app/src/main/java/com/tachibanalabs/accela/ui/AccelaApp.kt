@@ -571,7 +571,7 @@ private fun AccelaShell(
         controller.ports.refresh()
         controller.appUpdate.onResumed()
     }
-    // Opening the app is what starts the silent update check (at most once a day).
+    // Opening the app is what starts the silent update check (every few hours at most).
     LifecycleEventEffect(Lifecycle.Event.ON_START) { controller.onForeground() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { controller.onBackground() }
 
@@ -705,6 +705,7 @@ private fun AccelaShell(
             detailOpen = swipeLocks.count > 0,
             sheetOpen = showGlobalConsole || state.runnerSheet != null,
             typing = imeVisible,
+            downloading = state.downloading,
         ),
     )
     // QA launches (`--es accela_demo`, `--es accela_route`) stay on the screen they asked for.
@@ -1092,7 +1093,11 @@ private fun AccelaShell(
             }
 
             // ---- Layer 4: ACCELA's own moments, grown out of the dock or of the row that opened them ----
-            if (momentOpen) PredictiveBackHandler { progress -> backFromMoment(progress) }
+            // An update that can be done now doesn't close: back leaves ACCELA instead.
+            if (momentOpen && !state.updateStays) PredictiveBackHandler { progress -> backFromMoment(progress) }
+            BackHandler(enabled = momentOpen && state.updateStays) {
+                generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? android.app.Activity }?.moveTaskToBack(true)
+            }
             UpdateMomentLayer(
                 moment = state.updateMoment,
                 from = { tapOrigin },

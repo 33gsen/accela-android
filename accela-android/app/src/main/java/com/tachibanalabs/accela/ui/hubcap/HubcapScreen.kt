@@ -215,7 +215,7 @@ fun HubcapScreen(
     }
 
     // With "Android" on, only the games that have an Android version.
-    val found = remember(hubcap.results, state.ports.searchAndroid, state.ports.games) { state.searchResults() }
+    val found = rememberSearchResults(state)
     var publishing by remember { mutableStateOf(false) }
     // Publish the focused Hubcap result to the Companion (screen 2). Hubcap has no persistent
     // selection: the result currently being downloaded (if any) wins, otherwise the first result.
@@ -245,7 +245,7 @@ fun HubcapScreen(
         } else {
             results.firstOrNull { it.appId == hubcap.downloadingAppId } ?: results.firstOrNull()
         }
-        if (hubcap.searchState == SearchState.SUCCESS && focused != null) {
+        if ((hubcap.searchState == SearchState.SUCCESS || state.ports.searchAndroid) && focused != null) {
             PalcoBridge.focusHubcap(focused.toPalcoFocus())
         } else {
             PalcoBridge.clearHubcapFocus()
@@ -304,7 +304,7 @@ fun HubcapScreen(
 
     val origin = rememberOriginTracker()
     // The art a card turns into has to be known before the card is tapped.
-    val shownIds = remember(hubcap.results) { hubcap.results.map { it.appId } }
+    val shownIds = remember(hubcap.results, found) { (hubcap.results + found).map { it.appId }.distinct() }
     LaunchedEffect(shownIds, AppText.language) { SteamStoreRepository.prepare(shownIds) }
     var fieldFocused by remember { mutableStateOf(false) }
     val clearFocus: () -> Unit = { focusManager.clearFocus() }
@@ -1053,6 +1053,12 @@ internal fun HubcapCardSkeleton() {
             }
         }
     }
+}
+
+@Composable
+internal fun rememberSearchResults(state: AppUiState): List<HubcapResult> {
+    val hubcap = state.hubcap
+    return remember(hubcap.results, hubcap.searchState, hubcap.lastSearchedQuery, hubcap.sort, state.ports.searchAndroid, state.ports.games) { state.searchResults() }
 }
 
 @Composable

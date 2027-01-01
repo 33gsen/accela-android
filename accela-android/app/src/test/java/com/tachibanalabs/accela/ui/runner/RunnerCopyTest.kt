@@ -27,7 +27,8 @@ class RunnerCopyTest {
     private val native = runner(RunnerBuild.GAMENATIVE)
     private val stock = runner(RunnerBuild.GAMEHUB)
     private val lite = runner(RunnerBuild.GAMEHUB_LITE, RunnerEntry.GAMEHUB_LITE_DETAIL)
-    private val deck = runner(RunnerBuild.DROIDDECK, RunnerEntry.DROIDDECK_VIEW)
+    private val banner = runner(RunnerBuild.BANNERHUB, RunnerEntry.BANNERHUB_DEEP_LINK)
+    private val deck = runner(RunnerBuild.DROIDDECK, RunnerEntry.DROIDDECK_PROGRAM)
 
     private fun text(runner: InstalledRunner, readiness: RunnerReadiness, failed: Boolean = false) =
         guideText(RunnerGuide(RunnerRow(runner, readiness), failed))
@@ -36,13 +37,15 @@ class RunnerCopyTest {
         text(native, RunnerReadiness.READY),
         text(native, RunnerReadiness.NEEDS_ADDING),
         text(stock, RunnerReadiness.APP_ONLY),
-        text(lite, RunnerReadiness.IF_IN_LIBRARY),
-        text(lite, RunnerReadiness.APP_ONLY),
+        text(lite, RunnerReadiness.NEEDS_ADDING),
+        text(lite, RunnerReadiness.READY),
+        text(banner, RunnerReadiness.NEEDS_ADDING),
         text(deck, RunnerReadiness.IF_IN_LIBRARY),
         text(deck, RunnerReadiness.APP_ONLY),
         text(deck, RunnerReadiness.IF_IN_LIBRARY, failed = true),
     ).flatMap { listOfNotNull(it.title, it.intro, it.stepsTitle) + it.steps } + RunnerReadiness.entries.map(::readinessLine) +
-        listOf(noRunnerTitle(), noRunnerText(), askedNote("Hollow Knight", "DroidDeck"), copyByHandNote("GameHub"), handsOffNote("GameHub"))
+        listOf(noRunnerTitle(), noRunnerText(), askedNote("Hollow Knight", "DroidDeck"), copyByHandNote("GameHub"), handsOffNote("GameHub"), openAnyway(), pasteId(), badIdNote("GameHub Lite"), useRecommended("GameNative"), getGameNative()) +
+        listOf(native, deck).map { runnerLine(RunnerRow(it, RunnerReadiness.IF_IN_LIBRARY)) }
 
     @Test
     fun `the button names the runner only when there is one`() {
@@ -66,7 +69,7 @@ class RunnerCopyTest {
         assertEquals("Installed.", nextStep(null, updated = false))
         assertEquals("Installed. Open it in DroidDeck to play.", nextStep(listOf("DroidDeck"), updated = false))
         assertEquals("Same folder, new files. Choose which app to open it in.", nextStep(listOf("GameNative", "DroidDeck"), updated = true))
-        assertTrue(nextStep(emptyList(), updated = false).endsWith("install GameNative, GameHub or DroidDeck."))
+        assertTrue(nextStep(emptyList(), updated = false).endsWith("install GameNative."))
     }
 
     @Test
@@ -77,9 +80,24 @@ class RunnerCopyTest {
     }
 
     @Test
-    fun `DroidDeck says whose copy it opens`() {
-        assertTrue("It doesn't use the files ACCELA downloaded." in text(deck, RunnerReadiness.IF_IN_LIBRARY).intro)
-        assertEquals("This game has no AppID, so ACCELA can't tell DroidDeck which game to open.", text(deck, RunnerReadiness.APP_ONLY).intro)
+    fun `GameHub Lite and BannerHub say where their ID is`() {
+        val first = text(lite, RunnerReadiness.NEEDS_ADDING)
+        assertEquals(3, first.steps.size)
+        assertTrue("View Details" in first.steps[1])
+        assertTrue("Show Game ID" in text(banner, RunnerReadiness.NEEDS_ADDING).steps[1])
+        assertTrue(pasteId() in first.steps.last())
+        assertEquals("the same way again once it is known", first.steps.drop(1), text(lite, RunnerReadiness.READY).steps)
+    }
+
+    @Test
+    fun `DroidDeck is experimental and GameNative recommended`() {
+        val shown = text(deck, RunnerReadiness.IF_IN_LIBRARY)
+        assertEquals("DroidDeck is experimental", shown.title)
+        listOf("custom game", "doesn't always", "strongly recommend GameNative").forEach { assertTrue(it, it in shown.intro) }
+        assertEquals("the same warning whatever is known", shown, text(deck, RunnerReadiness.APP_ONLY))
+        assertEquals("Recommended. Opens the game", runnerLine(RunnerRow(native, RunnerReadiness.READY)))
+        assertTrue(runnerLine(RunnerRow(deck, RunnerReadiness.IF_IN_LIBRARY)).startsWith("Experimental."))
+        assertEquals(readinessLine(RunnerReadiness.APP_ONLY), runnerLine(RunnerRow(stock, RunnerReadiness.APP_ONLY)))
     }
 
     @Test

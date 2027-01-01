@@ -114,7 +114,6 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
             secondScreenEnabled = prefs.getBoolean(KEY_SECOND_SCREEN, defaults.secondScreenEnabled),
             secondScreenMode = prefs.getString(KEY_SECOND_SCREEN_MODE, defaults.secondScreenMode) ?: defaults.secondScreenMode,
             showLogs = prefs.getBoolean(KEY_SHOW_LOGS, defaults.showLogs),
-            soundEnabled = prefs.getBoolean(KEY_SOUND, defaults.soundEnabled),
             notificationsEnabled = prefs.getBoolean(KEY_NOTIF, defaults.notificationsEnabled),
             sonicUnlocked = prefs.getBoolean(KEY_SONIC, defaults.sonicUnlocked),
             gameNativeHintDismissed = prefs.getBoolean(KEY_GN_HINT, defaults.gameNativeHintDismissed),
@@ -122,7 +121,6 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
             hapticsEnabled = prefs.getBoolean(KEY_HAPTICS, defaults.hapticsEnabled),
             reduceDynamicBlur = prefs.getBoolean(KEY_REDUCE_BLUR, defaults.reduceDynamicBlur),
             communityEnabled = prefs.getBoolean(KEY_COMMUNITY, defaults.communityEnabled),
-            autoCheckUpdates = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, defaults.autoCheckUpdates),
             notifyUpdates = prefs.getBoolean(KEY_NOTIFY_UPDATES, defaults.notifyUpdates),
         )
     }
@@ -141,7 +139,6 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
             .putBoolean(KEY_SECOND_SCREEN, s.secondScreenEnabled)
             .putString(KEY_SECOND_SCREEN_MODE, s.secondScreenMode)
             .putBoolean(KEY_SHOW_LOGS, s.showLogs)
-            .putBoolean(KEY_SOUND, s.soundEnabled)
             .putBoolean(KEY_NOTIF, s.notificationsEnabled)
             .putBoolean(KEY_SONIC, s.sonicUnlocked)
             .putBoolean(KEY_GN_HINT, s.gameNativeHintDismissed)
@@ -149,7 +146,6 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
             .putBoolean(KEY_HAPTICS, s.hapticsEnabled)
             .putBoolean(KEY_REDUCE_BLUR, s.reduceDynamicBlur)
             .putBoolean(KEY_COMMUNITY, s.communityEnabled)
-            .putBoolean(KEY_AUTO_CHECK_UPDATES, s.autoCheckUpdates)
             .putBoolean(KEY_NOTIFY_UPDATES, s.notifyUpdates)
             .apply()
     }
@@ -470,14 +466,12 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
         private const val KEY_SECOND_SCREEN = "second_screen_enabled"
         private const val KEY_SECOND_SCREEN_MODE = "second_screen_mode"
         private const val KEY_SHOW_LOGS = "show_logs"
-        private const val KEY_SOUND = "sound_enabled"
         private const val KEY_NOTIF = "notifications_enabled"
         private const val KEY_SONIC = "sonic_unlocked"
         private const val KEY_GN_HINT = "gamenative_hint_dismissed"
         private const val KEY_HAPTICS = "haptics_enabled"
         private const val KEY_REDUCE_BLUR = "reduce_dynamic_blur"
         private const val KEY_COMMUNITY = "community_enabled"
-        private const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
         private const val KEY_NOTIFY_UPDATES = "notify_updates"
         private const val KEY_RECENT_SEARCHES = "recent_searches"
 

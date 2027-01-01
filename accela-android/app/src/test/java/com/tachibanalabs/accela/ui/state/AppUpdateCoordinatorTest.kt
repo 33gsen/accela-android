@@ -159,7 +159,7 @@ class AppUpdateCoordinatorTest {
         assertEquals(listOf("v1.6.1"), platform.notified)
         updates.onForeground()
         settle()
-        assertEquals("not twice a day", 1, asked)
+        assertEquals("not again so soon", 1, asked)
         now += 25L * 60 * 60 * 1000
         updates.onForeground()
         settle()
@@ -176,11 +176,6 @@ class AppUpdateCoordinatorTest {
         settle()
         assertEquals(0, asked)
         platform.online = true
-        settings = AppSettings(autoCheckUpdates = false)
-        updates.onForeground()
-        settle()
-        assertEquals(0, asked)
-        settings = AppSettings()
         latest = { throw AppUpdateException(AppUpdateFailure.OFFLINE, "offline") }
         updates.onForeground()
         settle()
@@ -307,7 +302,7 @@ class AppUpdateCoordinatorTest {
     }
 
     @Test
-    fun `a new version opens by itself until it is closed`() = test {
+    fun `a new version stays on screen until it is installed`() = test {
         val updates = coordinator()
         updates.onForeground()
         awaitWaiting(AppUpdateMoment.UPDATE)
@@ -316,27 +311,39 @@ class AppUpdateCoordinatorTest {
         assertEquals(AppUpdateMoment.UPDATE, moment)
         assertNull(waiting)
         updates.close()
-        assertNull(moment)
-        settle()
-        updates.onBackground()
-        updates.onForeground()
-        settle()
-        assertNull("not again on this visit's return", waiting)
+        assertEquals("there is no later", AppUpdateMoment.UPDATE, moment)
 
         val again = restart()
         again.onForeground()
+        awaitWaiting(AppUpdateMoment.UPDATE)
+        assertEquals("known without asking again", 1, asked)
+    }
+
+    @Test
+    fun `without a connection people can use the app they have`() = test {
+        coordinator().onForeground()
+        awaitWaiting(AppUpdateMoment.UPDATE)
+        platform.online = false
+        val updates = restart()
+        updates.onForeground()
         settle()
         assertTrue(state.value.appUpdate.available)
-        assertNull("nor after a restart", waiting)
-        again.openUpdate()
-        assertEquals("Settings still opens it", AppUpdateMoment.UPDATE, moment)
-        again.close()
-
-        latest = { info.copy(versionName = "1.6.2", tag = "v1.6.2", versionCode = 18) }
-        now += 25L * 60 * 60 * 1000
-        again.onForeground()
+        assertNull(waiting)
+        platform.online = true
+        updates.onForeground()
         awaitWaiting(AppUpdateMoment.UPDATE)
-        assertEquals("a newer one has its own turn", "v1.6.2", state.value.appUpdate.latest?.tag)
+    }
+
+    @Test
+    fun `it gives way to a game's download and comes back after it`() = test {
+        val updates = coordinator()
+        updates.onForeground()
+        awaitWaiting(AppUpdateMoment.UPDATE)
+        updates.openWaiting()
+        gameRunning = true
+        updates.close()
+        assertNull(moment)
+        assertEquals("the shell waits for the download to end", AppUpdateMoment.UPDATE, waiting)
     }
 
     @Test
@@ -352,22 +359,18 @@ class AppUpdateCoordinatorTest {
     }
 
     @Test
-    fun `with the automatic check off only the user opens it`() = test {
+    fun `a release that only GitHub has can be put off`() = test {
+        latest = { info.copy(sha256 = null) }
         val updates = coordinator()
-        updates.check()
+        updates.onForeground()
         awaitWaiting(AppUpdateMoment.UPDATE)
         updates.openWaiting()
         updates.close()
-        settings = AppSettings(autoCheckUpdates = false)
+        assertNull(moment)
         val again = restart()
         again.onForeground()
         settle()
-        assertNull("an old answer does not pop up", waiting)
-        again.check()
-        awaitWaiting(AppUpdateMoment.UPDATE)
-        again.openWaiting()
-        again.close()
-        settle()
+        assertNull("it does not open by itself again", waiting)
         again.onNotificationOpened()
         awaitWaiting(AppUpdateMoment.UPDATE)
     }
@@ -386,46 +389,58 @@ class AppUpdateCoordinatorTest {
     }
 
     @Test
-    fun `closing it never stops the download and a failure brings it back`() = test {
+    fun `an update that fails lets the person in until the next visit`() = test {
         val updates = coordinator()
-        updates.check()
+        updates.onForeground()
         awaitWaiting(AppUpdateMoment.UPDATE)
-        // In one turn of the coordinator's dispatcher: the transfer can't fail before it is closed.
+        // In one turn of the coordinator's dispatcher: the transfer can't fail in between.
         withContext(scope.coroutineContext[ContinuationInterceptor]!!) {
             updates.openWaiting()
             updates.download()
             updates.close()
             assertTrue(phase is AppUpdatePhase.Downloading)
+            assertEquals("still on screen", AppUpdateMoment.UPDATE, moment)
         }
         await(AppUpdatePhase.Failed(AppUpdateFailure.OFFLINE, AppUpdateStep.DOWNLOAD))
-        awaitWaiting(AppUpdateMoment.UPDATE)
-        updates.openWaiting()
         updates.close()
-        updates.download()
-        await(AppUpdatePhase.Failed(AppUpdateFailure.OFFLINE, AppUpdateStep.DOWNLOAD))
         settle()
-        assertNull("started from Settings: its card already says it", waiting)
+        assertNull(moment)
+        assertNull(waiting)
+        updates.onBackground()
+        updates.onForeground()
+        awaitWaiting(AppUpdateMoment.UPDATE)
     }
 
     @Test
-    fun `only an installer that failed brings a closed update back`() = test {
+    fun `saying no to the installer leaves the update there`() = test {
         val updates = downloaded()
         settle()
         updates.openUpdate()
         updates.install()
         await(AppUpdatePhase.Installing)
-        updates.close()
         platform.outcome.complete(InstallOutcome.Dismissed)
         await(AppUpdatePhase.Downloaded)
-        settle()
-        assertNull("the user said no", waiting)
+        updates.close()
+        assertEquals(AppUpdateMoment.UPDATE, moment)
         platform.outcome = CompletableDeferred()
-        updates.openUpdate()
         updates.install()
         await(AppUpdatePhase.Installing)
-        updates.close()
         platform.outcome.complete(InstallOutcome.Failed(AppUpdateFailure.INSTALL))
-        awaitWaiting(AppUpdateMoment.UPDATE)
+        await(AppUpdatePhase.Failed(AppUpdateFailure.INSTALL, AppUpdateStep.INSTALL))
+        updates.close()
+        assertNull("nobody is locked out by an update that can't be installed", moment)
+    }
+
+    @Test
+    fun `refusing the permission is not a way out`() = test {
+        platform.allowed = false
+        val updates = downloaded()
+        settle()
+        updates.openUpdate()
+        updates.install()
+        await(AppUpdatePhase.Failed(AppUpdateFailure.PERMISSION, AppUpdateStep.INSTALL))
+        updates.close()
+        assertEquals(AppUpdateMoment.UPDATE, moment)
     }
 
     @Test
@@ -496,13 +511,14 @@ class AppUpdateCoordinatorTest {
 
     @Test
     fun `a moment waits for a quiet screen`() {
-        fun quiet(pushed: Boolean = false, detail: Boolean = false, sheet: Boolean = false, typing: Boolean = false) =
-            quietForMoment(screenPushed = pushed, detailOpen = detail, sheetOpen = sheet, typing = typing)
+        fun quiet(pushed: Boolean = false, detail: Boolean = false, sheet: Boolean = false, typing: Boolean = false, downloading: Boolean = false) =
+            quietForMoment(screenPushed = pushed, detailOpen = detail, sheetOpen = sheet, typing = typing, downloading = downloading)
         assertTrue(quiet())
         assertFalse(quiet(pushed = true))
         assertFalse(quiet(detail = true))
         assertFalse(quiet(sheet = true))
         assertFalse(quiet(typing = true))
+        assertFalse(quiet(downloading = true))
     }
 
     @Test

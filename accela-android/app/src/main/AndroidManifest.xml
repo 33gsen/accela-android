@@ -112,7 +112,7 @@
             android:name=".service.ApkInstallReceiver"
             android:exported="false" />
 
-        <!-- "ACCELA" in Android's file picker: only the file an Android version of a game asks for. -->
+        <!-- "ACCELA" in Android's file picker: only the files an Android version or GameNative asks for. -->
         <provider
             android:name=".service.PortFilesProvider"
             android:authorities="${applicationId}.files"

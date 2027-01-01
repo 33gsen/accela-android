@@ -161,9 +161,15 @@ object SteamStoreRepository {
         items.putIfAbsent("${game.appId}:$PORTUGUESE", StoreItem(game.tags.map { it.pt }, game.posterUrl, game.headerUrl, game.heroUrl, game.sceneUrl))
     }
 
+    /** A game Steam doesn't have, with the art of ACCELA's own list. */
+    fun know(id: String, english: StoreItem, portuguese: StoreItem) {
+        items["$id:$ENGLISH"] = english
+        items["$id:$PORTUGUESE"] = portuguese
+    }
+
     /** Null when Steam doesn't know the game or can't be reached. Never throws. */
     suspend fun load(appId: String?, language: AppLanguage = AppText.language): StoreItem? {
-        val id = appId?.trim()?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
+        val id = appId?.trim()?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return peek(appId, language)
         val lang = codeOf(language)
         items["$id:$lang"]?.let { return it }
         return withContext(Dispatchers.IO) {

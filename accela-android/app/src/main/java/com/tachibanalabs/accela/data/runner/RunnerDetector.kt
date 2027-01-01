@@ -14,9 +14,6 @@ interface InstalledApps {
 
     /** [canStart], and the activity declares [action] in its manifest. */
     fun answers(packageName: String, activity: String, action: String): Boolean
-
-    /** Some activity of the package that ACCELA may start opens [uri]. */
-    fun opensLink(packageName: String, uri: String): Boolean
 }
 
 /**
@@ -37,13 +34,10 @@ object RunnerDetector {
     const val GAMEHUB_GAME_DETAIL = "com.xj.landscape.launcher.ui.gamedetail.GameDetailActivity"
     const val GAMEHUB_DEEP_LINK = "com.xiaoji.egggame.DeepLinkActivity"
 
-    const val DROIDDECK_LAUNCH = "com.droiddeck.launcher.LAUNCH_GAME"
     const val GAMEHUB_LITE_LAUNCH = "gamehub.lite.LAUNCH_GAME"
 
     /** BannerHub's action carries the package it was built under. */
     fun bannerHubLaunch(packageName: String): String = "$packageName.LAUNCH_GAME"
-
-    fun droidDeckLink(steamAppId: Int): String = "droiddeck://game/$steamAppId"
 
     /** Packages BannerHub is published under. */
     private val BANNERHUB_PACKAGES = setOf(
@@ -97,10 +91,7 @@ object RunnerDetector {
         build = RunnerBuild.DROIDDECK,
         packageName = packageName,
         label = label,
-        entries = listOfNotNull(
-            RunnerEntry.DROIDDECK_VIEW.takeIf { apps.opensLink(packageName, droidDeckLink(1)) },
-            RunnerEntry.DROIDDECK_FRONT_END.takeIf { apps.canStart(packageName, DROIDDECK_FRONT_END) },
-        ),
+        entries = listOfNotNull(RunnerEntry.DROIDDECK_PROGRAM.takeIf { apps.canStart(packageName, DROIDDECK_FRONT_END) }),
     )
 
     private fun gameHub(packageName: String, label: String, apps: InstalledApps): InstalledRunner {
@@ -140,22 +131,23 @@ data class RunnerIntent(
 object RunnerIntents {
     const val ACTION_VIEW = "android.intent.action.VIEW"
 
-    /** In the order to try them. Every one names its package, so no other app can receive it. */
-    fun of(runner: InstalledRunner, steamAppId: Int): List<RunnerIntent> = runner.entries.map { entry ->
-        val hub = mapOf("steamAppId" to "$steamAppId", "autoStartGame" to true)
+    /** DroidDeck starts the game whose folder holds the program behind [link] (0.7.11 and later). */
+    fun droidDeckProgram(runner: InstalledRunner, link: String): RunnerIntent? =
+        RunnerIntent(ACTION_VIEW, runner.packageName, RunnerDetector.DROIDDECK_FRONT_END, data = link)
+            .takeIf { RunnerEntry.DROIDDECK_PROGRAM in runner.entries }
+
+    /**
+     * GameHub's, in the order to try them, for the game it knows as [gameId]. Every one names its
+     * package, so no other app can receive it.
+     */
+    fun of(runner: InstalledRunner, gameId: String): List<RunnerIntent> = runner.entries.mapNotNull { entry ->
+        val hub = mapOf("localGameId" to gameId, "autoStartGame" to true)
         when (entry) {
             RunnerEntry.GAMEHUB_LITE_DETAIL ->
                 RunnerIntent(RunnerDetector.GAMEHUB_LITE_LAUNCH, runner.packageName, RunnerDetector.GAMEHUB_GAME_DETAIL, extras = hub)
             RunnerEntry.BANNERHUB_DEEP_LINK ->
                 RunnerIntent(RunnerDetector.bannerHubLaunch(runner.packageName), runner.packageName, RunnerDetector.GAMEHUB_DEEP_LINK, extras = hub)
-            RunnerEntry.DROIDDECK_VIEW ->
-                RunnerIntent(ACTION_VIEW, runner.packageName, data = RunnerDetector.droidDeckLink(steamAppId))
-            RunnerEntry.DROIDDECK_FRONT_END -> RunnerIntent(
-                RunnerDetector.DROIDDECK_LAUNCH,
-                runner.packageName,
-                RunnerDetector.DROIDDECK_FRONT_END,
-                extras = mapOf("app_id" to "$steamAppId", "game_source" to "STEAM"),
-            )
+            RunnerEntry.DROIDDECK_PROGRAM -> null
         }
     }
 }

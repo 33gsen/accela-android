@@ -219,7 +219,8 @@ internal fun HubcapMoment(scene: CompanionScene, ctx: StageContext) {
             },
             resting = FocusSide.LIBRARY,
             onUpdateAction = onUpdateAction,
-            specs = hubcapSpecs(focus),
+            // Size, build and manifest are about a PC copy, and this game has none.
+            specs = if (port?.only == true) emptyList() else hubcapSpecs(focus),
             port = port,
             portSide = android?.let { FocusCtaPolicy.androidSide(it, cta) },
         ),
@@ -321,7 +322,7 @@ private fun FocusActions(
     val focus = scene.state.libraryFocus
     val port = model.port
     val switch: @Composable (Modifier) -> Unit = { modifier ->
-        if (port != null) {
+        if (port != null && !port.only) {
             PlatformSwitch(
                 android = port.android,
                 onChange = { PalcoActions.onPortSide(port.appId, it) },

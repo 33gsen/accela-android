@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
-"""Refreshes recomps.json: asks GitHub about every project in seed.json (some thirty small requests).
+"""Refreshes the two lists the app reads, asking GitHub about every project in them.
 
-The app reads recomps.json only. A project that fails to answer keeps what was known about it.
+seed.json        -> recomps.json  games that are on Steam, by their number there
+seed-others.json -> others.json   every other game, by a key of its own ("x-..."), with its art and genres
+
+They are apart because ACCELA 1.8.0 only knows the first and refuses a file over 512 KB.
+A project that fails to answer keeps what was known about it.
 Needs GITHUB_TOKEN, or the gh command signed in.
 """
 import concurrent.futures
@@ -12,6 +16,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
 import urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -20,6 +25,7 @@ FIELDS = """nameWithOwner stargazerCount isArchived
 releases(first:10,orderBy:{field:CREATED_AT,direction:DESC}){nodes{tagName isPrerelease isDraft publishedAt
 releaseAssets(first:30){nodes{name size downloadCount downloadUrl digest}}}}"""
 OTHER_CPU = re.compile(r"x86|armv7|armeabi|arm32|v7a|i686", re.I)
+OLD_APP_LIMIT = 512 * 1024
 UNWANTED = re.compile(r"debug|unsigned|androidtest", re.I)
 
 
@@ -51,14 +57,19 @@ def whole(repo):
 def ask_all(repos, auth):
     """Whatever comes back with holes is asked again, fewer at a time."""
     answers = {}
+    slow_down = False
     for size in (BATCH, 3, 1):
         left = [r for r in repos if r not in answers]
+        if slow_down:  # GitHub asks for a pause when too much comes at once
+            time.sleep(60)
+            slow_down = False
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
             groups = [pool.submit(ask, left[i:i + size], auth) for i in range(0, len(left), size)]
             for group in groups:
                 try:
                     answers.update(group.result())
                 except (OSError, ValueError) as problem:
+                    slow_down = slow_down or getattr(problem, "code", None) in (403, 429)
                     print("no answer for a group:", problem, file=sys.stderr)
     return answers
 
@@ -93,7 +104,7 @@ def entry(seed, repo):
     if not chosen:
         return None
     release, apk = chosen
-    out = {k: seed[k] for k in ("name", "line", "needs", "take", "clean", "screens", "package", "signer") if seed.get(k)}
+    out = {k: seed[k] for k in ("name", "line", "needs", "take", "also", "wants", "clean", "screens", "package", "signer") if seed.get(k)}
     if "{package}" in out.get("take", {}).get("to", ""):
         out["take"] = {**out["take"], "to": out["take"]["to"].replace("{package}", out["package"])}
     out.update(repo=repo["nameWithOwner"], by=repo["nameWithOwner"].split("/")[0], stars=repo["stargazerCount"],
@@ -110,13 +121,19 @@ def entry(seed, repo):
 
 
 def order(versions):
-    """What ACCELA can complete first, then what only asks for a Steam sign-in, then what people use most."""
-    def effort(needs):
+    """What ACCELA can complete first, then what only asks for a Steam sign-in, then what people use most.
+
+    `also` is what the person still has to get or do by hand."""
+    def effort(version):
+        needs = version["needs"]
+        if version.get("also"):
+            return 2
         return 0 if needs in ("windows", "linux", "mac", "none") else 1 if needs == "account" else 2
-    return sorted(versions, key=lambda v: (effort(v["needs"]), v.get("archived", False), -v["downloads"], v["repo"].lower()))
+    return sorted(versions, key=lambda v: (effort(v), v.get("archived", False), -v["downloads"], v["repo"].lower()))
 
 
-def build(seeds, answers, before):
+def build(seeds, answers, before, about=None):
+    """[about] has the art and the genres of the games Steam knows nothing about."""
     games, lost = {}, []
     for seed in seeds:
         key, repo = str(seed["appid"]), answers.get(seed["repo"])
@@ -127,29 +144,47 @@ def build(seeds, answers, before):
         if not made:
             lost.append(seed["repo"])
             continue
-        versions = games.setdefault(key, {"name": seed["game"], "versions": []})["versions"]
+        versions = games.setdefault(key, {"name": seed["game"], **(about or {}).get(key, {}), "versions": []})["versions"]
         if all(v["repo"].lower() != made["repo"].lower() for v in versions):
             versions.append(made)
     for game in games.values():
         game["versions"] = order(game["versions"])
-    return dict(sorted(games.items(), key=lambda g: int(g[0]))), lost
+    return dict(sorted(games.items(), key=lambda g: (int(g[0]) if g[0].isdigit() else 0, g[0]))), lost
+
+
+def text(games, now):
+    """One game per line: small, and a change still reads well in the history."""
+    def small(value):
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    lines = ",\n".join(f"{small(key)}:{small(game)}" for key, game in games.items())
+    return f'{{"schema":1,"updated":{small(now)},"games":{{\n{lines}\n}}}}\n'
+
+
+def known(target):
+    return json.loads(target.read_text())["games"] if target.exists() else {}
 
 
 def main():
-    seeds = json.loads((HERE / "seed.json").read_text())
-    target = HERE / "recomps.json"
-    before = json.loads(target.read_text())["games"] if target.exists() else {}
-    answers = ask_all(sorted({s["repo"] for s in seeds}), token())
+    others = json.loads((HERE / "seed-others.json").read_text())
+    lists = [(HERE / "recomps.json", json.loads((HERE / "seed.json").read_text()), None),
+             (HERE / "others.json", others["versions"], others["games"])]
+    answers = ask_all(sorted({s["repo"] for _, seeds, _ in lists for s in seeds}), token())
     if not answers:
-        sys.exit("GitHub did not answer; recomps.json stays as it was")
-    games, lost = build(seeds, answers, before)
-    text = json.dumps({"schema": 1, "updated": datetime.date.today().isoformat(), "games": games}, ensure_ascii=False, indent=1)
-    temporary = target.with_suffix(".tmp")
-    temporary.write_text(text + "\n")
-    temporary.replace(target)
-    print(f"{len(games)} games, {sum(len(g['versions']) for g in games.values())} versions; without an APK now: {len(lost)}")
-    for repo in lost:
-        print("  ", repo)
+        sys.exit("GitHub did not answer; the lists stay as they were")
+    # With the time: the app takes a list only when it is newer than its own, and two may go out on one day.
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+    made = [(target, *build(seeds, answers, known(target), about)) for target, seeds, about in lists]
+    size = len(text(made[0][1], now).encode())
+    if size >= OLD_APP_LIMIT:
+        sys.exit(f"recomps.json would have {size} bytes and ACCELA 1.8.0 stops reading it at {OLD_APP_LIMIT}")
+    for target, games, lost in made:
+        temporary = target.with_suffix(".tmp")
+        temporary.write_text(text(games, now))
+        temporary.replace(target)
+        print(f"{target.name}: {len(games)} games, {sum(len(g['versions']) for g in games.values())} versions, "
+              f"{target.stat().st_size} bytes; without an APK now: {len(lost)}")
+        for repo in lost:
+            print("  ", repo)
 
 
 if __name__ == "__main__":

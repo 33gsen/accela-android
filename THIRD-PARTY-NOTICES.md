@@ -51,6 +51,7 @@ The app bundles the following open-source libraries (versions as pinned in
 | Jetpack Compose · Material 3 Expressive / Compose Material 3 · Material Components · AndroidX Core, Activity, Lifecycle, Navigation, DataStore | UI, state, navigation, settings | Apache-2.0 — https://github.com/androidx/androidx |
 | Media3 ExoPlayer 1.5.1 | Game trailers | Apache-2.0 — https://github.com/androidx/media |
 | OkHttp 5.5.1 | Hubcap, community and update HTTP | Apache-2.0 — https://square.github.io/okhttp/ |
+| Conscrypt 2.10.0 (`conscrypt-android`) | Encrypted connections on networks that block Hubcap | Apache-2.0 — https://github.com/google/conscrypt |
 | Coil 3.6.3 (compose, GIF, network) | Covers, animated art | Apache-2.0 — https://github.com/coil-kt/coil |
 | Haze 2.3.0 (core, blur, Material 3) | Frosted dock / dynamic blur | Apache-2.0 — https://github.com/chrisbanes/haze |
 | Kotlin 2.5.0 · kotlinx.coroutines 1.11.0 · kotlinx.serialization 1.13.0 | Language/runtime/serialization | Apache-2.0 — https://kotlinlang.org/ · https://github.com/Kotlin/kotlinx.coroutines · https://github.com/Kotlin/kotlinx.serialization |

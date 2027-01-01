@@ -1,6 +1,7 @@
 package com.tachibanalabs.accela.ui.ports
 
 import com.tachibanalabs.accela.data.GameSystem
+import com.tachibanalabs.accela.data.ports.CONSOLES
 import com.tachibanalabs.accela.data.ports.PortFiles
 import com.tachibanalabs.accela.data.ports.PortHandover
 import com.tachibanalabs.accela.data.ports.PortNeed
@@ -23,13 +24,18 @@ internal object PortCopy {
     fun versions(count: Int): String = tr("$count versions", "$count versões")
 
     /** What ACCELA can't take care of; null when the version is complete. */
-    fun notice(version: PortVersion): String? = when (version.need) {
+    fun notice(version: PortVersion): String? = version.also?.let { tr(it.en, it.pt) } ?: when (version.need) {
         PortNeed.OWN -> {
             val copy = copyName(version.copy)
-            if (version.isConsole) tr("You need your own $copy ROM. ACCELA doesn't have it.", "Você precisa da sua própria ROM de $copy. O ACCELA não tem.")
-            else tr("You also need your own $copy copy of the game. ACCELA doesn't have it.", "Você também precisa da sua própria cópia do jogo ($copy). O ACCELA não tem.")
+            val needed =
+                if (version.isConsole) tr("You need your own $copy ROM. ACCELA doesn't have it.", "Você precisa da sua própria ROM de $copy. O ACCELA não tem.")
+                else tr("You also need your own $copy copy of the game. ACCELA doesn't have it.", "Você também precisa da sua própria cópia do jogo ($copy). O ACCELA não tem.")
+            listOfNotNull(needed, version.wants?.let { tr("It asks for: ${it.en}.", "Ela pede: ${it.pt}.") }).joinToString(" ")
         }
-        PortNeed.ACCOUNT -> tr("The app asks you to sign in to Steam, with an account that has the game.", "O app pede para você entrar na Steam, com uma conta que tenha o jogo.")
+        PortNeed.ACCOUNT -> tr(
+            "This one only takes the game from your own Steam account, not from ACCELA.",
+            "Esta só aceita o jogo pela sua conta da Steam, não pelo ACCELA.",
+        )
         PortNeed.PAGE -> tr("It needs a few steps of its own. Its page explains them.", "Ela tem alguns passos próprios. A página dela explica.")
         PortNeed.GAME -> if (version.take?.how == PortHandover.HAND) {
             tr("You'll have to copy the game's files yourself: Android doesn't let ACCELA do it.", "Você vai precisar copiar os arquivos do jogo: o Android não deixa o ACCELA fazer isso.")
@@ -83,12 +89,13 @@ internal object PortCopy {
 
     /** What the app will ask for the first time it opens. */
     fun firstOpen(port: PortView): String {
-        val take = port.version.take
+        val version = port.version
+        val take = version.take
         val folder = port.folder
-        if (port.version.need != PortNeed.GAME || take == null || folder == null) {
-            return notice(port.version) ?: tr("Opens like any other app.", "Abre como qualquer outro app.")
+        if (version.need != PortNeed.GAME || take == null || folder == null) {
+            return notice(version) ?: tr("Opens like any other app.", "Abre como qualquer outro app.")
         }
-        return when (take.how) {
+        val how = when (take.how) {
             PortHandover.FILE -> choose(take.what.first())
             PortHandover.ZIP -> choose(PortFiles.zipOf(File(folder)).name)
             PortHandover.FOLDER -> trail(folder, take.inside).let {
@@ -105,6 +112,7 @@ internal object PortCopy {
                 }
             }
         }
+        return listOfNotNull(how, version.also?.let { tr(it.en, it.pt) }).joinToString(" ")
     }
 
     private fun choose(file: String) = tr(
@@ -164,15 +172,7 @@ internal object PortCopy {
         }
     }
 
-    private fun copyName(raw: String?): String = when (raw) {
-        "ps2" -> "PlayStation 2"
-        "ps3" -> "PlayStation 3"
-        "switch" -> "Nintendo Switch"
-        "xbox" -> "Xbox"
-        "xbox360" -> "Xbox 360"
-        "mobile" -> tr("phone", "celular")
-        else -> raw.orEmpty()
-    }
+    private fun copyName(raw: String?): String = if (raw == "mobile") tr("phone", "celular") else CONSOLES[raw] ?: raw.orEmpty()
 
     private const val SEPARATOR = " › "
 }

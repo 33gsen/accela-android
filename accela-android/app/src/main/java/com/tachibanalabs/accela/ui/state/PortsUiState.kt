@@ -71,7 +71,7 @@ data class PortsUiState(
 
     /** Which side [appId]'s page is on. Pages opened from Search start where Search is. */
     fun onAndroid(appId: String?, fromSearch: Boolean): Boolean =
-        game(appId) != null && (sides[appId] ?: (fromSearch && searchAndroid))
+        game(appId)?.let { it.onlyAndroid || sides[appId] ?: (fromSearch && searchAndroid) } == true
 
     fun has(version: PortVersion): Boolean = installed[version.packageName]?.signers?.contains(version.signer) == true
 

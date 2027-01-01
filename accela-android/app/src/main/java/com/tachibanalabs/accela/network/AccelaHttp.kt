@@ -16,4 +16,8 @@ object AccelaHttp {
             .writeTimeout(30, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .build()
+
+    /** Short questions that should not keep anyone waiting. */
+    val lookup: OkHttpClient =
+        client.newBuilder().connectTimeout(5, TimeUnit.SECONDS).callTimeout(6, TimeUnit.SECONDS).build()
 }

@@ -5,6 +5,23 @@ User-facing release notes live under [`release/notes/`](release/notes/). Each Gi
 in its body and in `latest.json` (English and Português). The app bundles the current version's notes for
 its What's New screen, so every release must include them.
 
+## 1.9.0
+
+- **More Android versions.** The list went from 143 games to more than 1,100, now including games that aren't
+  on Steam. ACCELA checks it every time it opens, every four hours at most.
+- **Clearer instructions** for how each Android version takes the game's files, and a notice when it needs a
+  GOG copy, a console ROM or an older edition.
+- **Hubcap blocked by the provider.** When the normal connection fails, ACCELA looks for another way.
+- **Opening PC games.** GameNative is recommended and comes first; DroidDeck is experimental and says what it
+  needs every time. GameHub Lite opens a game after its ID is pasted once. Community configurations are saved
+  as a file to import in GameNative.
+- **Required updates.** ACCELA asks for the update before continuing, except without a connection, while a game
+  is downloading or when the update fails.
+- Removes ACCELA's own sounds. Fixes Home getting stuck on its first page and stalled downloads showing their
+  last speed.
+
+Full notes: [English](release/notes/1.9.0.en.md) · [Português](release/notes/1.9.0.pt-BR.md).
+
 ## 1.8.0
 
 - **Android versions of PC games.** Search results switch between PC and Android; 143 games have an Android

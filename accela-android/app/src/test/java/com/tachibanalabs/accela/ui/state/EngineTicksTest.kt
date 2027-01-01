@@ -56,6 +56,29 @@ class EngineTicksTest {
     }
 
     @Test
+    fun `the speed falls to zero when nothing comes in and is back with the next byte`() = runTest {
+        val seen = mutableListOf<Triple<Long, Long, Long>>()
+        val run = launch {
+            flow {
+                emit(tick(1, detail = "Content 1 of 2"))
+                delay(8_000)
+                emit(tick(2))
+                delay(5_000)
+                emit(log("still trying"))
+                delay(7_000)
+                emit(tick(2))
+                delay(1_000)
+                emit(tick(3))
+                emit(phase(JobPhase.STEAMLESS, "preparing"))
+                delay(60_000)
+            }.coalesceTicks(250, stallMs = 10_000).collect { if (it is EngineEvent.Progress) seen += Triple(currentTime, it.bytesDone, it.speedBps) }
+        }
+        testScheduler.advanceTimeBy(70_000)
+        assertEquals(listOf(Triple(0L, 1L, 1L), Triple(8_000L, 2L, 1L), Triple(18_000L, 2L, 0L), Triple(20_000L, 2L, 0L), Triple(21_000L, 3L, 1L)), seen)
+        run.cancel()
+    }
+
+    @Test
     fun `results and new phases are immediate and come after the waiting tick`() = runTest {
         val next = phase(JobPhase.STEAMLESS, "preparing")
         val seen = flowOf(tick(1), tick(2), tick(3), next, done).coalesceTicks(250).toList()

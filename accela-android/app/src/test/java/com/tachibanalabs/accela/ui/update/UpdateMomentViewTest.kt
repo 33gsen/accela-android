@@ -53,7 +53,9 @@ class UpdateMomentViewTest {
             listOf(AppUpdateAction.DOWNLOAD, AppUpdateAction.CANCEL, AppUpdateAction.INSTALL, null, AppUpdateAction.ALLOW),
             steps.map { it.flow.action },
         )
-        assertEquals(listOf("Later", "Hide", "Later", "Hide", "Later"), steps.map { it.closeLabel })
+        assertEquals("nothing closes an update that can be done now", listOf(null, null, null, null, null), steps.map { it.closeLabel })
+        assertEquals("a game is being downloaded", listOf("Later", "Hide", "Later", "Hide", "Not now"), phases.map { view(it, game = true)!!.closeLabel })
+        assertEquals("it can't be done", "Not now", view(AppUpdatePhase.Failed(AppUpdateFailure.INSTALL, AppUpdateStep.INSTALL))!!.closeLabel)
         assertEquals(listOf(false, false, false, false, true), steps.map { it.hero.problem })
         steps.forEach {
             assertEquals("1.6.1", it.hero.version)
@@ -63,7 +65,8 @@ class UpdateMomentViewTest {
 
     @Test
     fun `the panel only talks when there is more to say`() {
-        assertNull("date and size are already at the top", view(AppUpdatePhase.Available)!!.status)
+        assertEquals("Update to keep using ACCELA.", view(AppUpdatePhase.Available)!!.status)
+        assertNull("date and size are already at the top", view(AppUpdatePhase.Available, game = true)!!.status)
         assertTrue(view(AppUpdatePhase.Downloading(25, 100))!!.status!!.startsWith("25%"))
         val game = view(AppUpdatePhase.Downloaded, game = true)!!
         assertFalse(game.flow.actionEnabled)
@@ -74,6 +77,7 @@ class UpdateMomentViewTest {
     fun `a release ACCELA can't verify goes to GitHub`() {
         val view = view(AppUpdatePhase.Available, info.copy(sha256 = null))!!
         assertTrue(view.githubOnly)
+        assertEquals("Later", view.closeLabel)
         assertNull(view.flow.action)
         assertTrue(view.status!!.contains("GitHub"))
         assertFalse(view(AppUpdatePhase.Available)!!.githubOnly)
@@ -81,10 +85,10 @@ class UpdateMomentViewTest {
 
     @Test
     fun `both languages`() {
-        val english = phases.map { view(it)!! }
+        val english = phases.map { view(it, game = true)!! }
         val whatsNew = whatsNewHero("1.6.1")
         AppText.setLanguageForTest(AppLanguage.PT_BR)
-        english.zip(phases.map { view(it)!! }).forEach { (en, pt) ->
+        english.zip(phases.map { view(it, game = true)!! }).forEach { (en, pt) ->
             assertNotEquals(en.hero.headline, pt.hero.headline)
             assertNotEquals(en.hero.facts, pt.hero.facts)
             assertNotEquals(en.closeLabel, pt.closeLabel)

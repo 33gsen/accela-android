@@ -17,6 +17,7 @@ import com.tachibanalabs.accela.data.update.ApkIdentity
 import com.tachibanalabs.accela.data.update.AppUpdateException
 import com.tachibanalabs.accela.data.update.AppUpdateFailure
 import com.tachibanalabs.accela.ui.i18n.Phrase
+import com.tachibanalabs.accela.ui.ports.PortArtwork
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -101,7 +102,7 @@ class PortsCoordinator(
         scope.launch {
             show(catalog.known())
             look()
-            catalog.newer(list)?.let { show(it) }
+            askLists()
             askProjects()
         }
         scope.launch {
@@ -115,8 +116,12 @@ class PortsCoordinator(
         }
     }
 
+    /** The app counts the time by itself: nothing is asked when the lists are recent. */
+    private suspend fun askLists() = catalog.newer()?.let { show(it) }
+
     private suspend fun show(next: PortCatalog) {
         list = next
+        PortArtwork.know(next.games.values)
         val known = withContext(io) { store.releases() }
         update { it.copy(games = PortReleases.apply(next, known).games) }
         look()
@@ -134,10 +139,11 @@ class PortsCoordinator(
 
     // ---- what is on the device ------------------------------------------------------------------
 
-    /** Apps and files may have changed while ACCELA was away. */
+    /** ACCELA was opened again: apps and files may have changed, and there may be newer lists. */
     fun refresh() {
         if (refreshing?.isActive != true) refreshing = scope.launch {
             look()
+            askLists()
             askProjects()
         }
         awaitingPermission?.let { key ->

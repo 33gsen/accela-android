@@ -2,29 +2,27 @@ package com.tachibanalabs.accela.ui.community
 
 import com.tachibanalabs.accela.data.ConfigLaunchBlock
 import com.tachibanalabs.accela.data.ConfigLaunchResult
-import com.tachibanalabs.accela.data.GameNativeConfigLaunch
+import com.tachibanalabs.accela.data.GameNativeConfigFile
 import com.tachibanalabs.accela.data.community.CommunityReport
 import com.tachibanalabs.accela.ui.i18n.tr
 
-/** Texts of "Open with this config" (JVM-tested). */
+/** Texts of "Use this config" (JVM-tested). */
 
-/** Null = nothing to say: a game that isn't here has no use for the button. */
+/** Null = nothing in the way: the button is there, or the game isn't here and has no use for it. */
 internal fun blockReason(block: ConfigLaunchBlock): String? = when (block) {
-    ConfigLaunchBlock.NOT_IN_LIBRARY -> null
+    ConfigLaunchBlock.NOT_IN_LIBRARY, ConfigLaunchBlock.NOT_REGISTERED -> null
     ConfigLaunchBlock.NOT_INSTALLED -> tr("GameNative is not installed", "GameNative não está instalado")
-    ConfigLaunchBlock.UNSUPPORTED_VERSION -> tr("Update GameNative to open with configs", "Atualize o GameNative para abrir com configs")
-    ConfigLaunchBlock.NOT_REGISTERED -> tr("The game needs to be added to GameNative", "O jogo precisa estar registrado no GameNative")
+    ConfigLaunchBlock.UNSUPPORTED_VERSION -> tr("Update GameNative to use configs", "Atualize o GameNative para usar configs")
 }
 
 /** Null = it opened. */
 internal fun launchError(result: ConfigLaunchResult): String? = when (result) {
     ConfigLaunchResult.Opened -> null
     ConfigLaunchResult.NotInstalled -> blockReason(ConfigLaunchBlock.NOT_INSTALLED)
-    ConfigLaunchResult.NotRegistered -> blockReason(ConfigLaunchBlock.NOT_REGISTERED)
     ConfigLaunchResult.UnsupportedVersion -> blockReason(ConfigLaunchBlock.UNSUPPORTED_VERSION)
     ConfigLaunchResult.Failed -> tr(
-        "Couldn't open GameNative with this config. You can still copy it.",
-        "Não deu para abrir o GameNative com esta config. Você ainda pode copiá-la.",
+        "Couldn't get this config ready. You can still copy it.",
+        "Não deu para preparar esta config. Você ainda pode copiá-la.",
     )
 }
 
@@ -32,14 +30,34 @@ internal fun launchError(result: ConfigLaunchResult): String? = when (result) {
 internal fun reportIdentity(report: CommunityReport): String =
     listOf(reportDeviceLine(report), runnerLine(report), rankLabel(report.rank, report.label)).filter { it.isNotBlank() }.joinToString(" · ")
 
-internal fun launchExplanation(): String = tr(
-    "The game starts in GameNative with this report's configuration. GameNative asks whether to save it when you exit; your current configuration doesn't change unless you confirm. Settings that GameNative doesn't accept on launch are ignored.",
-    "O jogo inicia no GameNative com a configuração deste relato. O GameNative pergunta se você quer salvar ao sair; sua configuração atual não muda sem você confirmar. Ajustes que o GameNative não aceita no launch são ignorados.",
+internal fun configExplanation(): String = tr(
+    "ACCELA gets the config ready, and you choose it in GameNative. It takes the place of the settings this game has there.",
+    "O ACCELA deixa a config pronta, e você escolhe ela no GameNative. Ela entra no lugar dos ajustes que o jogo tem por lá.",
 )
 
-/** Names what will be left out of this configuration, when something is. */
-internal fun ignoredKeysNote(configJson: String): String? =
-    GameNativeConfigLaunch.keys(configJson)?.ignored?.takeIf { it.isNotEmpty() }?.sorted()?.let { keys ->
-        val names = keys.take(6).joinToString(", ") + if (keys.size > 6) "…" else ""
-        tr("Left out of this one: $names", "Ficam de fora desta: $names")
-    }
+/** What to do in GameNative, in its own words: the app is only in English there. */
+internal fun configSteps(game: String, added: Boolean): List<String> = listOfNotNull(
+    tr(
+        "In GameNative's Library, tap + and choose this game's folder.",
+        "Na Biblioteca do GameNative, toque em + e escolha a pasta deste jogo.",
+    ).takeIf { !added },
+    if (!added) tr("Open the game there and tap the gear.", "Abra o jogo por lá e toque na engrenagem.")
+    else tr("In GameNative, open the game and tap the gear.", "No GameNative, abra o jogo e toque na engrenagem."),
+    tr("Scroll down and choose Import config.", "Role até o fim e escolha Import config."),
+    tr(
+        "Pick \"${GameNativeConfigFile.fileName(game)}\", among the recent files.",
+        "Escolha \"${GameNativeConfigFile.fileName(game)}\", entre os arquivos recentes.",
+    ),
+)
+
+/** GameNative offers this itself when the report comes from a device with another chip. */
+internal fun configMissingPartsNote(): String = tr(
+    "If GameNative says something isn't available, tap Apply anyway to use the rest.",
+    "Se o GameNative avisar que falta algo, toque em Apply anyway para usar o resto.",
+)
+
+/** Some reports only carry a few settings. */
+internal fun incompleteConfigNote(): String = tr(
+    "This report only has part of the config, so GameNative can't import it.",
+    "Este relato só tem parte da config, então o GameNative não consegue importar.",
+)

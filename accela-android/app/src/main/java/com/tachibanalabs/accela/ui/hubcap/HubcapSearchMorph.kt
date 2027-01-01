@@ -5,10 +5,11 @@
 
 package com.tachibanalabs.accela.ui.hubcap
 
+import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Tune
 import com.tachibanalabs.accela.ui.ports.PlatformSwitch
-import com.tachibanalabs.accela.ui.ports.searchResults
+import com.tachibanalabs.accela.ui.ports.onlyOnAndroid
 import com.tachibanalabs.accela.ui.components.EmptyState
 import com.tachibanalabs.accela.ui.components.AccelaButton
 import com.tachibanalabs.accela.ui.components.AccelaButtonStyle
@@ -599,9 +600,12 @@ private fun ResultsPane(
         gridState.interactionSource.interactions.collect { if (it is DragInteraction.Start) clearFocus() }
     }
     val androidOnly = state.ports.searchAndroid
-    val found = remember(hubcap.results, androidOnly, state.ports.games) { state.searchResults() }
+    val found = rememberSearchResults(state)
+    // Games the PC side can't list: it says how many there are.
+    val onlyAndroid = remember(hubcap.lastSearchedQuery, hubcap.searchState, androidOnly, state.ports.games) { state.onlyOnAndroid() }
     LaunchedEffect(hubcap.lastSearchedQuery, hubcap.sort, androidOnly) { if (gridState.firstVisibleItemIndex > 0) gridState.scrollToItem(0) }
-    val resultsReady = hubcap.searchState == SearchState.SUCCESS && found.isNotEmpty()
+    // ACCELA's own list doesn't wait for Hubcap.
+    val resultsReady = (hubcap.searchState == SearchState.SUCCESS || androidOnly) && found.isNotEmpty()
     val focusedId = if (palcoActive) {
         (found.firstOrNull { it.appId == selectedAppId }
             ?: found.firstOrNull { it.appId == hubcap.downloadingAppId }
@@ -642,7 +646,20 @@ private fun ResultsPane(
                     androidMark = !androidOnly && result.appId in state.ports.games,
                 )
             }
-            item(key = "footer", span = { GridItemSpan(maxLineSpan) }) { HubcapResultsFooter(hubcap, found.size.takeIf { androidOnly }) }
+            item(key = "footer", span = { GridItemSpan(maxLineSpan) }) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (onlyAndroid > 0) {
+                        AccelaButton(
+                            text = if (onlyAndroid == 1) tr("1 more game on Android", "Mais 1 jogo no Android") else tr("$onlyAndroid more games on Android", "Mais $onlyAndroid jogos no Android"),
+                            onClick = { controller.ports.setSearchAndroid(true) },
+                            icon = Icons.Rounded.Android,
+                            style = AccelaButtonStyle.TONAL,
+                            height = 48.dp,
+                        )
+                    }
+                    HubcapResultsFooter(hubcap, found.size.takeIf { androidOnly })
+                }
+            }
         } else if (androidOnly && hubcap.searchState == SearchState.SUCCESS && hubcap.results.isNotEmpty()) {
             item(key = "no-android", span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(
@@ -656,6 +673,25 @@ private fun ResultsPane(
                             text = tr("See PC games", "Ver jogos de PC"),
                             onClick = { controller.ports.setSearchAndroid(false) },
                             icon = Icons.Rounded.Computer,
+                            style = AccelaButtonStyle.TONAL,
+                            height = 48.dp,
+                        )
+                    },
+                )
+            }
+        } else if (onlyAndroid > 0 && hubcap.searchState == SearchState.SUCCESS) {
+            item(key = "no-pc", span = { GridItemSpan(maxLineSpan) }) {
+                EmptyState(
+                    gifRes = LainGifs.LAIN9,
+                    title = tr("No PC version", "Sem versão de PC"),
+                    body = tr("There is an Android version of what you searched for.", "O que você buscou tem versão para Android."),
+                    gifHeight = 136.dp,
+                    modifier = Modifier.padding(top = 12.dp),
+                    action = {
+                        AccelaButton(
+                            text = tr("See Android games", "Ver jogos de Android"),
+                            onClick = { controller.ports.setSearchAndroid(true) },
+                            icon = Icons.Rounded.Android,
                             style = AccelaButtonStyle.TONAL,
                             height = 48.dp,
                         )

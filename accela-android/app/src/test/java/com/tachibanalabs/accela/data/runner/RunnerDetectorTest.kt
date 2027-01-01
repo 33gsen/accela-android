@@ -33,16 +33,14 @@ class RunnerDetectorTest {
         for (pkg in listOf("com.droiddeck.launcher", "com.tencent.ig", "com.antutu.benchmark.full", "com.ludashi.benchmark")) {
             val runner = one(pkg, droidDeckApp(label = realApps[pkg] ?: "DroidDeck"))!!
             assertEquals(pkg, RunnerBuild.DROIDDECK, runner.build)
-            assertEquals(listOf(RunnerEntry.DROIDDECK_VIEW, RunnerEntry.DROIDDECK_FRONT_END), runner.entries)
+            assertEquals(listOf(RunnerEntry.DROIDDECK_PROGRAM), runner.entries)
             assertEquals("DroidDeck", runner.name)
         }
     }
 
     @Test
     fun `DroidDeck is only asked in the ways this install supports`() {
-        // 0.3.1: links, no FrontEndActivity. Before that: neither.
-        assertEquals(listOf(RunnerEntry.DROIDDECK_VIEW), one("com.droiddeck.launcher", FakeApp("DroidDeck", links = setOf("droiddeck://game/")))!!.entries)
-        assertEquals(listOf(RunnerEntry.DROIDDECK_FRONT_END), one("com.droiddeck.launcher", FakeApp("DroidDeck", open = setOf(DECK)))!!.entries)
+        assertEquals(listOf(RunnerEntry.DROIDDECK_PROGRAM), one("com.droiddeck.launcher", FakeApp("DroidDeck", open = setOf(DECK)))!!.entries)
         assertFalse(one("com.droiddeck.launcher", FakeApp("DroidDeck"))!!.opensGames)
         assertFalse("private to the app", one("com.droiddeck.launcher", FakeApp("DroidDeck", closed = setOf(DECK)))!!.opensGames)
         assertNull("the package name alone is not enough", one("com.droiddeck.launcher", FakeApp("Launcher")))

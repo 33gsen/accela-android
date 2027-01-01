@@ -104,7 +104,6 @@ class BackendMappingTest {
             showLogs = false,
             pureBlack = false,
             themeMode = AppSettings.THEME_MODE_DYNAMIC,
-            soundEnabled = true,
             notificationsEnabled = false,
             sonicUnlocked = true,
             gameNativeHintDismissed = true,
@@ -112,12 +111,10 @@ class BackendMappingTest {
             hapticsEnabled = false,
             reduceDynamicBlur = true,
             communityEnabled = false,
-            autoCheckUpdates = false,
             notifyUpdates = false,
         )
         val ui = data.toUiAppSettings()
         assertFalse(ui.communityEnabled)
-        assertFalse(ui.autoCheckUpdates)
         assertFalse(ui.notifyUpdates)
         assertFalse(ui.hapticsEnabled)
         assertTrue(ui.reduceDynamicBlur)
@@ -133,7 +130,6 @@ class BackendMappingTest {
         assertTrue(ui.secondScreenEnabled)
         assertEquals("FIXED_LIBRARY", ui.secondScreenMode)
         assertFalse(ui.showLogs)
-        assertTrue(ui.soundEnabled)
         assertFalse(ui.notificationsEnabled)
         assertTrue(ui.sonicUnlocked)
         assertTrue(ui.gameNativeHintDismissed)

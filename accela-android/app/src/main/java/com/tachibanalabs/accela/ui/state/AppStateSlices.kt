@@ -61,6 +61,9 @@ data class ShellState(
     /** Only which screen of the updater is open or waiting: its progress never reaches the shell. */
     val updateMoment: AppUpdateMoment?,
     val updateWaiting: AppUpdateMoment?,
+    /** The open update can't be closed. */
+    val updateStays: Boolean,
+    val downloading: Boolean,
 )
 
 fun AppUiState.forShell() = ShellState(
@@ -74,6 +77,8 @@ fun AppUiState.forShell() = ShellState(
     portSheet = portSheet(),
     updateMoment = appUpdate.moment,
     updateWaiting = appUpdate.waiting,
+    updateStays = appUpdate.moment == AppUpdateMoment.UPDATE && !appUpdate.canPutOff(hasActive),
+    downloading = hasActive,
 )
 
 /** Home: the queue, the running job and its result. */

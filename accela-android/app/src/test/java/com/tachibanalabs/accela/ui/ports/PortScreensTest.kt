@@ -3,6 +3,7 @@ package com.tachibanalabs.accela.ui.ports
 import com.tachibanalabs.accela.data.GameSystem
 import com.tachibanalabs.accela.data.InstalledGame
 import com.tachibanalabs.accela.data.ports.PortApk
+import com.tachibanalabs.accela.data.ports.PortArt
 import com.tachibanalabs.accela.data.ports.PortGame
 import com.tachibanalabs.accela.data.ports.PortHandover
 import com.tachibanalabs.accela.data.ports.PortLine
@@ -24,6 +25,7 @@ import com.tachibanalabs.accela.ui.state.PortStep
 import com.tachibanalabs.accela.ui.state.PortWork
 import com.tachibanalabs.accela.ui.state.PortsUiState
 import com.tachibanalabs.accela.ui.state.RunnersUiState
+import com.tachibanalabs.accela.ui.state.SearchState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -92,9 +94,55 @@ class PortScreensTest {
     @Test
     fun `the Android filter keeps only games that have a version`() {
         val base = state(folder)
-        val all = base.copy(hubcap = base.hubcap.copy(results = listOf(HubcapResult("10", "Game", "", ""), HubcapResult("11", "Other", "", ""))))
+        val all = base.copy(hubcap = base.hubcap.copy(searchState = SearchState.SUCCESS, results = listOf(HubcapResult("10", "Game", "", ""), HubcapResult("11", "Other", "", ""))))
         assertEquals(2, all.searchResults().size)
         assertEquals(listOf("10"), all.copy(ports = all.ports.copy(searchAndroid = true)).searchResults().map { it.appId })
+    }
+
+    private val zelda = version("a/zelda", PortNeed.OWN, take = null, copy = "n64", downloads = 9)
+
+    private fun searching(vararg results: HubcapResult, asked: String = "gam", answer: SearchState = SearchState.SUCCESS, android: Boolean = true): AppUiState {
+        val base = state(folder)
+        val games = mapOf(
+            "10" to PortGame("10", "Game", listOf(folder)),
+            "20" to PortGame("20", "Gambit", listOf(switch)),
+            "x-game-boy" to PortGame("x-game-boy", "My Game", listOf(zelda), PortArt(cover = "https://x/c.png")),
+            "x-other" to PortGame("x-other", "Other", listOf(zelda)),
+        )
+        return base.copy(
+            hubcap = base.hubcap.copy(results = results.toList(), searchState = answer, lastSearchedQuery = asked),
+            ports = base.ports.copy(games = games, searchAndroid = android),
+        )
+    }
+
+    @Test
+    fun `Android lists the games that are not on Steam too`() {
+        val found = searching(HubcapResult("10", "Game", "", ""), HubcapResult("11", "Gamma", "", "")).searchResults()
+        assertEquals("closest name first", listOf("10", "20", "x-game-boy"), found.map { it.appId })
+        assertEquals("with its own picture", "https://x/c.png", found.last().headerUrl)
+        assertEquals("PC stays as it was", listOf("11"), searching(HubcapResult("11", "Gamma", "", ""), android = false).searchResults().map { it.appId })
+        assertEquals("before anyone searched", emptyList<String>(), searching(asked = "", answer = SearchState.IDLE).searchResults().map { it.appId })
+    }
+
+    @Test
+    fun `those games are there even when Hubcap is not`() {
+        for (answer in listOf(SearchState.LOADING, SearchState.ERROR)) {
+            val old = searching(HubcapResult("10", "Game", "", ""), answer = answer).searchResults().map { it.appId }
+            assertEquals("the files of a Steam game come from Hubcap", listOf("20", "x-game-boy"), old)
+        }
+    }
+
+    @Test
+    fun `the PC side says how many games only Android has`() {
+        assertEquals(1, searching(android = false).onlyOnAndroid())
+        assertEquals(0, searching().onlyOnAndroid())
+    }
+
+    @Test
+    fun `a game that is not on Steam has no PC side`() {
+        val view = searching(android = false).portOf("x-other", fromSearch = true)!!
+        assertTrue(view.android && view.only)
+        assertFalse(state(folder).view(folder).only)
     }
 
     @Test
@@ -179,6 +227,7 @@ class PortScreensTest {
     @Test
     fun `texts say what to do in plain words`() {
         assertEquals("You need your own Nintendo Switch ROM. ACCELA doesn't have it.", PortCopy.notice(switch))
+        assertEquals("You need your own Nintendo 64 ROM. ACCELA doesn't have it. It asks for: US, .z64.", PortCopy.notice(zelda.copy(wants = PortLine("US, .z64", "americana, .z64"))))
         assertNull(PortCopy.notice(folder))
         val ready = state(folder, copies = listOf(copy())) { it.copy(installed = installed(folder)) }.view(folder)
         assertEquals("The first time, it asks where the game is. Choose Games › ACCELA › Game.", PortCopy.caption(ready))
@@ -189,6 +238,19 @@ class PortScreensTest {
         AppText.setLanguageForTest(AppLanguage.PT_BR)
         assertEquals("1,5 mil", PortCopy.count(1_500L))
         assertEquals("Você precisa da sua própria ROM de Nintendo Switch. O ACCELA não tem.", PortCopy.notice(switch))
+    }
+
+    @Test
+    fun `a version that needs one more thing says which one`() {
+        val mod = folder.copy(also = PortLine("You also need the mod.", "Você também precisa do mod."))
+        assertEquals("You also need the mod.", PortCopy.notice(mod))
+        assertEquals("the files still come from ACCELA", "Windows version", PortCopy.needs(mod))
+        val ready = state(mod, copies = listOf(copy())) { it.copy(installed = installed(mod)) }.view(mod)
+        assertEquals("The first time, it asks where the game is. Choose Games › ACCELA › Game. You also need the mod.", PortCopy.caption(ready))
+        assertEquals("its page is one tap away", FocusSide.PAGE, FocusCtaPolicy.androidSide(state(mod).view(mod), FocusCta.DOWNLOAD))
+        assertEquals("one that just works is suggested first", linux, state(mod, linux).ports.best(listOf(mod, linux)))
+        AppText.setLanguageForTest(AppLanguage.PT_BR)
+        assertEquals("Você também precisa do mod.", PortCopy.notice(mod))
     }
 
     @Test

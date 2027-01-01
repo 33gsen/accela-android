@@ -72,7 +72,6 @@ data class AppSettings(
     val pureBlack: Boolean = true,
     /** `"accela"` | `"dynamic"` | `"sonic"` (espelha o `themeMode` da UI). */
     val themeMode: String = THEME_MODE_ACCELA,
-    val soundEnabled: Boolean = true,
     val notificationsEnabled: Boolean = true,
     val sonicUnlocked: Boolean = false,
     /** "Não mostrar de novo" do diálogo instrutivo do GameNative. */
@@ -85,8 +84,6 @@ data class AppSettings(
     val reduceDynamicBlur: Boolean = false,
     /** Dados da comunidade (EmuReady): desligado = nenhuma requisição. Default ligado. */
     val communityEnabled: Boolean = true,
-    /** Procura uma versão nova do ACCELA ao abrir o app (no máx. 1×/dia). Default ligado. */
-    val autoCheckUpdates: Boolean = true,
     /** Uma notificação discreta por versão nova. Default ligado. */
     val notifyUpdates: Boolean = true,
 ) {
@@ -106,10 +103,10 @@ data class AppSettings(
             "runSteamless=$runSteamless, autoSkipSingleChoice=$autoSkipSingleChoice, " +
             "dynamicColor=$dynamicColor, themeMode=$themeMode, accentColor=$accentColor, gifEnabled=$gifEnabled, " +
             "secondScreenEnabled=$secondScreenEnabled, secondScreenMode=$secondScreenMode, showLogs=$showLogs, " +
-            "pureBlack=$pureBlack, soundEnabled=$soundEnabled, notificationsEnabled=$notificationsEnabled, " +
+            "pureBlack=$pureBlack, notificationsEnabled=$notificationsEnabled, " +
             "sonicUnlocked=$sonicUnlocked, gameNativeHintDismissed=$gameNativeHintDismissed, " +
             "recentSearches=$recentSearches, hapticsEnabled=$hapticsEnabled, reduceDynamicBlur=$reduceDynamicBlur, " +
-            "communityEnabled=$communityEnabled, autoCheckUpdates=$autoCheckUpdates, notifyUpdates=$notifyUpdates)"
+            "communityEnabled=$communityEnabled, notifyUpdates=$notifyUpdates)"
 
     companion object {
         val DEFAULT_DESTINATION: String get() = StoragePaths.defaultDestination()

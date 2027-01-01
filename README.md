@@ -33,9 +33,9 @@ Games aren't included. You search with your own Hubcap key or open a .zip you al
 
 Fans have ported some PC games to Android. These ports run as normal apps, without a PC runner, but most need the files of the original game. ACCELA downloads the game and the port together, prepares the files and hands the app to Android's installer.
 
-The list has 143 games, including Balatro, Celeste, Fallout, Half-Life, Hollow Knight, RimWorld, Slay the Spire and Stardew Valley. In the search results, a small robot marks the games that have a port, and switching from PC to Android shows only those. When a game has more than one port, ACCELA shows how they differ and which one suits your device best.
+The list has more than 1,100 games. About 390 of them are PC games from Steam, including Balatro, Celeste, Fallout, Half-Life, Hollow Knight, RimWorld, Slay the Spire and Stardew Valley. The rest aren't on Steam. In the search results, a small robot marks the games that have a port, and switching from PC to Android shows only those. When a game has more than one port, ACCELA shows how they differ and which one suits your device best.
 
-Some ports need a console ROM, a GOG copy or a Steam account that owns the game. ACCELA can't provide those, and the game's page says so before you download.
+Some ports need a console ROM, a GOG copy, an older edition or a Steam account that owns the game. ACCELA can't provide those, and the game's page says so before you download.
 
 Each port belongs to its own project and is downloaded from that project's GitHub releases.
 
@@ -56,7 +56,8 @@ You need Android 8 or newer on an arm64 device. ACCELA is tested on a Galaxy S25
 - Search and downloads need your own Hubcap key (Settings → Account). Local `.zip` files work without it.
 - ACCELA isn't a store. You are responsible for what you download.
 - Android versions are separate apps by other developers. ACCELA checks each app's signature before installing it, but it doesn't review the app itself. Report problems inside the game to its project.
-- GameNative, GameHub and DroidDeck are optional, and ACCELA uses whichever you have installed. With the Play Store GameHub it can only open the app, not start a game in it.
+- To play PC games you need an app that runs them. We recommend GameNative. GameHub also works, but ACCELA can only open the Play Store version, not start a game in it. DroidDeck is experimental: it only works for games that run there as custom games.
+- Updates are required. When a new version is out, ACCELA asks you to install it before you continue. You can still get in without a connection, while a game is downloading or if the update fails.
 - Games can take several GB. You can pick an SD card as the games folder in Settings.
 - To add ACCELA to Obtainium by hand, choose **Add App** and paste `https://github.com/33gsen/accela-android`.
 - Each release has a [SHA256SUMS](https://github.com/33gsen/accela-android/releases/latest/download/SHA256SUMS) file. Past changes are in the [changelog](CHANGELOG.md).
@@ -71,7 +72,7 @@ The game page shows compatibility reports from [EmuReady](https://www.emuready.c
 
 - Only runners for PC games are shown. Reports for your exact device come first, then reports for its chip.
 - A report has the author's notes, verdict, resolution, driver, votes and date, plus FPS when the author entered it.
-- You can view and copy the configuration in a GameNative report. With a registered game and GameNative 1.3.0 or newer, "Open with this config" sends it to GameNative for one run. It may ignore some settings.
+- You can view and copy the configuration in a GameNative report. ACCELA can also save it as a file and show you how to import it in GameNative.
 
 Reports and configurations are © their authors. Data by EmuReady (GPL-3.0-or-later).
 

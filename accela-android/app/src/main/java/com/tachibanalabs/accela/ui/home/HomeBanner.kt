@@ -56,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -117,12 +118,17 @@ import com.tachibanalabs.accela.ui.state.formatBytes
 import com.tachibanalabs.accela.ui.theme.LocalAccelaColors
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Enough pages to never reach an end by hand. */
 private const val LAPS = 200
 private const val GAME_MS = 7_000L
-private const val LAIN_MS = 6_000L
+private const val LAIN_MS = 3_000L
 
 /** Where things are on the banner (JVM-tested): Lain is the first page, the games come round after her. */
 internal object BannerMath {
@@ -130,6 +136,13 @@ internal object BannerMath {
 
     /** Which of the [games] is on a [page] after the first. */
     fun gameAt(page: Int, games: Int): Int = (page - 1).mod(games)
+
+    /** How long the banner stays on a [page] by itself. With a single game it goes to it and stays there. */
+    fun stays(page: Int, games: Int): Long = when {
+        page == 0 -> LAIN_MS
+        games > 1 -> GAME_MS
+        else -> Long.MAX_VALUE
+    }
 
     /** 0 = on Lain, 1 = on a game. */
     fun travel(position: Float): Float = position.coerceIn(0f, 1f)
@@ -195,11 +208,25 @@ internal fun HomeBanner(
         delay(900)
         GameMediaRepository.load(picks[BannerMath.gameAt(pager.settledPage, picks.size)].game.appId)
     }
-    LaunchedEffect(pager.settledPage, visible, inSight, reduced, names, open, choosing) {
-        val onLain = pager.settledPage == 0
-        if (!visible || !inSight || reduced || open || choosing || picks.size < (if (onLain) 1 else 2)) return@LaunchedEffect
-        delay(if (onLain) LAIN_MS else GAME_MS)
-        if (!pager.isScrollInProgress) pager.animateScrollToPage(pager.settledPage + 1, animationSpec = tween(780, easing = FastOutSlowInEasing))
+    LaunchedEffect(visible, inSight, reduced, names, open, choosing) {
+        if (!visible || !inSight || reduced || open || choosing || picks.isEmpty()) return@LaunchedEffect
+        while (true) {
+            val page = pager.settledPage
+            val moved = withTimeoutOrNull(BannerMath.stays(page, picks.size)) {
+                snapshotFlow { pager.isScrollInProgress || pager.settledPage != page }.first { it }
+            }
+            if (moved != null) {
+                // Somebody is turning the page by hand: the time starts again where it stops.
+                snapshotFlow { pager.isScrollInProgress }.first { !it }
+                continue
+            }
+            try {
+                pager.animateScrollToPage(page + 1, animationSpec = tween(780, easing = FastOutSlowInEasing))
+            } catch (touched: CancellationException) {
+                // A finger on the way takes over the page and the turn ends there: it is tried again, not given up.
+                currentCoroutineContext().ensureActive()
+            }
+        }
     }
     val onGames by remember(pager) { derivedStateOf { pager.position >= 1f } }
     val places = remember { BannerPlaces() }

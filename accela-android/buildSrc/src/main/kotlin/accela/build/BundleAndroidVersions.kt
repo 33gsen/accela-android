@@ -11,9 +11,10 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 
 /**
- * Bundles the list of games with an Android version (from recomps/recomps.json) as
- * assets/android-versions.json. The app reads a newer one from the network; this is what it knows
- * on the first run and without a connection, so no variant builds without it.
+ * Bundles the lists of games with an Android version as assets: recomps/recomps.json (games on Steam) as
+ * android-versions.json and recomps/others.json (the rest) as android-versions-others.json. The app reads
+ * newer ones from the network; this is what it knows on the first run and without a connection, so no
+ * variant builds without them.
  */
 abstract class BundleAndroidVersions : DefaultTask() {
     /** Declared as files, which Gradle accepts when missing: [bundle] explains it better. */
@@ -21,17 +22,23 @@ abstract class BundleAndroidVersions : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val list: RegularFileProperty
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val others: RegularFileProperty
+
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
     @TaskAction
     fun bundle() {
-        val source = list.get().asFile
-        if (!source.isFile || source.length() == 0L) {
-            throw GradleException("The list of Android versions is missing: $source\nMake it with recomps/update.py.")
-        }
         val out = outputDir.get().asFile
         out.deleteRecursively()
-        source.copyTo(out.resolve("android-versions.json"))
+        for ((source, name) in listOf(list to "android-versions.json", others to "android-versions-others.json")) {
+            val file = source.get().asFile
+            if (!file.isFile || file.length() == 0L) {
+                throw GradleException("A list of Android versions is missing: $file\nMake it with recomps/update.py.")
+            }
+            file.copyTo(out.resolve(name))
+        }
     }
 }

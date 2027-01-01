@@ -2,13 +2,18 @@ package com.tachibanalabs.accela.ui.ports
 
 import com.tachibanalabs.accela.ui.state.HubcapResult
 import com.tachibanalabs.accela.data.GameSystem
+import com.tachibanalabs.accela.data.ports.PortGame
 import com.tachibanalabs.accela.data.ports.PortNeed
+import com.tachibanalabs.accela.data.ports.PortSearch
 import com.tachibanalabs.accela.data.ports.PortVersion
+import com.tachibanalabs.accela.data.steamHeaderUrl
 import com.tachibanalabs.accela.ui.state.AppUiState
 import com.tachibanalabs.accela.ui.state.PortFailure
 import com.tachibanalabs.accela.ui.state.PortKey
 import com.tachibanalabs.accela.ui.state.PortStep
 import com.tachibanalabs.accela.ui.state.PortsUiState
+import com.tachibanalabs.accela.ui.state.SearchSort
+import com.tachibanalabs.accela.ui.state.SearchState
 
 /** One Android version of a game, as the screens show it. */
 data class PortView(
@@ -18,6 +23,8 @@ data class PortView(
     val count: Int = 1,
     /** The page is on the Android side; false = on the PC one. */
     val android: Boolean = true,
+    /** The game has no PC version in ACCELA: nothing to switch to. */
+    val only: Boolean = false,
     val step: PortStep = PortStep.Get(content = false, app = true),
     val failure: PortFailure? = null,
     /** Everything the step has to download; null while the size of the game is unknown. */
@@ -43,19 +50,21 @@ fun AppUiState.portOf(appId: String?, fromSearch: Boolean): PortView? {
 fun AppUiState.portsOf(appId: String): List<PortView> = ports.game(appId)?.versions.orEmpty().map { port(appId, it) }
 
 fun AppUiState.port(appId: String, version: PortVersion): PortView {
-    val versions = ports.game(appId)?.versions.orEmpty()
+    val game = ports.game(appId)
+    val versions = game?.versions.orEmpty()
     val step = ports.step(appId, version, library)
     val key = PortKey(appId, version.repo)
-    val game = if (step is PortStep.Get && step.content) ports.gameBytes[appId to version.system] else 0L
+    val files = if (step is PortStep.Get && step.content) ports.gameBytes[appId to version.system] else 0L
     val app = if (step is PortStep.Get && step.app && version.apk.url !in ports.fetched) version.apk.size else 0L
     val several = versions.size > 1
     return PortView(
         appId = appId,
         version = version,
+        only = game?.onlyAndroid == true,
         count = versions.size,
         step = step,
         failure = ports.failures[key],
-        bytes = game?.plus(app)?.takeIf { it > 0L },
+        bytes = files?.plus(app)?.takeIf { it > 0L },
         folder = PortsUiState.content(appId, version, library)?.path,
         outdated = ports.has(version) && ports.installed[version.packageName]?.outdated == true,
         best = several && ports.best(versions) == version,
@@ -63,9 +72,43 @@ fun AppUiState.port(appId: String, version: PortVersion): PortView {
     )
 }
 
-/** Search as it is listed: with "Android" on, only the games that have an Android version. */
-fun AppUiState.searchResults(): List<HubcapResult> =
-    if (ports.searchAndroid) hubcap.results.filter { it.appId in ports.games } else hubcap.results
+/**
+ * Search as it is listed: with "Android" on, the games that have an Android version. Those ACCELA has no PC
+ * files for are found in its own list, so they are there even while Hubcap doesn't answer.
+ */
+fun AppUiState.searchResults(): List<HubcapResult> {
+    if (!ports.searchAndroid) return hubcap.results
+    val asked = PortSearch.words(hubcap.lastSearchedQuery)
+    // While a new search runs, what Hubcap said belongs to the one before.
+    val answered = if (hubcap.searchState == SearchState.SUCCESS) hubcap.results.filter { it.appId in ports.games } else emptyList()
+    val seen = answered.mapTo(HashSet()) { it.appId }
+    val own = ownMatches(asked).filter { it.appId !in seen }
+    val all = answered + own.map(PortGame::asResult)
+    if (hubcap.sort == SearchSort.ALPHABETICAL) return all.sortedBy { it.name.lowercase() }
+    // Hubcap may know a game by other words: it counts as a loose match.
+    return all.sortedBy { ports.games[it.appId]?.let { game -> PortSearch.rank(game.words, asked) } ?: 2 }
+}
+
+/** Games of the list that can be had without Hubcap, closest name first, then the most downloaded. */
+private fun AppUiState.ownMatches(asked: List<String>): List<PortGame> {
+    if (hubcap.searchState == SearchState.IDLE || asked.isEmpty()) return emptyList()
+    return ports.games.values
+        .filter { game -> game.onlyAndroid || game.versions.any { it.need != PortNeed.GAME } }
+        .mapNotNull { game -> PortSearch.rank(game.words, asked)?.let { game to it } }
+        .sortedWith(compareBy({ it.second }, { (game, _) -> -game.versions.sumOf { it.downloads } }))
+        .map { it.first }
+}
+
+/** How many games only the Android side of this search has: the PC one says so. */
+fun AppUiState.onlyOnAndroid(): Int =
+    if (ports.searchAndroid) 0 else ownMatches(PortSearch.words(hubcap.lastSearchedQuery)).count { it.onlyAndroid }
+
+private fun PortGame.asResult() = HubcapResult(
+    appId = appId,
+    name = name,
+    sizeLabel = "",
+    headerUrl = if (onlyAndroid) art?.let { it.wide ?: it.photos.firstOrNull() ?: it.cover }.orEmpty() else steamHeaderUrl(appId),
+)
 
 /**
  * Android version that opens the copy in [path]: when that is what the copy is for, or when its app is

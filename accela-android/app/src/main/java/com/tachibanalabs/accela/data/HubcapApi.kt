@@ -1,7 +1,14 @@
 package com.tachibanalabs.accela.data
 
 import com.tachibanalabs.accela.network.AccelaHttp
+import com.tachibanalabs.accela.network.SiteRoute
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -22,6 +29,7 @@ import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -39,6 +47,7 @@ import kotlin.coroutines.resumeWithException
  * permite ligar o cliente ao [SettingsStore], e [sessionProvider] injeta User-Agent + cookies
  * (`cf_clearance`) capturados do WebView de verificação.
  *
+ * @param route outro caminho até o site, para redes que o bloqueiam; null = só o normal.
  * @param client cliente base (pool/dispatcher compartilhados); timeouts derivados por uso.
  * @param baseUrl URL base configurável (testes usam um servidor local).
  * @param userAgent User-Agent padrão; sobrescrito pelo `userAgent` de [HubcapSession], se houver.
@@ -54,24 +63,109 @@ class HubcapApi(
     healthTimeoutSeconds: Long = 5L,
     requestTimeoutSeconds: Long = 15L,
     downloadReadTimeoutSeconds: Long = 60L,
+    private val route: SiteRoute? = null,
 ) {
     private val base: HttpUrl = normalizeBaseUrl(baseUrl)
 
-    private val healthClient: OkHttpClient =
-        client.newBuilder().callTimeout(healthTimeoutSeconds, TimeUnit.SECONDS).build()
+    /** The usual way and the other one, for what never got to the site. */
+    private inner class Ways(usual: OkHttpClient) {
+        val usual: OkHttpClient = if (route == null) usual else usual.newBuilder()
+            .addNetworkInterceptor { chain ->
+                // Connected, with nothing sent yet.
+                chain.request().tag(Try::class.java)?.reached()
+                chain.proceed(chain.request())
+            }.build()
+        val hidden: OkHttpClient by lazy { route!!.over(this.usual) }
+    }
 
-    private val jsonClient: OkHttpClient =
-        client.newBuilder().callTimeout(requestTimeoutSeconds, TimeUnit.SECONDS).build()
+    /** One of the two ways being tried. Only the one that gets to the site first asks it: it is never asked twice. */
+    private class Try(private val there: AtomicReference<Try?>) {
+        fun reached() {
+            if (!there.compareAndSet(null, this) && there.get() !== this) throw IOException("the other way got there first")
+        }
+
+        val isThere: Boolean get() = there.get() === this
+        fun leave() = there.compareAndSet(this, null)
+    }
+
+    /** How one way ended. [settled] = the site answered, good or bad, and that is the answer. */
+    private class Ending<T>(val answer: Result<T>, val settled: Boolean)
+
+    /**
+     * Sends [request] the usual way. The other one only comes in when that one fails before getting to the site,
+     * or is taking too long to, and then goes beside it: a slow connection keeps all the time it always had.
+     */
+    private suspend fun <T> send(ways: Ways, request: Request, by: suspend (OkHttpClient, Request) -> T): T {
+        if (route == null) return by(ways.usual, request)
+        val there = AtomicReference<Try?>(null)
+        val hiddenFirst = route.first
+
+        suspend fun go(hidden: Boolean): Ending<T> {
+            val mine = Try(there)
+            return try {
+                val answer = by(if (hidden) ways.hidden else ways.usual, request.newBuilder().tag(Try::class.java, mine).build())
+                route.worked(hidden)
+                Ending(Result.success(answer), settled = true)
+            } catch (e: HubcapException) {
+                // The site wants to check who is there: the usual way may not be asked that.
+                if (hidden && hiddenFirst && e is HubcapException.CloudflareChallenge) mine.leave()
+                if (mine.isThere) route.worked(hidden)
+                Ending(Result.failure(e), settled = mine.isThere)
+            }
+        }
+
+        suspend fun goHidden(): Ending<T>? {
+            if (!route.ready()) return null
+            val one = go(hidden = true)
+            val e = one.answer.exceptionOrNull()
+            if (one.settled || e !is HubcapException.Network || e.isTimeout || there.get() != null) return one
+            // Refused at once: the site may have changed its key or address since.
+            route.forget()
+            return if (route.ready()) go(hidden = true) else one
+        }
+
+        return coroutineScope {
+            val usual = async(start = CoroutineStart.LAZY) { go(hidden = false) }
+            val hidden = async(start = CoroutineStart.LAZY) { goHidden() }
+            val (one, other) = if (hiddenFirst) hidden to usual else usual to hidden
+            one.start()
+            var end = withTimeoutOrNull(if (route.expected) SHORT_START_MS else HEAD_START_MS) { one.await() }
+            if (end == null && there.get() != null) end = one.await()
+            if (end?.settled != true) {
+                other.start()
+                end = select {
+                    one.onAwait { it }
+                    other.onAwait { it }
+                }
+                if (end?.settled != true) end = listOf(one.await(), other.await()).firstOrNull { it?.settled == true }
+            }
+            if (end == null) {
+                // Neither got there. What the usual way said is what describes the connection.
+                end = hidden.await()?.takeIf { it.answer.exceptionOrNull() is HubcapException.CloudflareChallenge } ?: usual.await()
+            }
+            coroutineContext.cancelChildren()
+            end.answer.getOrThrow()
+        }
+    }
+
+    private val healthClient = Ways(
+        client.newBuilder().callTimeout(healthTimeoutSeconds, TimeUnit.SECONDS).build(),
+    )
+
+    private val jsonClient = Ways(
+        client.newBuilder().callTimeout(requestTimeoutSeconds, TimeUnit.SECONDS).build(),
+    )
 
     /**
      * Download do zip: sem `callTimeout` total (manifests grandes), com `readTimeout` próprio.
      * O cancelamento da corrotina cancela a chamada OkHttp e apaga o `.part`.
      */
-    private val downloadClient: OkHttpClient =
+    private val downloadClient = Ways(
         client.newBuilder()
             .callTimeout(0, TimeUnit.SECONDS)
             .readTimeout(downloadReadTimeoutSeconds, TimeUnit.SECONDS)
-            .build()
+            .build(),
+    )
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -193,12 +287,13 @@ class HubcapApi(
 
         val target = destFile.absoluteFile
         val parent = target.parentFile
-        val part = File(parent, "${target.name}.part")
 
         // `enqueue` + `suspendCancellableCoroutine`: cancelar a corrotina cancela a Call OkHttp
         // na hora (o `call.execute()` bloqueado só seria interrompido no fim da resposta).
-        return suspendCancellableCoroutine { cont ->
-            val call = downloadClient.newCall(request)
+        return send(downloadClient, request) { http, asked -> suspendCancellableCoroutine { cont ->
+            // Two ways may be trying at once: each has its own file.
+            val part = File(parent, if (http === downloadClient.usual) "${target.name}.part" else "${target.name}.2.part")
+            val call = http.newCall(asked)
             cont.invokeOnCancellation {
                 runCatching { call.cancel() }
                 runCatching { part.delete() }
@@ -280,7 +375,7 @@ class HubcapApi(
                     }
                 }
             })
-        }
+        } }
     }
 
     // ---- Request/URL --------------------------------------------------------------------------
@@ -312,7 +407,9 @@ class HubcapApi(
 
     // ---- Execução JSON ------------------------------------------------------------------------
 
-    private suspend fun executeJson(request: Request, client: OkHttpClient): JsonElement =
+    private suspend fun executeJson(request: Request, ways: Ways): JsonElement = send(ways, request, ::executeJson)
+
+    private suspend fun executeJson(client: OkHttpClient, request: Request): JsonElement =
         suspendCancellableCoroutine { cont ->
             val call = client.newCall(request)
             cont.invokeOnCancellation { runCatching { call.cancel() } }
@@ -614,6 +711,11 @@ class HubcapApi(
 
     companion object {
         const val DEFAULT_MAX_SEARCH_PAGES: Int = 50
+        /** A network that swallows the connection must not use up the whole wait. */
+
+        /** How long one way is alone before the other one goes beside it; less where the usual one is known not to work. */
+        private const val HEAD_START_MS = 4_000L
+        private const val SHORT_START_MS = 1_000L
         const val PEEK_LIMIT: Long = 8 * 1024
         private const val PROGRESS_EMIT_INTERVAL_NANOS: Long = 80_000_000L // ~12 updates/s
 

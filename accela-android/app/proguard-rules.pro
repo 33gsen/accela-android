@@ -5,6 +5,11 @@
 -dontobfuscate
 -keepattributes SourceFile,LineNumberTable
 
+# The app's TLS finds this method by name to know whether the site's name has to be hidden.
+-keepclassmembers class com.tachibanalabs.accela.network.HidingTrustManager {
+    public *** getNetworkSecurityPolicy();
+}
+
 # Optional TLS providers OkHttp looks for and Android doesn't have.
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**

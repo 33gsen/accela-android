@@ -27,7 +27,8 @@ internal data class UpdateMomentView(
     val status: String?,
     /** No APK that ACCELA can verify: the main button opens the release page. */
     val githubOnly: Boolean,
-    val closeLabel: String,
+    /** Null when it can't be closed: the update is what there is to do. */
+    val closeLabel: String?,
 )
 
 /** Null when there is no newer version to talk about. */
@@ -62,9 +63,15 @@ internal fun updateMomentView(
             problem = flow.tone == AppUpdateTone.PROBLEM,
         ),
         flow = flow,
-        status = flow.body.takeIf { it.isNotEmpty() && !(waiting && info.installable) },
+        status = if (waiting && !ui.canPutOff(gameJobRunning)) tr("Update to keep using ACCELA.", "Atualize para continuar usando o ACCELA.")
+        else flow.body.takeIf { it.isNotEmpty() && !(waiting && info.installable) },
         githubOnly = waiting && !info.installable,
-        closeLabel = if (working) tr("Hide", "Ocultar") else tr("Later", "Depois"),
+        closeLabel = when {
+            !ui.canPutOff(gameJobRunning) -> null
+            working -> tr("Hide", "Ocultar")
+            ui.phase is AppUpdatePhase.Failed -> tr("Not now", "Agora não")
+            else -> tr("Later", "Depois")
+        },
     )
 }
 

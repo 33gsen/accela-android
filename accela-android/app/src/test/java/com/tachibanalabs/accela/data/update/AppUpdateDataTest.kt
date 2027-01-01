@@ -86,16 +86,15 @@ class AppUpdateDataTest {
     }
 
     @Test
-    fun `automatic check runs once a day and not after every failure`() {
-        val day = AppUpdatePolicy.CHECK_TTL_MS
-        val now = 10 * day
-        fun due(enabled: Boolean = true, online: Boolean = true, checked: Long = 0L, tried: Long? = null) =
-            AppUpdatePolicy.shouldAutoCheck(enabled, online, checked, tried, now)
+    fun `automatic check runs every few hours and not after every failure`() {
+        val wait = AppUpdatePolicy.CHECK_TTL_MS
+        val now = 10 * wait
+        fun due(online: Boolean = true, checked: Long = 0L, tried: Long? = null) =
+            AppUpdatePolicy.shouldAutoCheck(online, checked, tried, now)
         assertTrue(due())
-        assertFalse(due(enabled = false))
         assertFalse(due(online = false))
-        assertFalse(due(checked = now - day + 1))
-        assertTrue(due(checked = now - day))
+        assertFalse(due(checked = now - wait + 1))
+        assertTrue(due(checked = now - wait))
         assertTrue("clock moved back", due(checked = now + 5))
         assertFalse(due(tried = now - 60_000))
         assertTrue(due(tried = now - AppUpdatePolicy.RETRY_MS))
@@ -115,16 +114,19 @@ class AppUpdateDataTest {
     }
 
     @Test
-    fun `an update opens by itself once per release`() {
+    fun `an update ACCELA can install always opens, one from GitHub only once`() {
         val info = UpdateInfo(versionName = "1.6.1", tag = "v1.6.1")
-        fun offer(asked: Boolean = false, autoCheck: Boolean = true, dismissed: String? = null, newer: Boolean = true, latest: UpdateInfo? = info) =
-            AppUpdatePolicy.shouldOffer(asked, autoCheck, latest, dismissed, newer)
+        val ready = info.copy(versionCode = 17, apkUrl = "https://x/a.apk", sha256 = "a".repeat(64), size = 1_000)
+        assertTrue(ready.installable && !info.installable)
+        fun offer(asked: Boolean = false, dismissed: String? = null, newer: Boolean = true, latest: UpdateInfo? = info) =
+            AppUpdatePolicy.shouldOffer(asked, latest, dismissed, newer)
+        assertTrue(offer(latest = ready))
+        assertTrue("closed before", offer(latest = ready, dismissed = "v1.6.1"))
         assertTrue(offer())
         assertFalse("closed once", offer(dismissed = "v1.6.1"))
         assertTrue("another release", offer(dismissed = "v1.6.0"))
-        assertFalse("automatic check off", offer(autoCheck = false))
-        assertTrue("asked for it", offer(asked = true, autoCheck = false, dismissed = "v1.6.1"))
-        assertFalse(offer(asked = true, newer = false))
+        assertTrue("asked for it", offer(asked = true, dismissed = "v1.6.1"))
+        assertFalse(offer(asked = true, newer = false, latest = ready))
         assertFalse(offer(asked = true, latest = null))
     }
 

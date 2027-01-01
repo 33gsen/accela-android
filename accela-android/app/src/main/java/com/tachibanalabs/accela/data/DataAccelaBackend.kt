@@ -2,6 +2,7 @@ package com.tachibanalabs.accela.data
 
 import android.content.Context
 import android.os.Environment
+import com.tachibanalabs.accela.network.HiddenRoute
 import com.tachibanalabs.accela.ui.i18n.Phrase
 import com.tachibanalabs.accela.ui.state.AccelaBackend
 import com.tachibanalabs.accela.ui.state.AppSettings as UiAppSettings
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.File
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -63,6 +65,7 @@ class DataAccelaBackend(
         // depois de um restart do app (capture() lê os cookies do WebView e faz flush).
         sessionProvider = webSession.sessionProvider(),
         apiKeyProvider = { store.settings.value.hubcapApiKey },
+        route = HiddenRoute(HUBCAP_BASE_URL.toHttpUrl().host, RouteMemory(context)),
     ),
     private val manifestsDir: File = File(context.applicationContext.filesDir, "hubcap_manifests"),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
@@ -290,7 +293,6 @@ fun AppSettings.toUiAppSettings(): UiAppSettings = UiAppSettings(
     secondScreenEnabled = secondScreenEnabled,
     secondScreenMode = secondScreenMode.name,
     showLogs = showLogs,
-    soundEnabled = soundEnabled,
     notificationsEnabled = notificationsEnabled,
     sonicUnlocked = sonicUnlocked,
     gameNativeHintDismissed = gameNativeHintDismissed,
@@ -298,7 +300,6 @@ fun AppSettings.toUiAppSettings(): UiAppSettings = UiAppSettings(
     hapticsEnabled = hapticsEnabled,
     reduceDynamicBlur = reduceDynamicBlur,
     communityEnabled = communityEnabled,
-    autoCheckUpdates = autoCheckUpdates,
     notifyUpdates = notifyUpdates,
 )
 
@@ -319,7 +320,6 @@ fun UiAppSettings.toDataAppSettings(): AppSettings {
         showLogs = showLogs,
         pureBlack = pureBlack,
         themeMode = theme,
-        soundEnabled = soundEnabled,
         notificationsEnabled = notificationsEnabled,
         sonicUnlocked = sonicUnlocked,
         gameNativeHintDismissed = gameNativeHintDismissed,
@@ -327,7 +327,6 @@ fun UiAppSettings.toDataAppSettings(): AppSettings {
         hapticsEnabled = hapticsEnabled,
         reduceDynamicBlur = reduceDynamicBlur,
         communityEnabled = communityEnabled,
-        autoCheckUpdates = autoCheckUpdates,
         notifyUpdates = notifyUpdates,
     )
 }

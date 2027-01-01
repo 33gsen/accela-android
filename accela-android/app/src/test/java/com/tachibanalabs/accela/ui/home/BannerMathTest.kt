@@ -1,6 +1,7 @@
 package com.tachibanalabs.accela.ui.home
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BannerMathTest {
@@ -11,6 +12,14 @@ class BannerMathTest {
     fun `the first game comes right after Lain and the round starts again after the last`() {
         assertEquals(listOf(0, 1, 2, 0), (1..4).map { BannerMath.gameAt(it, 3) })
         assertEquals(2, BannerMath.gameAt(BannerMath.pages(3) - 1, 3))
+    }
+
+    @Test
+    fun `the banner leaves every page by itself, except when there is nowhere to go`() {
+        assertEquals(3_000L, BannerMath.stays(0, 3))
+        assertEquals("one game: it still leaves Lain", 3_000L, BannerMath.stays(0, 1))
+        assertTrue(BannerMath.stays(4, 3) < 60_000L)
+        assertEquals(Long.MAX_VALUE, BannerMath.stays(1, 1))
     }
 
     @Test

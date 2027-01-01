@@ -92,8 +92,6 @@ interface SettingsRepository {
 
     suspend fun setPureBlack(enabled: Boolean): AppSettings = update { it.copy(pureBlack = enabled) }
 
-    suspend fun setSoundEnabled(enabled: Boolean): AppSettings = update { it.copy(soundEnabled = enabled) }
-
     suspend fun setNotificationsEnabled(enabled: Boolean): AppSettings =
         update { it.copy(notificationsEnabled = enabled) }
 
@@ -199,7 +197,6 @@ class SettingsStore(
         val SECOND_SCREEN_MODE = stringPreferencesKey("second_screen_mode")
         val SHOW_LOGS = booleanPreferencesKey("show_logs")
         val PURE_BLACK = booleanPreferencesKey("pure_black")
-        val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val SONIC_UNLOCKED = booleanPreferencesKey("sonic_unlocked")
         val GN_HINT_DISMISSED = booleanPreferencesKey("gamenative_hint_dismissed")
@@ -207,7 +204,6 @@ class SettingsStore(
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         val REDUCE_DYNAMIC_BLUR = booleanPreferencesKey("reduce_dynamic_blur")
         val COMMUNITY_ENABLED = booleanPreferencesKey("community_enabled")
-        val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val NOTIFY_UPDATES = booleanPreferencesKey("notify_updates")
     }
 
@@ -242,7 +238,6 @@ class SettingsStore(
             showLogs = safeGet(Keys.SHOW_LOGS, defaults.showLogs),
             pureBlack = safeGet(Keys.PURE_BLACK, defaults.pureBlack),
             themeMode = themeMode,
-            soundEnabled = safeGet(Keys.SOUND_ENABLED, defaults.soundEnabled),
             notificationsEnabled = safeGet(Keys.NOTIFICATIONS_ENABLED, defaults.notificationsEnabled),
             sonicUnlocked = safeGet(Keys.SONIC_UNLOCKED, defaults.sonicUnlocked),
             gameNativeHintDismissed = safeGet(Keys.GN_HINT_DISMISSED, defaults.gameNativeHintDismissed),
@@ -250,7 +245,6 @@ class SettingsStore(
             hapticsEnabled = safeGet(Keys.HAPTICS_ENABLED, defaults.hapticsEnabled),
             reduceDynamicBlur = safeGet(Keys.REDUCE_DYNAMIC_BLUR, defaults.reduceDynamicBlur),
             communityEnabled = safeGet(Keys.COMMUNITY_ENABLED, defaults.communityEnabled),
-            autoCheckUpdates = safeGet(Keys.AUTO_CHECK_UPDATES, defaults.autoCheckUpdates),
             notifyUpdates = safeGet(Keys.NOTIFY_UPDATES, defaults.notifyUpdates),
         )
     }
@@ -269,7 +263,6 @@ class SettingsStore(
         this[Keys.SECOND_SCREEN_MODE] = s.secondScreenMode.storageValue
         this[Keys.SHOW_LOGS] = s.showLogs
         this[Keys.PURE_BLACK] = s.pureBlack
-        this[Keys.SOUND_ENABLED] = s.soundEnabled
         this[Keys.NOTIFICATIONS_ENABLED] = s.notificationsEnabled
         this[Keys.SONIC_UNLOCKED] = s.sonicUnlocked
         this[Keys.GN_HINT_DISMISSED] = s.gameNativeHintDismissed
@@ -277,7 +270,6 @@ class SettingsStore(
         this[Keys.HAPTICS_ENABLED] = s.hapticsEnabled
         this[Keys.REDUCE_DYNAMIC_BLUR] = s.reduceDynamicBlur
         this[Keys.COMMUNITY_ENABLED] = s.communityEnabled
-        this[Keys.AUTO_CHECK_UPDATES] = s.autoCheckUpdates
         this[Keys.NOTIFY_UPDATES] = s.notifyUpdates
     }
 

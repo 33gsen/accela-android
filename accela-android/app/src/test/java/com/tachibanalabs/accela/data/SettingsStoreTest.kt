@@ -66,7 +66,6 @@ class SettingsStoreTest {
         assertTrue(defaults.showLogs)
         assertTrue(defaults.pureBlack)
         assertEquals("accela", defaults.themeMode)
-        assertTrue(defaults.soundEnabled)
         assertTrue(defaults.notificationsEnabled)
         assertFalse(defaults.sonicUnlocked)
         assertFalse(defaults.gameNativeHintDismissed)
@@ -88,15 +87,14 @@ class SettingsStoreTest {
     }
 
     @Test
-    fun `update switches are on by default and persist`() = runBlocking {
+    fun `the update notice is on by default and persists`() = runBlocking {
         val store = newStore()
-        val first = store.await { true }
-        assertTrue(first.autoCheckUpdates && first.notifyUpdates)
-        store.update { it.copy(autoCheckUpdates = false, notifyUpdates = false) }
-        assertFalse(store.await { !it.autoCheckUpdates }.notifyUpdates)
-        assertFalse(store.saved().autoCheckUpdates)
+        assertTrue(store.await { true }.notifyUpdates)
+        store.update { it.copy(notifyUpdates = false) }
+        assertFalse(store.await { !it.notifyUpdates }.notifyUpdates)
+        assertFalse(store.saved().notifyUpdates)
         store.resetToDefaults()
-        assertTrue(store.await { it.autoCheckUpdates }.notifyUpdates)
+        assertTrue(store.await { it.notifyUpdates }.notifyUpdates)
     }
 
     @Test
@@ -135,7 +133,6 @@ class SettingsStoreTest {
                 secondScreenMode = SecondScreenMode.FIXED_LIBRARY,
                 showLogs = false,
                 pureBlack = false,
-                soundEnabled = true,
                 notificationsEnabled = false,
                 sonicUnlocked = true,
                 gameNativeHintDismissed = true,
@@ -152,7 +149,6 @@ class SettingsStoreTest {
         assertEquals(SecondScreenMode.FIXED_LIBRARY, saved.secondScreenMode)
         assertFalse(saved.showLogs)
         assertFalse(saved.pureBlack)
-        assertTrue(saved.soundEnabled)
         assertFalse(saved.notificationsEnabled)
         assertTrue(saved.sonicUnlocked)
         assertTrue(saved.gameNativeHintDismissed)

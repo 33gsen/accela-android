@@ -1,5 +1,7 @@
 package com.tachibanalabs.accela.data
 
+import com.tachibanalabs.accela.data.runner.GamePrograms
+import com.tachibanalabs.accela.service.PortFilesProvider
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.util.StorageVolumes
 import com.tachibanalabs.accela.util.startOnMainDisplay
@@ -98,14 +100,14 @@ interface GameNativeLauncher {
     /** Versão instalada (`1.4.2`), ou `null`. */
     fun installedVersion(): String?
 
-    /** O que falta para abrir [game] com uma configuração; `null` = pronto. */
+    /** O que falta para usar uma configuração em [game]; `null` = pronto. */
     fun configBlock(game: GameItem): ConfigLaunchBlock?
 
     /**
-     * Abre [game] com [configJson] só nesta execução ([GameNativeConfigLaunch]). Sem fallback para
-     * `gamenative://run`: ele não leva a configuração e abriria o jogo sem o que foi pedido.
+     * Deixa [configJson] pronto no seletor de arquivos, como [GameNativeConfigFile], e abre o
+     * GameNative: a pessoa usa o "Import config" do jogo. Bloqueia.
      */
-    fun launchWithConfig(game: GameItem, configJson: String): ConfigLaunchResult
+    fun offerConfig(game: GameItem, configJson: String): ConfigLaunchResult
 
     /** Copia o caminho da pasta do jogo para a área de transferência. */
     fun copyPath(game: GameItem): Boolean
@@ -305,27 +307,32 @@ class AndroidGameNativeLauncher(context: Context) : GameNativeLauncher {
     override fun installedVersion(): String? =
         runCatching { appContext.packageManager.getPackageInfo(GAMENATIVE_PACKAGE, 0).versionName }.getOrNull()
 
-    override fun configBlock(game: GameItem): ConfigLaunchBlock? = GameNativeConfigLaunch.block(
+    override fun configBlock(game: GameItem): ConfigLaunchBlock? = GameNativeConfigFile.block(
         inLibrary = true,
         installed = isInstalled(),
         versionName = installedVersion(),
         registered = registrationFor(game) != null,
     )
 
-    override fun launchWithConfig(game: GameItem, configJson: String): ConfigLaunchResult {
+    override fun offerConfig(game: GameItem, configJson: String): ConfigLaunchResult {
         when (configBlock(game)) {
             ConfigLaunchBlock.NOT_INSTALLED -> return ConfigLaunchResult.NotInstalled
             ConfigLaunchBlock.UNSUPPORTED_VERSION -> return ConfigLaunchResult.UnsupportedVersion
-            ConfigLaunchBlock.NOT_REGISTERED, ConfigLaunchBlock.NOT_IN_LIBRARY -> return ConfigLaunchResult.NotRegistered
-            null -> Unit
+            ConfigLaunchBlock.NOT_IN_LIBRARY -> return ConfigLaunchResult.Failed
+            ConfigLaunchBlock.NOT_REGISTERED, null -> Unit
         }
-        val registration = registrationFor(game) ?: return ConfigLaunchResult.NotRegistered
-        if (GameNativeConfigLaunch.keys(configJson) == null) return ConfigLaunchResult.Failed
-        val intent = Intent(GAMENATIVE_LAUNCH_ACTION).setPackage(GAMENATIVE_PACKAGE)
-        GameNativeConfigLaunch.extras(registration, configJson).forEach { (key, value) ->
-            if (value is Int) intent.putExtra(key, value) else intent.putExtra(key, value as String)
-        }
-        return if (appContext.startOnMainDisplay(intent)) ConfigLaunchResult.Opened else ConfigLaunchResult.Failed
+        // Só um jogo customizado roda desta pasta; os outros têm a própria cópia dentro do GameNative.
+        val source = registrationFor(game)?.source ?: "CUSTOM_GAME"
+        val program = if (source.equals("CUSTOM_GAME", ignoreCase = true)) GamePrograms.only(game.path) else null
+        val text = GameNativeConfigFile.build(configJson, program) ?: return ConfigLaunchResult.Failed
+        val written = runCatching {
+            val folder = GameNativeConfigFile.folder(appContext.filesDir)
+            folder.deleteRecursively()
+            folder.mkdirs()
+            java.io.File(folder, GameNativeConfigFile.fileName(game.name)).writeText(text)
+            appContext.contentResolver.notifyChange(PortFilesProvider.rootsUri(appContext.packageName), null)
+        }.isSuccess
+        return if (written && launch()) ConfigLaunchResult.Opened else ConfigLaunchResult.Failed
     }
 
     override fun copyPath(game: GameItem): Boolean = copyText(game.path)

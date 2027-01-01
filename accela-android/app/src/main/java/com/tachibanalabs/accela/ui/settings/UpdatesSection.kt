@@ -101,14 +101,10 @@ internal fun UpdatesSection(
         )
         SettingsGroup {
             item {
-                SettingSwitchRow(tr("Check by itself", "Verificar sozinho"), checked = settings.autoCheckUpdates, onCheckedChange = controller::setAutoCheckUpdates)
-            }
-            item {
                 SettingSwitchRow(
                     title = tr("Notify me", "Me avisar"),
-                    subtitle = if (settings.autoCheckUpdates && !state.permission.notifications) tr("Notifications are off for ACCELA in Android", "As notificações do ACCELA estão desligadas no Android") else null,
+                    subtitle = if (!state.permission.notifications) tr("Notifications are off for ACCELA in Android", "As notificações do ACCELA estão desligadas no Android") else null,
                     checked = settings.notifyUpdates,
-                    enabled = settings.autoCheckUpdates,
                     onCheckedChange = { on ->
                         controller.setNotifyUpdates(on)
                         if (on && !state.permission.notifications) onRequestNotifications()

@@ -3,6 +3,7 @@ package com.tachibanalabs.accela.data.ports
 import com.tachibanalabs.accela.data.GameSystem
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -58,7 +59,7 @@ data class PortTake(
 
 data class PortApk(val url: String, val size: Long, val sha256: String? = null)
 
-/** What makes a version different from the others of the same game. */
+/** A sentence of the list, in both languages. */
 data class PortLine(val en: String, val pt: String)
 
 /** One Android version of a game, as published by its project. */
@@ -76,6 +77,10 @@ data class PortVersion(
     val clean: Boolean = false,
     val twoScreens: Boolean = false,
     val line: PortLine? = null,
+    /** What the person still has to get or do by hand, when ACCELA's files aren't enough. */
+    val also: PortLine? = null,
+    /** Which copy exactly, for [PortNeed.OWN]: region, kind of file. */
+    val wants: PortLine? = null,
     val packageName: String,
     val signer: String,
     val stars: Int = 0,
@@ -93,17 +98,71 @@ data class PortVersion(
     val isConsole: Boolean get() = need == PortNeed.OWN && copy in CONSOLES
 
     /** ACCELA has everything this version needs. */
-    val isComplete: Boolean get() = need == PortNeed.GAME || need == PortNeed.NOTHING
+    val isComplete: Boolean get() = also == null && (need == PortNeed.GAME || need == PortNeed.NOTHING)
 }
 
-private val CONSOLES = setOf("ps2", "ps3", "switch", "xbox", "xbox360")
+/** What people call each console. */
+internal val CONSOLES = mapOf(
+    "32x" to "Sega 32X", "3ds" to "Nintendo 3DS", "arcade" to "arcade", "dreamcast" to "Dreamcast", "ds" to "Nintendo DS",
+    "gamecube" to "GameCube", "gb" to "Game Boy", "gba" to "Game Boy Advance", "gbc" to "Game Boy Color", "genesis" to "Mega Drive",
+    "mastersystem" to "Master System", "n64" to "Nintendo 64", "neogeopocketcolor" to "Neo Geo Pocket Color", "nes" to "NES",
+    "ps1" to "PlayStation", "ps2" to "PlayStation 2", "ps3" to "PlayStation 3", "ps4" to "PlayStation 4", "psp" to "PSP",
+    "psvita" to "PS Vita", "saturn" to "Sega Saturn", "snes" to "Super Nintendo", "switch" to "Nintendo Switch",
+    "switch2" to "Nintendo Switch 2", "wii" to "Wii", "wiiu" to "Wii U", "xbox" to "Xbox", "xbox360" to "Xbox 360",
+)
 
-data class PortGame(val appId: String, val name: String, val versions: List<PortVersion>)
+/** Pictures of a game Steam doesn't have. */
+data class PortArt(
+    /** Standing cover. */
+    val cover: String? = null,
+    /** Wide art without the title. */
+    val wide: String? = null,
+    val photos: List<String> = emptyList(),
+)
+
+data class PortGame(
+    /** Steam's number, or a name of ours when the game isn't on Steam. */
+    val appId: String,
+    val name: String,
+    val versions: List<PortVersion>,
+    val art: PortArt? = null,
+    val tags: List<PortLine> = emptyList(),
+) {
+    /** It doesn't exist on Steam: there is no PC version in ACCELA, only this one. */
+    val onlyAndroid: Boolean = !appId.all(Char::isDigit)
+
+    /** What Search compares with. */
+    internal val words: List<String> by lazy { PortSearch.words(name) }
+}
+
+/** Finds games of the list by name, the way people type them (JVM-tested). */
+internal object PortSearch {
+    private val marks = Regex("\\p{M}+")
+    private val breaks = Regex("[^\\p{L}\\p{N}]+")
+
+    /** "Pokémon: Red's" → pokemon, reds. */
+    fun words(text: String): List<String> = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+        .replace(marks, "").replace("'", "").replace("’", "").lowercase().split(breaks).filter { it.isNotEmpty() }
+
+    /** Lower is closer: 0 = the same name, 1 = it starts like that, 2 = every word is in it. Null = another game. */
+    fun rank(name: List<String>, asked: List<String>): Int? {
+        if (asked.isEmpty()) return null
+        val whole = name.joinToString("")
+        val typed = asked.joinToString("")
+        return when {
+            whole == typed -> 0
+            // "megaman" finds "Mega Man".
+            whole.startsWith(typed) -> 1
+            asked.all { word -> name.any { it.startsWith(word) } } -> 2
+            else -> null
+        }
+    }
+}
 
 data class PortCatalog(val updated: String = "", val games: Map<String, PortGame> = emptyMap())
 
 /**
- * Reads `recomps/recomps.json`. An older ACCELA will meet newer lists: a version it can't read is left
+ * Reads `recomps/recomps.json` and `recomps/others.json`. An older ACCELA will meet newer lists: a version it can't read is left
  * out, and one that asks for something it doesn't know sends the person to the project's page.
  */
 object PortCatalogCodec {
@@ -117,7 +176,8 @@ object PortCatalogCodec {
         val games = (root["games"] as? JsonObject).orEmpty().mapNotNull { (appId, value) ->
             val game = value as? JsonObject ?: return@mapNotNull null
             val versions = (game["versions"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::version) }
-            if (versions.isEmpty()) null else appId to PortGame(appId, game.text("name").orEmpty(), versions)
+            if (versions.isEmpty()) return@mapNotNull null
+            appId to PortGame(appId, game.text("name").orEmpty(), versions, (game["art"] as? JsonObject)?.let(::art), (game["tags"] as? JsonArray).orEmpty().mapNotNull(::line))
         }.toMap()
         return PortCatalog(updated = root.text("updated").orEmpty(), games = games)
     }
@@ -148,7 +208,9 @@ object PortCatalogCodec {
             take = take.takeIf { need == PortNeed.GAME },
             clean = raw.flag("clean"),
             twoScreens = raw.int("screens") == 2,
-            line = (raw["line"] as? JsonObject)?.let { l -> l.text("en")?.let { en -> PortLine(en, l.text("pt") ?: en) } },
+            line = raw.line("line"),
+            also = raw.line("also"),
+            wants = raw.line("wants"),
             packageName = raw.text("package") ?: return null,
             signer = raw.text("signer")?.lowercase() ?: return null,
             stars = raw.int("stars") ?: 0,
@@ -170,6 +232,19 @@ object PortCatalogCodec {
 
     /** The list decides where files are written: never out of the folder it names. */
     private fun isInside(path: String): Boolean = path.isNotBlank() && path.split('/').none { it.isBlank() || it == "." || it == ".." }
+
+    private fun art(raw: JsonObject) = PortArt(
+        cover = raw.picture("cover"),
+        wide = raw.picture("wide"),
+        photos = (raw["photos"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.takeIf(::safe) },
+    )
+
+    private fun JsonObject.picture(key: String): String? = text(key)?.takeIf(::safe)
+    private fun safe(url: String) = url.startsWith("https://")
+
+    private fun JsonObject.line(key: String): PortLine? = this[key]?.let(::line)
+    private fun line(raw: JsonElement): PortLine? =
+        (raw as? JsonObject)?.let { l -> l.text("en")?.let { en -> PortLine(en, l.text("pt") ?: en) } }
 
     private fun JsonObject.primitive(key: String): JsonPrimitive? = this[key] as? JsonPrimitive
     private fun JsonObject.text(key: String): String? = primitive(key)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }

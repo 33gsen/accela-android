@@ -10,10 +10,14 @@ enum class RunnerKind(
     val community: String,
     /** Whether it takes a report's configuration from another app. Only GameNative does. */
     val canApplyConfig: Boolean = false,
+    /** The one ACCELA tells people to use for PC games. */
+    val recommended: Boolean = false,
+    /** Games often don't work there, so ACCELA says so before opening it. */
+    val experimental: Boolean = false,
 ) {
-    GAMENATIVE("GameNative", canApplyConfig = true),
+    GAMENATIVE("GameNative", canApplyConfig = true, recommended = true),
     GAMEHUB("GameHub"),
-    DROIDDECK("DroidDeck"),
+    DROIDDECK("DroidDeck", experimental = true),
 }
 
 /** The builds of a runner that behave differently when asked to open a game. */
@@ -28,7 +32,7 @@ enum class RunnerBuild(val kind: RunnerKind, val title: String) {
 }
 
 /** A documented way to ask for one game. [InstalledRunner.entries] lists the ones this install answers to. */
-enum class RunnerEntry { GAMEHUB_LITE_DETAIL, BANNERHUB_DEEP_LINK, DROIDDECK_VIEW, DROIDDECK_FRONT_END }
+enum class RunnerEntry { GAMEHUB_LITE_DETAIL, BANNERHUB_DEEP_LINK, DROIDDECK_PROGRAM }
 
 /** A runner found on this device. */
 data class InstalledRunner(
@@ -45,6 +49,9 @@ data class InstalledRunner(
 
     /** Whether this install can be asked for a specific game at all. */
     val opensGames: Boolean get() = kind == RunnerKind.GAMENATIVE || entries.isNotEmpty()
+
+    /** It opens a game by the number it gave it, which the user has to bring from there once. */
+    val needsGameId: Boolean get() = kind == RunnerKind.GAMEHUB && opensGames
 }
 
 /** A game as the runners see it. */

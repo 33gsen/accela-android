@@ -360,9 +360,6 @@ private fun LookSection(env: SettingsEnv) {
                 SettingSwitchRow(tr("Animated Lain", "Lain animada"), checked = settings.gifEnabled, onCheckedChange = { env.controller.setGifEnabled(it) })
             }
             item {
-                SettingSwitchRow(tr("Sounds", "Sons"), checked = settings.soundEnabled, onCheckedChange = { env.controller.setSound(it) })
-            }
-            item {
                 SettingSwitchRow(
                     title = tr("Haptics", "Vibração"),
                     checked = settings.hapticsEnabled,

@@ -95,7 +95,7 @@ interface CommunityActions {
     /** Looks again at GameNative and this game: both may have changed while ACCELA was away. */
     fun checkLaunch(appId: String)
 
-    /** Starts the game in GameNative with the configuration of [reportId], for that run only. */
+    /** Gets the configuration of [reportId] ready for GameNative's "Import config" and opens GameNative. */
     suspend fun openWithConfig(appId: String, reportId: String): ConfigLaunchResult
 
     /** Opens a web page on the main display, wherever it was tapped. False when nothing could open it. */

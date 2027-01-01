@@ -117,8 +117,8 @@ android {
         applicationId = "com.tachibanalabs.accela"
         minSdk = 26
         targetSdk = accelaTargetSdk
-        versionCode = 21
-        versionName = "1.8.0"
+        versionCode = 22
+        versionName = "1.9.0"
         vectorDrawables.useSupportLibrary = true
         buildConfigField("int", "TARGET_SDK", "$accelaTargetSdk")
         buildConfigField("boolean", "SAFE_MODE", "$accelaSafeMode")
@@ -209,8 +209,9 @@ val bundleReleaseNotes = tasks.register<BundleReleaseNotes>("bundleReleaseNotes"
 /** Games with an Android version: what the app knows before it reads a newer list. */
 val bundleAndroidVersions = tasks.register<BundleAndroidVersions>("bundleAndroidVersions") {
     group = "build"
-    description = "Puts recomps/recomps.json into assets/android-versions.json. Fails when it is missing."
+    description = "Puts the lists of recomps/ into assets/. Fails when one is missing."
     list.set(rootProject.file("../recomps/recomps.json"))
+    others.set(rootProject.file("../recomps/others.json"))
     outputDir.set(layout.buildDirectory.dir("generated/accelaAndroidVersions"))
 }
 
@@ -271,6 +272,8 @@ dependencies {
 
     // Hubcap API / JSON / coroutines
     implementation(libs.okhttp)
+    // TLS that can hide the site's name (ECH) on Androids before 17: network/HiddenRoute.kt.
+    implementation(libs.conscrypt.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.core)
