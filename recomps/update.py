@@ -16,6 +16,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 
@@ -54,23 +55,41 @@ def whole(repo):
         r and (r["releaseAssets"] or {}).get("nodes") is not None and all(r["releaseAssets"]["nodes"]) for r in releases)
 
 
-def ask_all(repos, auth):
-    """Whatever comes back with holes is asked again, fewer at a time."""
-    answers = {}
-    slow_down = False
-    for size in (BATCH, 3, 1):
+def ask_all(repos, auth, pause=60, rounds=12):
+    """Goes on from where it stopped until everybody answered.
+
+    What comes back with holes is asked again, fewer at a time. When GitHub asks for a pause (too much at once)
+    nothing else is sent until it is over."""
+    answers, size = {}, BATCH
+    for _ in range(rounds):
         left = [r for r in repos if r not in answers]
-        if slow_down:  # GitHub asks for a pause when too much comes at once
-            time.sleep(60)
-            slow_down = False
-        with concurrent.futures.ThreadPoolExecutor(4) as pool:
-            groups = [pool.submit(ask, left[i:i + size], auth) for i in range(0, len(left), size)]
-            for group in groups:
-                try:
-                    answers.update(group.result())
-                except (OSError, ValueError) as problem:
-                    slow_down = slow_down or getattr(problem, "code", None) in (403, 429)
-                    print("no answer for a group:", problem, file=sys.stderr)
+        if not left:
+            break
+        stopped, holes = threading.Event(), False
+
+        def group(some):
+            if stopped.is_set():
+                return None
+            try:
+                return ask(some, auth)
+            except (OSError, ValueError) as problem:
+                if getattr(problem, "code", None) in (403, 429):
+                    stopped.set()
+                    return None
+                print("no answer for a group:", problem, file=sys.stderr)
+                return {}
+
+        with concurrent.futures.ThreadPoolExecutor(3) as pool:
+            for some in pool.map(group, [left[i:i + size] for i in range(0, len(left), size)]):
+                holes = holes or some == {} or bool(some) and len(some) < size
+                answers.update(some or {})
+        if stopped.is_set():
+            print(f"{len(answers)} of {len(repos)} answered, GitHub asked for a pause", file=sys.stderr)
+            time.sleep(pause)
+        elif size == 1:
+            break
+        elif holes:
+            size = max(1, size // 3)
     return answers
 
 
@@ -84,7 +103,7 @@ def pick_apk(assets, pattern=None):
     A project that publishes several apps has a pattern in seed.json saying which one is this game's.
     """
     if pattern:
-        assets = [a for a in assets if re.search(pattern, a["name"])] or assets
+        assets = [a for a in assets if re.search(pattern, a["name"])]
     fit = [a for a in assets if "arm64" in a["name"].lower() or not OTHER_CPU.search(a["name"])]
     fit = [a for a in fit if not UNWANTED.search(a["name"])] or fit
     return max(fit, key=lambda a: ("arm64" in a["name"].lower(), "universal" not in a["name"].lower(),

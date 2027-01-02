@@ -38,7 +38,7 @@ Games aren't included. You search with your own Hubcap key or open a .zip you al
 
 Fans have ported some PC games to Android. These ports run as normal apps, without a PC runner, but most need the files of the original game. ACCELA downloads the game and the port together, prepares the files and hands the app to Android's installer.
 
-The list has more than 1,100 games. About 390 of them are PC games from Steam, including Balatro, Celeste, Fallout, Half-Life, Hollow Knight, RimWorld, Slay the Spire and Stardew Valley. The rest aren't on Steam. In the search results, a small robot marks the games that have a port, and switching from PC to Android shows only those. When a game has more than one port, ACCELA shows how they differ and which one suits your device best.
+The list has more than 1,200 games. About 400 of them are PC games from Steam, including Balatro, Celeste, Fallout, Half-Life, Hollow Knight, RimWorld, Slay the Spire and Stardew Valley. The rest aren't on Steam. In the search results, a small robot marks the games that have a port, and switching from PC to Android shows only those. When a game has more than one port, ACCELA shows how they differ and which one suits your device best.
 
 Some ports need a console ROM, a GOG copy, an older edition or a Steam account that owns the game. ACCELA can't provide those, and the game's page says so before you download.
 

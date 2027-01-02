@@ -124,6 +124,10 @@
   "take": {
    "as": "hand",
    "to": "Android/data/com.wolfhound.canavar/files"
+  },
+  "line": {
+   "en": "Keeps the original look; made for touch",
+   "pt": "Mantém o visual original; feito para toque"
   }
  },
  {
@@ -254,6 +258,10 @@
   "signer": "a3810c7ae720118333f68c55f49cd4145fd4a02ec01127f8cc6256d6a507f41a",
   "take": {
    "as": "folder"
+  },
+  "line": {
+   "en": "Made for a controller; multiplayer over Wi-Fi",
+   "pt": "Feito para controle; multiplayer pelo Wi-Fi"
   }
  },
  {
@@ -929,6 +937,10 @@
    "what": [
     "valve/**"
    ]
+  },
+  "line": {
+   "en": "Made for the Thor: suit and weapons on screen two",
+   "pt": "Feito para o Thor: traje e armas na segunda tela"
   }
  },
  {
@@ -7031,5 +7043,613 @@
    "en": "Your own Mirror's Edge iPad .ipa (2010)",
    "pt": "Seu .ipa de Mirror's Edge para iPad (2010)"
   }
+ },
+ {
+  "appid": 2330750,
+  "game": "Cataclysm: Dark Days Ahead",
+  "name": "Cataclysm: Dark Days Ahead",
+  "repo": "CleverRaven/Cataclysm-DDA",
+  "needs": "none",
+  "package": "com.cleverraven.cataclysmdda.experimental",
+  "signer": "6568fce80add6c9e59662816ba164c1cebab351ab6c7271af1c8514a6b3fe48c",
+  "line": {
+   "en": "Official stable build; data and languages inside",
+   "pt": "Build estável oficial com dados e idiomas inclusos"
+  },
+  "apk": "^cdda-android-x64-.*\\.apk$"
+ },
+ {
+  "appid": 3560030,
+  "game": "Cataclysm: The Last Generation",
+  "name": "Cataclysm: The Last Generation",
+  "repo": "Cataclysm-TLG/Cataclysm-TLG",
+  "needs": "none",
+  "package": "com.cataclysmtlg.cataclysmtlg.experimental",
+  "signer": "91be84423a730722516e520de0cd00a20d3b522fb2f741fc398cd6f91fb68153",
+  "line": {
+   "en": "Official build with game data and languages inside",
+   "pt": "Build oficial com dados e idiomas inclusos"
+  },
+  "apk": "^ctlg-android-x64-.*\\.apk$"
+ },
+ {
+  "appid": 221380,
+  "game": "Age of Empires II (2013)",
+  "name": "Age of Nostalgia",
+  "repo": "Ald3b4r4n/AgeOfNostalgia",
+  "needs": "own:The Age of Kings (1999 CD)",
+  "package": "io.github.ald3b4r4n.nostalgia",
+  "signer": "8c73453c05163e6f1043a5c6243954675eaf334cfdfa1064d927f630e1c29d03",
+  "line": {
+   "en": "Uses your 1999 CD image, not the HD/Definitive files",
+   "pt": "Usa imagem do CD de 1999, não HD/Definitive"
+  },
+  "apk": "^AgeOfNostalgia-.*-android\\.apk$"
+ },
+ {
+  "appid": 253940,
+  "game": "Septerra Core: Legacy of the Creator",
+  "name": "Maya",
+  "repo": "Ald3b4r4n/Maya",
+  "needs": "own:GOG",
+  "package": "io.github.ald3b4r4n.maya",
+  "signer": "56d0ddea88654faafeccb9dcd5edf4705604709946e70c101ee387b4d32c119b",
+  "line": {
+   "en": "Beta: needs your GOG copy; first scenes already run",
+   "pt": "Beta: usa cópia GOG; primeiras cenas já rodam"
+  },
+  "apk": "^Maya-\\d+\\.\\d+\\.\\d+-android-arm64\\.apk$"
+ },
+ {
+  "appid": 2270,
+  "game": "Wolfenstein 3D",
+  "name": "ECWolf",
+  "repo": "ECWolfEngine/ECWolf",
+  "needs": "windows",
+  "package": "com.beloko.wolf3dhg",
+  "signer": "94e3f99f96161c07434d5752fe3fbd9b5ae534317730f42c08a2b4e526887638",
+  "line": {
+   "en": "Up-to-date engine with mods and widescreen",
+   "pt": "Motor atualizado, com mods e tela larga"
+  },
+  "take": {
+   "as": "place",
+   "to": "Beloko/Wolf3d/FULL",
+   "what": [
+    "**"
+   ]
+  },
+  "apk": "^ecwolf-.*_arm64-v8a\\.apk$"
+ },
+ {
+  "appid": 20,
+  "game": "Team Fortress Classic",
+  "name": "TF15 Client",
+  "repo": "FWGS/tf15-client",
+  "needs": "windows",
+  "package": "su.xash.tf15client.test",
+  "signer": "24c9b2faeede8d6c6a541b1dc17f8bf24d2648fded658c0f671d6e50f104aa06",
+  "line": {
+   "en": "Needs Xash3D FWGS app; plays Team Fortress Classic",
+   "pt": "Precisa do app Xash3D FWGS; joga Team Fortress"
+  },
+  "also": {
+   "en": "Install the Xash3D FWGS app (separate APK)",
+   "pt": "Instale o app Xash3D FWGS (APK à parte)"
+  },
+  "take": {
+   "as": "place",
+   "to": "xash",
+   "what": [
+    "valve",
+    "tfc"
+   ]
+  },
+  "apk": "^TF15Client-Android\\.apk$"
+ },
+ {
+  "appid": 70,
+  "game": "Half-Life",
+  "name": "Xash3D FWGS",
+  "repo": "FWGS/xash3d-fwgs",
+  "needs": "windows",
+  "package": "su.xash.engine.test",
+  "signer": "42432e668daf969d7ff434fbdfb617451165ffbdf70ed20c70a6483e1aa30d76",
+  "line": {
+   "en": "Up-to-date engine with mods, multiplayer and touch",
+   "pt": "Motor atualizado com mods, multiplayer e toque"
+  },
+  "take": {
+   "as": "folder"
+  },
+  "apk": "^xash3d-fwgs-android\\.apk$"
+ },
+ {
+  "appid": 3269080,
+  "game": "Burntime",
+  "name": "Burntime",
+  "repo": "jakobharder/burntime",
+  "needs": "none",
+  "package": "org.burntime.remastered.dev",
+  "signer": "ce331b56c961dfd9460bfca6bffd31a475fae173413b8d7c61f4941374820bbb",
+  "line": {
+   "en": "Strategy classic with remastered look and extended mode",
+   "pt": "Estratégia clássica com visual novo e modo estendido"
+  },
+  "apk": "^Burntime-.*Android-arm64-release\\.apk$"
+ },
+ {
+  "appid": 6910,
+  "game": "Deus Ex",
+  "name": "port-ex-machina",
+  "repo": "JuggyMcNutty/port-ex-machina",
+  "needs": "windows",
+  "package": "io.github.juggymcnutty.dx",
+  "signer": "1566f9ecd7dec91738b0bf6061b30a5d88b02e0103e7659acaca4fa1b42f3915",
+  "line": {
+   "en": "Own engine, full playthrough; uses Steam or GOG files",
+   "pt": "Motor próprio; jogo do início ao fim; usa Steam/GOG"
+  },
+  "take": {
+   "as": "place",
+   "to": "Games/DeusEx",
+   "what": [
+    "**"
+   ]
+  },
+  "apk": "^DX-android\\.apk$"
+ },
+ {
+  "appid": 15170,
+  "game": "Heroes of Might & Magic V",
+  "name": "HommaRe",
+  "repo": "livmaster-dev/HommaRe-public",
+  "needs": "own:GOG",
+  "package": "io.github.hommare",
+  "signer": "accf1185c798d58941bec0546eca40db040e08b8ec71745f827006a0b3c9a596",
+  "line": {
+   "en": "Experimental port; installs from GOG; touch controls",
+   "pt": "Porte experimental; instala da GOG; controles de toque"
+  },
+  "apk": "^HommaRe-.*-android-arm64\\.apk$"
+ },
+ {
+  "appid": 2229850,
+  "game": "Command & Conquer: Red Alert 2 and Yuri's Revenge",
+  "name": "Red Alert 2 Modern",
+  "repo": "meastes/redalert2-modern",
+  "needs": "windows",
+  "package": "io.github.ra2native.RA2",
+  "signer": "7356eeb6d4f07c86e9d64b80116f0f80bc8e1b651e636a325bb8db1cc2d57293",
+  "line": {
+   "en": "Native port with Yuri's Revenge, mods and LAN",
+   "pt": "Porte nativo com Yuri, mods e rede local"
+  },
+  "take": {
+   "as": "folder"
+  },
+  "apk": "^RA2-android-arm64\\.apk$"
+ },
+ {
+  "appid": 2229850,
+  "game": "Command & Conquer: Red Alert 2 and Yuri's Revenge",
+  "name": "RA2 Engine",
+  "repo": "omarelarab/ra2-engine",
+  "needs": "windows",
+  "package": "org.ra2.engine",
+  "signer": "774fb259b51dfb7327082476a46ec5266598369418a01bfd7235d1e783bb9321",
+  "line": {
+   "en": "Playable beta with campaigns, skirmish and online play",
+   "pt": "Beta jogável com campanhas, escaramuça e rede"
+  },
+  "take": {
+   "as": "folder"
+  },
+  "apk": "^RA2-Engine-.*\\.apk$"
+ },
+ {
+  "appid": 1002300,
+  "game": "Fear And Hunger",
+  "name": "Fear And Hunger",
+  "repo": "Michu117/fear-decomp",
+  "needs": "windows",
+  "package": "com.fhport.app",
+  "signer": "d7ee36bdc587363e043a6edb1389a333564956514f577ff9b43f4071c45d07a7",
+  "line": {
+   "en": "Uses your PC copy v1.4.1; touch controls included",
+   "pt": "Usa sua cópia PC v1.4.1; tem controles de toque"
+  },
+  "take": {
+   "as": "folder"
+  },
+  "apk": "^fh-android-port-v\\d+\\.\\d+\\.\\d+\\.apk$"
+ },
+ {
+  "appid": 47780,
+  "game": "Dead Space 2",
+  "name": "Dead Space 2",
+  "repo": "moralesrenzo31-dot/DeadSpace2-Android",
+  "needs": "console:xbox360",
+  "package": "com.deadspace2.game",
+  "signer": "de1fde9dfad6568fd97949c737ea6ae696d461ee47cc5c920a7448c48df3fc44",
+  "line": {
+   "en": "Xbox 360 disc and update; touch and gyroscope aiming",
+   "pt": "Disco e update do Xbox 360; toque e giroscópio"
+  },
+  "apk": "^DeadSpace2-Android-v\\d+\\.\\d+\\.\\d+-arm64\\.apk$"
+ },
+ {
+  "appid": 1572920,
+  "game": "SuperTux",
+  "name": "SuperTux",
+  "repo": "SuperTux/supertux",
+  "needs": "none",
+  "package": "org.supertux.supertux2",
+  "signer": "bc1ac64e45435b9d69beaf4a77cb02c3e9e36bb6dc0d85ceb33665b9f85e1b94",
+  "line": {
+   "en": "Free platform game, complete and playable offline",
+   "pt": "Jogo de plataforma grátis, completo e offline"
+  },
+  "apk": "^SuperTux-.*-arm64-v8a\\.apk$"
+ },
+ {
+  "appid": 22320,
+  "game": "The Elder Scrolls III: Morrowind",
+  "name": "TES3MP Android",
+  "repo": "terabyte25/tes3mp-android",
+  "needs": "windows",
+  "package": "is.terrabyte.omw.debug",
+  "signer": "6b944f178b1408d8de97191910d695df5d1714cf2b63b527154deacfed5c042c",
+  "line": {
+   "en": "Online multiplayer for Morrowind; old 2020 build",
+   "pt": "Morrowind online; versão antiga de 2020"
+  },
+  "take": {
+   "as": "folder"
+  },
+  "apk": "^app-debug\\.apk$"
+ },
+ {
+  "appid": 13250,
+  "game": "Unreal",
+  "name": "Unreal Gold EpicFail",
+  "repo": "ther34lgamers/UnrealGold-EpicFail",
+  "needs": "windows",
+  "package": "org.realgamers.unreal",
+  "signer": "cf445bc2b840dc7615c56e0bab0813a85b02203922852772403900ea082a35eb",
+  "line": {
+   "en": "Runs Unreal Gold and Na Pali; downloads 227k patch",
+   "pt": "Roda Unreal Gold e Na Pali; baixa patch 227k"
+  },
+  "take": {
+   "as": "folder"
+  },
+  "apk": "^UnrealGold-.*-android-arm64-x86_64\\.apk$"
+ },
+ {
+  "appid": 13230,
+  "game": "Unreal Tournament 2004",
+  "name": "Unreal Tournament 2004",
+  "repo": "tib-kpl/UT2004-Android",
+  "needs": "windows",
+  "package": "com.ut2004.android",
+  "signer": "2084150e291c63dafa42027b34232aa9c1db4f2048d73a5fc540e6e171b3a295",
+  "line": {
+   "en": "Takes your Steam copy, or gets the free one itself",
+   "pt": "Usa sua cópia da Steam ou baixa a gratuita"
+  },
+  "take": {
+   "as": "folder"
+  },
+  "apk": "^UT2004-\\d+\\.apk$"
+ },
+ {
+  "appid": 1426210,
+  "game": "It Takes Two",
+  "name": "It Takes Two — Android port (nx2androidX)",
+  "repo": "GJR787878/nx2android-it-takes-two",
+  "needs": "console:switch",
+  "package": "com.gjr.nx2androidx",
+  "signer": "2224ed75eecc74c5e9ca4adedf94ab2ddb9e3c28b09e049fd09c88244111c3e0",
+  "line": {
+   "en": "Alpha: 30/60 fps and profiles",
+   "pt": "Alfa: 30/60 fps e perfis"
+  },
+  "wants": {
+   "en": "Switch XCI 1.0.2 (010092A0172E4000) + prod.keys",
+   "pt": "XCI do Switch 1.0.2 (010092A0172E4000) + prod.keys"
+  }
+ },
+ {
+  "appid": 524220,
+  "game": "NieR:Automata",
+  "name": "NieR:Automata",
+  "repo": "permanentperegrine/nier-automata-duo",
+  "needs": "console:switch",
+  "package": "io.github.permanentperegrine.nierautomataduo",
+  "signer": "90187511880ef323c4af506e375792874bbd898ad6fb7ad72f1d7d96b7380f27",
+  "line": {
+   "en": "60 fps on Thor, companion screen, FSR, mods, touch",
+   "pt": "60 fps no Thor, segunda tela, FSR, mods e toque"
+  },
+  "wants": {
+   "en": "Switch US base game + update 1.0.3 + prod.keys",
+   "pt": "Jogo base US do Switch + update 1.0.3 + prod.keys"
+  },
+  "screens": 2
+ },
+ {
+  "appid": 329050,
+  "game": "Devil May Cry 4 Special Edition",
+  "name": "Devil May Cry 4 Special Edition — Android (experimental)",
+  "repo": "quinaaa/DMC4SE-Android",
+  "needs": "console:ps4",
+  "package": "com.lxnis.dmc4.quina",
+  "signer": "9e72ed7b6324409ca2454dd0d4690857d84556376365bb66e9015125f6020720",
+  "line": {
+   "en": "PS4 on Android; saves, cheats, 480p/360p movie fix",
+   "pt": "PS4 no Android; saves, trapaças e correção de vídeos"
+  },
+  "wants": {
+   "en": "Own PS4 dump CUSA01708 v01.00 (folder or PKG)",
+   "pt": "Seu dump de PS4 CUSA01708 v01.00 (pasta ou PKG)"
+  }
+ },
+ {
+  "appid": 1333470,
+  "game": "Alex Kidd in Miracle World DX",
+  "name": "Alex Kidd in Miracle World DX — Linux Recomp",
+  "repo": "thomasgroch/AlexKiddRecomp",
+  "needs": "console:switch",
+  "package": "xyz.thomasdev.alexkiddrecomp",
+  "signer": "03b24a14571705719a88a62245c20b8ea61eb08fbbfbef3d28f98165a7703f5a",
+  "line": {
+   "en": "4K output, ultrawide, touch layout editor",
+   "pt": "Saída em 4K, ultrawide e editor de toque"
+  },
+  "wants": {
+   "en": "Own Switch 1.1.0 (v65536) copy / prepared data",
+   "pt": "Cópia própria do Switch 1.1.0 (v65536) ou dados prontos"
+  }
+ },
+ {
+  "appid": 2851150,
+  "game": "Tomba!",
+  "name": "Tombi! (Tomba!) decomp + native PC port",
+  "repo": "afsenovilla/Tombi-Decomp",
+  "needs": "console:ps1",
+  "package": "io.github.tombi.port",
+  "signer": "e36ff1ffcc2d5ad6e8004416d64704d25d95b0adfd11aa6405e7b5cecf545f00",
+  "line": {
+   "en": "Widescreen, 9 languages, randomizer, second screen",
+   "pt": "Tela extra, widescreen, 9 idiomas e randomizador"
+  },
+  "wants": {
+   "en": "PAL Rev 1, USA or JP disc image (.bin/.cue, .iso, .chd)",
+   "pt": "Disco PAL Rev 1, EUA ou JP (.bin/.cue, .iso, .chd)"
+  },
+  "screens": 2
+ },
+ {
+  "appid": 2361770,
+  "game": "Shinobi: Art of Vengeance",
+  "name": "ShinobiRecomp",
+  "repo": "BelmanteGu/ShinobiRecomp",
+  "needs": "console:switch",
+  "package": "io.github.belmantegu.shinobirecomp",
+  "signer": "c782c184ca18858c5126da312e2966ddb445ddb13e4e95153886f684db1427cb",
+  "line": {
+   "en": "Ultrawide, touch, achievements and cloud saves",
+   "pt": "Ultrawide, toque, conquistas e saves na nuvem"
+  },
+  "wants": {
+   "en": "Switch NSP base v0 + update v262144 + prod.keys",
+   "pt": "NSP base v0 + update v262144 + prod.keys do Switch"
+  }
+ },
+ {
+  "appid": 230330,
+  "game": "Final Fantasy XI Online",
+  "name": "XI on Anything",
+  "repo": "ff-on-anything/xi-on-anything",
+  "needs": "windows",
+  "package": "com.rubymatrix.xionanything",
+  "signer": "8876702f0ab1d6c6165f45f8a5e3ec3011e8632b8d0a6b25c963f07cf0a0e967",
+  "line": {
+   "en": "Runs your PC copy; sharper picture, 120 fps, addons",
+   "pt": "Roda cópia de PC; gráficos melhores, 120 fps e addons"
+  },
+  "wants": {
+   "en": "FFXI PC/Steam folder (FFXiMain.dll + ROM) + server",
+   "pt": "Pasta do FFXI de PC/Steam (FFXiMain.dll + ROM) + servidor"
+  },
+  "take": {
+   "as": "folder"
+  }
+ },
+ {
+  "appid": 237110,
+  "game": "Mortal Kombat: Komplete Edition",
+  "name": "MK9 by Lauta",
+  "repo": "machinebreak/mk9-lauta",
+  "needs": "console:xbox360",
+  "package": "site.lauta.mk9",
+  "signer": "416fb89536bfe13e1e8ad415bc40e0aaaae26783dd939ecb7d7e956d19d9d5c4",
+  "line": {
+   "en": "Touch controls, online with PC, full story and Krypt",
+   "pt": "Toque, online com PC, história completa e Kripta"
+  },
+  "wants": {
+   "en": "European Xbox 360 ISO (EN/FR/DE/ES/IT/PT)",
+   "pt": "ISO europeu do Xbox 360 (EN/FR/DE/ES/IT/PT)"
+  }
+ },
+ {
+  "appid": 1145360,
+  "game": "Hades",
+  "name": "PlutoAndroid",
+  "repo": "MatiasGBT/PlutoAndroid",
+  "needs": "console:switch",
+  "package": "io.github.matiasgbt.plutoandroid",
+  "signer": "f7032bd19311a57f38bb72a748f2dd2bfd59855cf6cb19a4e86c02fecc18acc3",
+  "line": {
+   "en": "Converts on phone; wide screen, 120 fps, touch",
+   "pt": "Converte no celular; tela larga, 120 fps e toque"
+  },
+  "wants": {
+   "en": "Extracted Switch game + update 1.0.38233 (exefs/romfs)",
+   "pt": "Jogo Switch extraído + update 1.0.38233 (exefs/romfs)"
+  }
+ },
+ {
+  "appid": 1243830,
+  "game": "Overcooked! All You Can Eat",
+  "name": "Overcooked: All You Can Eat",
+  "repo": "PedroCavalcanti-coder/Overcooked_Recomp",
+  "needs": "console:switch",
+  "package": "org.ocayce.app",
+  "signer": "b1684efe3ac7df1c6af53fa667be99dad5b947dc2fdbe6d6931dba0c90216c25",
+  "line": {
+   "en": "4 players on phone and PC; adjustable touch buttons",
+   "pt": "4 jogadores no celular e PC; botões ajustáveis"
+  },
+  "wants": {
+   "en": "Extracted Switch copy v1.0.10 (exefs + romfs folder)",
+   "pt": "Cópia Switch extraída 1.0.10 (pasta exefs + romfs)"
+  }
+ },
+ {
+  "appid": 2396980,
+  "game": "Fate/stay night REMASTERED",
+  "name": "Fate/stay night REMASTERED for Android (native port)",
+  "repo": "teguhben/fsn-remastered-android",
+  "needs": "console:switch",
+  "package": "io.github.fsnrecomp.public",
+  "signer": "48c3a4abdcf3ff69eccdfd51f54716679da7f2eb4064512b7a2e5f22c77225b6",
+  "line": {
+   "en": "Base game works; skip update 1.4.2; touch controls",
+   "pt": "Só o jogo base; update 1.4.2 dá tela preta; toque"
+  },
+  "wants": {
+   "en": "Switch base NSP 010023301E41C000 + prod.keys",
+   "pt": "NSP base do Switch 010023301E41C000 + prod.keys"
+  }
+ },
+ {
+  "appid": 412830,
+  "game": "Steins;Gate",
+  "name": "Project Gate Recomp",
+  "repo": "ThePlayer14/project-gate-recomp",
+  "needs": "console:xbox360",
+  "package": "com.example.projectgate",
+  "signer": "54d58d0307101271f610001fc7614cc87c3c16c7c3588791eee3c2d25df54513",
+  "line": {
+   "en": "Early build starts a new game; config file needed",
+   "pt": "Build inicial inicia novo jogo; precisa de config"
+  },
+  "wants": {
+   "en": "Your own extracted Xbox 360 game files",
+   "pt": "Seus arquivos extraídos do jogo de Xbox 360"
+  }
+ },
+ {
+  "appid": 255710,
+  "game": "Cities: Skylines",
+  "name": "Cities: Skylines",
+  "repo": "gabrielbskk/cities-skylines-android",
+  "needs": "console:switch",
+  "package": "org.nx2a.t0100d8800b87c000",
+  "signer": "a2adddcc6bebb1e0be6ca49fec8a8b3fba2b3f75e64a5552fbdc744cf8c13fd1",
+  "line": {
+   "en": "Needs Switch game files converted on a PC",
+   "pt": "Precisa do jogo do Switch convertido no PC"
+  },
+  "wants": {
+   "en": "Switch data ZIP made on PC (base 1.0.3)",
+   "pt": "ZIP de dados do Switch feito no PC (base 1.0.3)"
+  },
+  "apk": "^CitiesSkylines\\.apk$"
+ },
+ {
+  "appid": 2915460,
+  "game": "OneShot: World Machine Edition",
+  "name": "OneShot DR",
+  "repo": "HackSucks/OneShotDR-Builds",
+  "needs": "page",
+  "package": "com.futurecat.oneshot.wme",
+  "signer": "e95c67182c81456171fd24c6bec7827e868c61f9f0a33d185c778fbc248a1216",
+  "line": {
+   "en": "Needs World Machine Edition; rebuild APK on PC",
+   "pt": "Precisa da World Machine Edition; monte o APK no PC"
+  },
+  "also": {
+   "en": "Rebuild the APK with ResAdder 2.0 from your World Machine Edition files.",
+   "pt": "Monte o APK com o ResAdder 2.0 usando seus arquivos da World Machine Edition."
+  },
+  "apk": "^(OneShotDR_stripped[0-9]+hotfix|OneShotDR[0-9.]+release|OneShot-[0-9.]+REL)\\.apk$"
+ },
+ {
+  "appid": 17460,
+  "game": "Mass Effect (2007)",
+  "name": "Mass Effect Port",
+  "repo": "walmstudio/me1androd",
+  "needs": "windows",
+  "package": "com.me1port.launcher",
+  "signer": "93fb3bbd0a50c02d159e4ba8589f7bbf70cb59b2a001d2b3d18ad1ef634e5a1c",
+  "line": {
+   "en": "Uses PC copy in MassEffect folder; first start is slow",
+   "pt": "Usa cópia de PC na pasta MassEffect; abre devagar"
+  },
+  "wants": {
+   "en": "Original PC Mass Effect 2007 files, not Legendary",
+   "pt": "Arquivos do Mass Effect original de PC, não Legendary"
+  },
+  "take": {
+   "as": "place",
+   "to": "MassEffect",
+   "what": [
+    "**"
+   ]
+  },
+  "apk": "^me1port-launcher(-v?[0-9.]+)?\\.apk$"
+ },
+ {
+  "appid": 550,
+  "game": "Left 4 Dead 2",
+  "name": "Adobo Launcher",
+  "repo": "XHYN-PH/adobo-launcher",
+  "needs": "windows",
+  "package": "com.xhyn.adobo.launcher",
+  "signer": "1a4801bfbe7054d2d1d49b55d40dfa6a66f3ea2251b2e05e0ddebc3cf251e30a",
+  "line": {
+   "en": "Needs L4D2 PC folder; final build, freezes remain",
+   "pt": "Exige pasta do L4D2 PC; build final, ainda trava"
+  },
+  "wants": {
+   "en": "Clean Steam 2.2.4.3 game folder (5 DLL checks)",
+   "pt": "Pasta limpa do Steam 2.2.4.3 (5 DLLs conferidas)"
+  },
+  "take": {
+   "as": "folder"
+  },
+  "apk": "^Adobo-v[0-9]+-performance-batch[0-9]+-arm64\\.apk$"
+ },
+ {
+  "appid": 2378900,
+  "game": "The Coffin of Andy and Leyley",
+  "name": "Coffin",
+  "repo": "Botchan-21/Coffin-Android",
+  "needs": "page",
+  "package": "com.lo.coffin",
+  "signer": "63a5564101fa14a84b9441436cac55a27e7031342f612744dff5fec1c7195532",
+  "line": {
+   "en": "Coffin of Andy and Leyley; needs a prepared ZIP file",
+   "pt": "Coffin of Andy and Leyley; pede ZIP preparado"
+  },
+  "also": {
+   "en": "Build the ZIP on a PC with rpg2android; it needs data-en and data-id folders.",
+   "pt": "Monte o ZIP no PC com o rpg2android; precisa das pastas data-en e data-id."
+  },
+  "apk": "^coffin-shell-v[0-9]+\\.apk$"
  }
 ]
