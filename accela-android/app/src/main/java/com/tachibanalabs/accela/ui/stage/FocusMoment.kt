@@ -99,10 +99,12 @@ import com.tachibanalabs.accela.ui.components.fillsIn
 import com.tachibanalabs.accela.ui.community.CommunityCard
 import com.tachibanalabs.accela.ui.community.CommunityPill
 import com.tachibanalabs.accela.ui.components.surfaceVisible
+import com.tachibanalabs.accela.ui.dlc.DlcRow
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.library.UpdateAction
 import com.tachibanalabs.accela.ui.ports.PlatformSwitch
 import com.tachibanalabs.accela.ui.ports.PortCopy
+import com.tachibanalabs.accela.ui.protection.ProtectionCopy
 import com.tachibanalabs.accela.ui.ports.PortView
 import com.tachibanalabs.accela.ui.state.PortStep
 import com.tachibanalabs.accela.ui.runner.stageOpenLabel
@@ -166,8 +168,7 @@ internal fun HubcapMoment(scene: CompanionScene, ctx: StageContext) {
         android != null -> portCtaView(cta, android, mine)
         cta.isUpdate -> updateCtaView(cta, version)
         else -> hubcapCtaView(cta, mine, focus.sizeLabel, version).let {
-            // Next to an Android version, the PC game has to say what it is.
-            if (port != null && cta == FocusCta.DOWNLOAD) it.copy(caption = PortCopy.pcSentence()) else it
+            pcCtaView(it, cta, focus, embedded = ctx.embedded)
         }
     }
     val goOn: () -> Unit = {
@@ -266,6 +267,20 @@ internal fun LibraryMoment(scene: CompanionScene, ctx: StageContext) {
             specs = librarySpecs(focus),
         ),
     )
+}
+
+/** What there is to say about the PC game before it is downloaded. */
+internal fun pcCtaView(view: FocusCtaView, cta: FocusCta, focus: PalcoHubcapFocus, embedded: Boolean): FocusCtaView {
+    val protection = focus.protection
+    if (cta != FocusCta.DOWNLOAD) return view
+    // The second screen can't show the question: the button says where it is.
+    val button = if (focus.asking && !embedded) view.copy(label = ProtectionCopy.answerAbove(), icon = null, detail = null) else view
+    return when {
+        protection != null -> button.copy(caption = ProtectionCopy.line(protection), warns = true)
+        // Next to an Android version, the PC game has to say what it is.
+        focus.port != null -> button.copy(caption = PortCopy.pcSentence())
+        else -> button
+    }
 }
 
 private fun updateHandler(version: PalcoGameVersion): (UpdateAction) -> Unit = { action ->
@@ -398,6 +413,7 @@ private fun FocusReading(
     reports: Int = 2,
 ) {
     val community = scene.state.community
+    val library = scene.state.libraryFocus
     FocusDetails(
         description = scene.media?.description,
         descriptionLoading = scene.mediaLoading,
@@ -409,6 +425,12 @@ private fun FocusReading(
         aboutMaxLines = aboutMaxLines,
         signature = signature,
         reduced = rememberReducedMotion(),
+        dlc = library?.takeIf { it.dlc.isNotEmpty() && it.ready }?.let { focus ->
+            { m ->
+                val free = !focus.busy && !focus.version.held && focus.version.update?.busy != true
+                DlcRow(focus.dlc, enabled = free, onClick = { focus.path?.let(PalcoActions.onDlc) }, modifier = m)
+            }
+        },
         community = if (community == null) {
             null
         } else {
@@ -442,6 +464,8 @@ private fun FoldFocus(scene: CompanionScene, ctx: StageContext, model: FocusMode
     val scroll = rememberScrollState()
     val fontScale = LocalDensity.current.fontScale
     var foldPx by remember { mutableIntStateOf(0) }
+    // The name's bar stays over the top: what comes first under the photos stops below it.
+    val underBar = with(LocalDensity.current) { 44.dp.roundToPx() }
     // Large text grows the title/caption: keep the photo worth looking at and let the fold scroll.
     val fold = maxOf(foldHeight, 170.dp + (if (model.port != null) 54.dp else 0.dp) + (if (stacked) 220.dp else 150.dp) * fontScale)
 
@@ -482,7 +506,7 @@ private fun FoldFocus(scene: CompanionScene, ctx: StageContext, model: FocusMode
             ) {
                 FocusCaption(
                     text = explanation,
-                    error = model.cta == FocusCta.RETRY,
+                    error = model.cta == FocusCta.RETRY, warning = model.view.warns,
                     indent = 2.dp,
                     maxLines = if (explaining) 3 else 2,
                     modifier = Modifier.fillsIn(order = 3).padding(top = 10.dp),
@@ -495,7 +519,7 @@ private fun FoldFocus(scene: CompanionScene, ctx: StageContext, model: FocusMode
                 model = model,
                 modifier = Modifier.weight(1f),
                 bleed = 28.dp.takeIf { !stacked } ?: 24.dp,
-                onAbout = { glideTo(foldPx) },
+                onAbout = { glideTo(foldPx - underBar) },
             )
         }
         Spacer(Modifier.height(18.dp))
@@ -569,7 +593,7 @@ private fun AmplifiedFocus(scene: CompanionScene, ctx: StageContext, model: Focu
                 FocusActions(scene, ctx, model, height = 56.dp, fillWidth = false)
                 if (model.view.caption.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
-                    FocusCaption(text = model.view.caption, error = model.cta == FocusCta.RETRY, indent = 2.dp, align = TextAlign.End, maxLines = if (model.port != null) 4 else 3)
+                    FocusCaption(text = model.view.caption, error = model.cta == FocusCta.RETRY, warning = model.view.warns, indent = 2.dp, align = TextAlign.End, maxLines = if (model.port != null) 4 else 3)
                 }
             }
         }
@@ -600,7 +624,7 @@ private fun PhoneActions(scene: CompanionScene, ctx: StageContext, model: FocusM
         FocusActions(scene, ctx, model, height = height, fillWidth = true)
         if (model.view.caption.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
-            FocusCaption(text = model.view.caption, error = model.cta == FocusCta.RETRY, maxLines = if (model.cta == FocusCta.UPDATE_FAILED || model.port != null) 5 else 2)
+            FocusCaption(text = model.view.caption, error = model.cta == FocusCta.RETRY, warning = model.view.warns, maxLines = if (model.cta == FocusCta.UPDATE_FAILED || model.port != null) 5 else if (model.view.warns) 3 else 2)
         }
     }
 }
@@ -686,6 +710,8 @@ private fun FocusDetails(
     aboutMaxLines: Int,
     signature: Boolean,
     reduced: Boolean,
+    /** What DLC an installed game has. */
+    dlc: (@Composable (Modifier) -> Unit)?,
     community: (@Composable (Modifier) -> Unit)?,
 ) {
     val motion = MaterialTheme.motionScheme
@@ -693,6 +719,7 @@ private fun FocusDetails(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        dlc?.invoke(Modifier.focusReveal(order = 0, reduced = reduced))
         // About / trailer come from Steam after the cover: they expand in (and out on failure)
         // instead of popping, so the column below never jumps.
         AnimatedVisibility(

@@ -46,6 +46,7 @@ class GameUpdatesCoordinatorTest {
     private val state = MutableStateFlow(AppUiState())
 
     private var latestGid = "b"
+    private var moreDepots = emptyList<SteamDepot>()
     private var steamFailure: SteamInfoException? = null
     private var freeBytes: Long? = null
     private var saved: File? = null
@@ -98,7 +99,7 @@ class GameUpdatesCoordinatorTest {
                 cacheFile = File(tmp.root, "cache.json"),
                 source = { ids ->
                     steamFailure?.let { throw it }
-                    SteamInfoBatch(ids.associateWith { SteamAppInfo(it, buildId = "200", depots = listOf(SteamDepot("11", os = listOf("windows"), manifest = SteamManifest(latestGid, 5L, 2L)))) })
+                    SteamInfoBatch(ids.associateWith { SteamAppInfo(it, buildId = "200", depots = listOf(SteamDepot("11", os = listOf("windows"), manifest = SteamManifest(latestGid, 5L, 2L))) + moreDepots) })
                 },
             ),
             backend = Backend(),
@@ -169,6 +170,58 @@ class GameUpdatesCoordinatorTest {
         awaitQueued()
         assertEquals("fetched.zip", queued.single().zip.name)
         assertEquals(1, hubcapCalls)
+    }
+
+    private val gb = 1L shl 30
+
+    /** A DLC of 10 GB came out, for someone who took everything there was. */
+    private fun newDlc(hubcapHasIt: Boolean) {
+        moreDepots = listOf(SteamDepot("13", dlcAppId = "77", manifest = SteamManifest("d", 10 * gb, gb)))
+        state.value = state.value.copy(library = state.value.library.copy(installed = state.value.library.installed.map { it.copy(availableDepotIds = setOf("11")) }))
+        val dlc = if (hubcapHasIt) listOf(Depot("13", manifestId = "d", sizeBytes = 10 * gb)) else emptyList()
+        listing = { zip("200", latestGid).let { it.copy(depots = it.depots + dlc) } }
+    }
+
+    @Test
+    fun newDlcComesWithTheUpdate() {
+        newDlc(hubcapHasIt = true)
+        checkAndUpdate()
+        awaitQueued()
+        assertEquals(listOf("11", "13"), queued.single().ready.depotIds)
+        assertEquals(listOf("11", "13"), queued.single().ready.availableDepotIds)
+    }
+
+    @Test
+    fun dlcThatDoesNotFitDoesNotHoldTheGameBack() {
+        newDlc(hubcapHasIt = true)
+        freeBytes = gb
+        checkAndUpdate()
+        awaitQueued()
+        assertEquals(listOf("11"), queued.single().ready.depotIds)
+        assertEquals("not taken for a refusal: it is offered again", listOf("11"), queued.single().ready.availableDepotIds)
+    }
+
+    @Test
+    fun dlcAloneThatDoesNotFitSaysSo() {
+        latestGid = "a"
+        newDlc(hubcapHasIt = true)
+        freeBytes = gb
+        checkAndUpdate()
+        assertEquals("Not enough space", failure().title)
+        assertTrue(queued.isEmpty())
+    }
+
+    @Test
+    fun dlcHubcapDoesNotHaveLeavesTheGameUpToDate() {
+        latestGid = "a"
+        newDlc(hubcapHasIt = false)
+        val meta = File(gameDir, ".accela/meta.json").apply { parentFile!!.mkdirs() }
+        meta.writeText("""{"appid":"10","buildid":"100","depots":[{"id":"11","manifestId":"a","size":5}],"available_depots":["11"]}""")
+        checkAndUpdate()
+        assertFalse(failure().canRetry)
+        val after = await { it.updates.availableCount == 0 }
+        assertEquals("200", after.updates.version(gameDir.path)?.installedBuild)
+        assertTrue(queued.isEmpty())
     }
 
     @Test

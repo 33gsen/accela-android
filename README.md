@@ -10,6 +10,9 @@
   <a href="https://acceladroid.com">Try it in your browser</a> &nbsp;·&nbsp;
   <a href="https://discord.gg/pZRAnsqAKp">Discord</a>
 </p>
+<p align="center">
+  <a href="https://github.com/33gsen/accela-android/releases"><img src="https://img.shields.io/github/downloads/33gsen/accela-android/Accela.apk?displayAssetName=false&style=for-the-badge&label=downloads&labelColor=2a1d22&color=d2738a" alt="Total downloads of ACCELA" /></a>
+</p>
 
 ACCELA searches for PC games, downloads them and keeps them in a library on your Android phone or handheld. When a game is ready, it opens in GameNative, GameHub or DroidDeck. If the game has an Android version made by the community, ACCELA can set that up instead.
 
@@ -26,6 +29,8 @@ Games aren't included. You search with your own Hubcap key or open a .zip you al
 
 - Search by name. On the AYN Thor, the second screen follows the game you have open.
 - Download to internal storage or an SD card. You can stop halfway and continue later.
+- Choose the DLC before a download, and add or remove it later in the Library.
+- See a warning before you download a game with Denuvo or an anti-cheat.
 - Update a game in place when a newer build comes out.
 - Choose between the PC version and the Android one when a game has both.
 

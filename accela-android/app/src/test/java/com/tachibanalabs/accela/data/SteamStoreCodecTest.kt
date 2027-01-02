@@ -40,6 +40,12 @@ class SteamStoreCodecTest {
     }
 
     @Test
+    fun `names come along, and what left the store has no entry`() {
+        val items = SteamStoreCodec.items(answer("""{"appid":10,"name":"Pack"},{"id":11,"appid":0,"name":""}"""), names)
+        assertEquals(mapOf("10" to "Pack"), items.mapValues { it.value.name })
+    }
+
+    @Test
     fun `a list gives games with art, tags in both languages and nothing for adults`() {
         val portuguese = mapOf(122 to "RPG", 1667 to "Terror")
         val art = """"assets":{"asset_url_format":"steam/apps/1/${'$'}{FILENAME}?t=5","header":"header.jpg","library_capsule":"abc/library_600x900.jpg","library_hero":"library_hero.jpg"}"""

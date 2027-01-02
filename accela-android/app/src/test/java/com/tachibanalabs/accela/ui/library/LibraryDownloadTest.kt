@@ -54,6 +54,16 @@ class LibraryDownloadTest {
         LibraryUiState(loading = false, root = root, games = games.toList(), download = download).withDownload()
 
     @Test
+    fun `a DLC that stops is measured only after the game is as it was`() {
+        val dlc = job.copy(folderIsNew = false, update = JobUpdate(fromBuild = "1", toBuild = "1", addedDepotIds = setOf("7"), dlcOnly = true))
+        assertEquals(LibraryStatus.DOWNLOADING, LibraryStatus.of(library(old.copy(id = folder, path = folder), download = running(dlc)).games.single(), null))
+        for (status in listOf(JobStatus.CANCELLED, JobStatus.FAILED)) {
+            assertEquals(LibraryDownload.Stage.CLEANING, closing(dlc.copy(status = status))!!.stage)
+            assertNull("an update leaves the files there", closing(dlc.copy(status = status, update = JobUpdate(fromBuild = "1", toBuild = "2"))))
+        }
+    }
+
+    @Test
     fun `the stage follows the job`() {
         assertEquals(LibraryDownload.Stage.DOWNLOADING, running()!!.stage)
         assertEquals("whole numbers", 42, running()!!.percent)

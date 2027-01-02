@@ -1,4 +1,4 @@
-# ACCELA Android — Embedded Engine (`accela-engine 1.1.5`)
+# ACCELA Android — Embedded Engine (`accela-engine 1.1.6`)
 
 Motor embutido do ACCELA para o AYN Thor: recebe o zip do Hubcap (LUA + manifests), lista depots,
 baixa via **DepotDownloaderMod 3.4.0** (.NET 9 ARM64), roda **Steamless** e aplica/remove
@@ -12,8 +12,8 @@ baixa via **DepotDownloaderMod 3.4.0** (.NET 9 ARM64), roda **Steamless** e apli
 
 ## 1. O que está pronto
 
-- **Payload final**: [`dist/engine-payload.tar.gz`](dist/engine-payload.tar.gz) — **86.84 MiB**
-  (`sha256 1335ec86e355f46c7c584ccd150a5abb40da0c7d7415ce6899d4fb8a07f0883a`), extrai para
+- **Payload final**: [`dist/engine-payload.tar.gz`](dist/engine-payload.tar.gz) — **86.85 MiB**
+  (`sha256 f38a8e97e63b089ce38c001aa1264b96ea68ef994a53298597bd061d3579d2bf`), extrai para
   **240.92 MiB** (2 155 arquivos + 323 symlinks). Metadados/hashes em
   [`dist/engine-manifest.json`](dist/engine-manifest.json) e [`dist/SHA256SUMS`](dist/SHA256SUMS).
   Fallback `targetSdk≥29` em [`dist/proot-jni/`](dist/proot-jni/).
@@ -45,7 +45,7 @@ baixa via **DepotDownloaderMod 3.4.0** (.NET 9 ARM64), roda **Steamless** e apli
 engine/
   README.md            este arquivo
   INTEGRATION.md       contrato do app (fonte de verdade da integração)
-  VERSION              versão do engine (1.1.5)
+  VERSION              versão do engine (1.1.6)
   dist/                artefatos prontos para o APK (payload, manifest, SHA256SUMS, proot-jni)
   build/
     build_engine.sh    build reproduzível (fetch + rootfs + payload + dist)
@@ -113,13 +113,13 @@ muda a cada build.
 | E2E rootfs ARM64 via qemu: `--health`, `list 1002300.zip`, download+Goldberg | PC (qemu) | `ok=true`; 4 depots; VHOLUME ok |
 | Payload extraído + launcher (stub proot): tradução `/app`,`/sdcard`, binds, `cleanup` | PC | OK; `--health` ok a partir do payload extraído |
 | `python3 engine/tests/test_pics.py` (offline, fixtures reais) | PC | 15 testes OK |
-| `python3 engine/tests/test_download.py` (downloader falso) | PC | 30 testes OK |
+| `python3 engine/tests/test_download.py` (downloader falso) | PC | 33 testes OK |
 | `python3 engine/tests/test_launcher.py` (volumes removíveis, proot falso) | PC | 13 testes OK |
 | Payload 1.1.5 ARM64 em aparelho: `--health`, `info 1002300`, download real de 978 MB | Thor (Android 13) + S25 (Android 17) | OK; ~102 s / ~107 s, arquivos e `meta.json` conferidos |
 | Launcher com volume removível, proot x86 real | PC | grava no volume; o launcher anterior gravava no rootfs |
 | Payload 1.1.1 ARM64 via qemu: `--health`, `info 367520 1002300 999999999` ao vivo | PC (qemu) | OK; build 22529139 / 6749053; app inexistente em `errors` |
 
-Testes offline: `python3 engine/tests/test_pics.py`, `test_download.py` e `test_launcher.py` (58 testes).
+Testes offline: `python3 engine/tests/test_pics.py`, `test_download.py` e `test_launcher.py` (65 testes).
 Reprodução rápida no PC:
 [`tests/smoke_host.sh`](tests/smoke_host.sh) (precisa de `ACCELA_HOME` x64 preparado; ver script).
 

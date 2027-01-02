@@ -58,6 +58,7 @@ class SettingsStoreTest {
         assertEquals(16, defaults.maxDownloads)
         assertTrue(defaults.runSteamless)
         assertTrue(defaults.autoSkipSingleChoice)
+        assertTrue(defaults.keepWifi)
         assertFalse(defaults.dynamicColor)
         assertEquals("#C06C84", defaults.accentColor)
         assertTrue(defaults.gifEnabled)
@@ -127,6 +128,7 @@ class SettingsStoreTest {
                 maxDownloads = 999,
                 runSteamless = false,
                 autoSkipSingleChoice = false,
+                keepWifi = false,
                 accentColor = "c06c84",
                 gifEnabled = false,
                 secondScreenEnabled = true,
@@ -143,6 +145,7 @@ class SettingsStoreTest {
         assertEquals(255, saved.maxDownloads)
         assertFalse(saved.runSteamless)
         assertFalse(saved.autoSkipSingleChoice)
+        assertFalse(saved.keepWifi)
         assertEquals("#C06C84", saved.accentColor)
         assertFalse(saved.gifEnabled)
         assertTrue(saved.secondScreenEnabled)

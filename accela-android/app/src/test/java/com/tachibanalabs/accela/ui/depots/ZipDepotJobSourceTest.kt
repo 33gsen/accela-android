@@ -73,6 +73,12 @@ class ZipDepotJobSourceTest {
     }
 
     @Test
+    fun dlcIsChosenHereTooAndCanBeLeftOut() {
+        val depots = listOf(DepotUi("1", recommendedByEngine = true), DepotUi("2", isDlc = true, recommendedByEngine = true), DepotUi("3", isDlc = true, excluded = true, recommendedByEngine = false))
+        assertEquals(setOf("1", "2"), DepotPreselect.recommend(depots).selectedIds)
+    }
+
+    @Test
     fun missingZipIsExplainedInsteadOfShowingDemoData() = runTest {
         try {
             ZipDepotJobSource({ null }, { list }, { steam }).listDepots(null)

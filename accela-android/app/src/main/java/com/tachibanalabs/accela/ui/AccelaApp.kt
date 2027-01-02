@@ -4,6 +4,8 @@ package com.tachibanalabs.accela.ui
 
 import com.tachibanalabs.accela.ui.ports.PortCopy
 import com.tachibanalabs.accela.ui.ports.PortSheet
+import com.tachibanalabs.accela.ui.dlc.DlcSheet
+import com.tachibanalabs.accela.ui.protection.ProtectionSheet
 import com.tachibanalabs.accela.ui.stage.PortAction
 import android.Manifest
 import android.content.Intent
@@ -419,8 +421,13 @@ private fun AccelaShell(
                 }
             }
         }
+        PalcoActions.onDlc = controller::manageDlc
         PalcoActions.onOpenGame = { focus -> controller.openGame(focus.gameName, focus.path, focus.appId) }
         PalcoActions.portConfirmed = controller.ports.confirmed
+        PalcoActions.onLook = { appId ->
+            controller.protection.look(appId)
+            controller.dlc.look(appId)
+        }
         PalcoActions.onPortSide = controller.ports::setSide
         PalcoActions.onPort = { appId, action ->
             val version = controller.state.value.let { it.ports.version(appId, it.library) }
@@ -521,11 +528,12 @@ private fun AccelaShell(
     // ---- Shell-level pickers/permissions (used by Home, Hubcap, Cloudflare fallback, Biblioteca) ----
     val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            controller.addZipFromUri(uri, JobSource.ZIP_PICKER)
+            controller.addZipFromUri(uri, JobSource.ZIP_PICKER) {
+                haptics.perform(AccelaHaptic.Confirm)
+                notify(tr("Zip added to queue", "Zip adicionado à fila"))
+            }
             controller.closeCloudflareVerification()
             goTop("home")
-            haptics.perform(AccelaHaptic.Confirm)
-            notify(tr("Zip added to queue", "Zip adicionado à fila"))
         }
     }
     val launchZipPicker: () -> Unit = {
@@ -569,6 +577,7 @@ private fun AccelaShell(
         }
         controller.runners.refresh()
         controller.ports.refresh()
+        controller.protection.refresh()
         controller.appUpdate.onResumed()
     }
     // Opening the app is what starts the silent update check (every few hours at most).
@@ -579,10 +588,11 @@ private fun AccelaShell(
     LaunchedEffect(launch.nonce) {
         if (launch.demo != null) controller.applyDemo(launch.demo)
         if (launch.uris.isNotEmpty()) {
-            launch.uris.forEach { controller.addZipFromUri(it, JobSource.INTENT) }
+            launch.uris.forEach { uri ->
+                controller.addZipFromUri(uri, JobSource.INTENT) { notify(tr("Zip received · added to queue", "Zip recebido · adicionado à fila")) }
+            }
             controller.closeCloudflareVerification()
             goTop("home")
-            notify(tr("Zip received · added to queue", "Zip recebido · adicionado à fila"))
         }
         when (val route = launch.route) {
             null -> Unit
@@ -831,10 +841,11 @@ private fun AccelaShell(
                         zipPath = zipPath,
                         selectedDepotIds = result.selectedDepotIds,
                         destinationOverride = result.destinationPath,
-                    )
-                    goTop("home")
-                    haptics.perform(AccelaHaptic.Confirm)
-                    notify(tr("${result.gameName} added to queue", "${result.gameName} adicionado à fila") + " · ${com.tachibanalabs.accela.ui.state.EngineCopy.contentCount(result.selectedDepotIds.size)}")
+                    ) {
+                        goTop("home")
+                        haptics.perform(AccelaHaptic.Confirm)
+                        notify(tr("${result.gameName} added to queue", "${result.gameName} adicionado à fila") + " · ${com.tachibanalabs.accela.ui.state.EngineCopy.contentCount(result.selectedDepotIds.size)}")
+                    }
                 },
                 onCancel = { back() },
                 onOpenSettings = openDestination,
@@ -1133,6 +1144,11 @@ private fun AccelaShell(
         // asks for it via the header Palco button when there is no 2nd screen / it is disabled.
         PalcoOverlay(controller = palco)
 
+        // These can be asked for on the second screen while a search is being typed here: the keyboard gives them the room.
+        val asking = state.runnerSheet != null || state.portSheet != null || state.protectionWarning != null || state.dlcQuestion != null
+        val typing = androidx.compose.ui.platform.LocalFocusManager.current
+        LaunchedEffect(asking) { if (asking) typing.clearFocus() }
+
         // "Open in…" for any game, tapped on either screen.
         state.runnerSheet?.let { sheet ->
             RunnerSheet(sheet, controller.runners, state.runnerPort) { port ->
@@ -1144,6 +1160,26 @@ private fun AccelaShell(
         // Download on a game with several Android versions, tapped on either screen.
         state.portSheet?.let { sheet ->
             PortSheet(sheet, onDismiss = controller.ports::closeSheet, onConfirm = { controller.ports.confirm(sheet.appId, it) })
+        }
+
+        // Any download of a protected PC game, tapped on either screen.
+        state.protectionWarning?.let { warning ->
+            ProtectionSheet(
+                warning,
+                onDismiss = { controller.protection.dismiss(warning.appId) },
+                onDownload = { controller.protection.accept(warning.appId) },
+            )
+        }
+
+        // Any download of a PC game with DLC, tapped on either screen.
+        state.dlcQuestion?.let { question ->
+            androidx.compose.runtime.key(question.appId) {
+                DlcSheet(
+                    question,
+                    onDismiss = { controller.dlc.dismiss(question.appId) },
+                    onConfirm = { left -> controller.dlc.answer(question.appId, left) },
+                )
+            }
         }
 
         if (showGlobalConsole) {

@@ -1,4 +1,5 @@
 import accela.build.BundleAndroidVersions
+import accela.build.BundleProtectedGames
 import accela.build.BundleReleaseNotes
 import accela.build.StageEngineAssets
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -117,8 +118,8 @@ android {
         applicationId = "com.tachibanalabs.accela"
         minSdk = 26
         targetSdk = accelaTargetSdk
-        versionCode = 22
-        versionName = "1.9.0"
+        versionCode = 23
+        versionName = "1.9.1"
         vectorDrawables.useSupportLibrary = true
         buildConfigField("int", "TARGET_SDK", "$accelaTargetSdk")
         buildConfigField("boolean", "SAFE_MODE", "$accelaSafeMode")
@@ -215,8 +216,17 @@ val bundleAndroidVersions = tasks.register<BundleAndroidVersions>("bundleAndroid
     outputDir.set(layout.buildDirectory.dir("generated/accelaAndroidVersions"))
 }
 
+/** Games with Denuvo or an anti-cheat: what the app warns about without asking anyone. */
+val bundleProtectedGames = tasks.register<BundleProtectedGames>("bundleProtectedGames") {
+    group = "build"
+    description = "Puts protection/games.json into assets/. Fails when it is missing."
+    list.set(rootProject.file("../protection/games.json"))
+    outputDir.set(layout.buildDirectory.dir("generated/accelaProtectedGames"))
+}
+
 androidComponents {
     onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(bundleProtectedGames, BundleProtectedGames::outputDir)
         variant.sources.assets?.addGeneratedSourceDirectory(bundleAndroidVersions, BundleAndroidVersions::outputDir)
         variant.sources.assets?.addGeneratedSourceDirectory(bundleReleaseNotes, BundleReleaseNotes::outputDir)
         if (accelaWithEngine || accelaEnginePayloadOverride != null) {

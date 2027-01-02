@@ -2,15 +2,20 @@ package com.tachibanalabs.accela.bridge
 
 import android.content.Context
 import android.net.Uri
+import com.tachibanalabs.accela.data.DepotFile
+import com.tachibanalabs.accela.data.DepotFiles
 import com.tachibanalabs.accela.data.DepotList
 import com.tachibanalabs.accela.data.DepotListParser
+import com.tachibanalabs.accela.data.GameLibraryScanner
 import com.tachibanalabs.accela.data.InstallMetaWriter
 import com.tachibanalabs.accela.data.InstallRecord
+import com.tachibanalabs.accela.data.InstalledDepot
 import com.tachibanalabs.accela.data.SteamAppInfo
 import com.tachibanalabs.accela.data.SteamAppInfoCodec
 import com.tachibanalabs.accela.data.SteamInfoBatch
 import com.tachibanalabs.accela.data.SteamInfoException
 import com.tachibanalabs.accela.data.UnfinishedDownload
+import com.tachibanalabs.accela.data.checkedIn
 import com.tachibanalabs.accela.data.chosenFor
 import com.tachibanalabs.accela.data.has
 import com.tachibanalabs.accela.ui.i18n.tr
@@ -21,6 +26,7 @@ import com.tachibanalabs.accela.ui.state.EngineCopy
 import com.tachibanalabs.accela.ui.state.EngineEvent
 import com.tachibanalabs.accela.ui.state.EngineInfo
 import com.tachibanalabs.accela.ui.state.JobPhase
+import com.tachibanalabs.accela.ui.state.JobUpdate
 import com.tachibanalabs.accela.ui.state.LogLevel
 import com.tachibanalabs.accela.ui.state.QueueJob
 import com.tachibanalabs.accela.ui.state.StorageCopy
@@ -44,6 +50,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
 import java.io.File
+import java.io.IOException
 import java.time.Instant
 
 /**
@@ -216,7 +223,7 @@ class RealEngineBridge(
                 val listing = offered?.chosenFor(
                     system = job.system,
                     steam = steamId?.let { id -> withTimeoutOrNull(STEAM_WAIT_MS) { steamInfo(id) } },
-                )
+                )?.checkedIn(zip)
                 if (listing != null && !listing.has(job.system)) {
                     emit(
                         EngineEvent.Failed(
@@ -242,7 +249,7 @@ class RealEngineBridge(
                     )
                     return@flow
                 }
-                selected = listing.defaultSelection.toList()
+                selected = listing.selectionWithout(job.leftDlc).toList()
                 availableIds = listing.depots.map { it.id }
                 if (listing.name.isNotBlank()) gameName = listing.name
                 if (appId.isNullOrBlank() && listing.appId.isNotBlank()) appId = listing.appId
@@ -329,6 +336,24 @@ class RealEngineBridge(
                     tr("Preparing ${EngineCopy.contentCount(selected.size)} in ${dest.substringAfterLast('/')}", "Preparando ${EngineCopy.contentCount(selected.size)} em ${dest.substringAfterLast('/')}"),
                 ),
             )
+
+            val changesDlc = job.update?.let { it.addedDepotIds.isNotEmpty() || it.removedDepotIds.isNotEmpty() } == true
+            if (changesDlc) {
+                try {
+                    job.update?.let { DepotFiles.begin(destDir, incomingFiles(destDir, it, selected, zip)) }
+                } catch (e: IOException) {
+                    runCatching { DepotFiles.undo(destDir) }
+                    emit(
+                        EngineEvent.Failed(
+                            title = tr("Couldn't prepare the game's folder", "Não consegui preparar a pasta do jogo"),
+                            message = tr("Your game was not changed. Check the free space and try again.", "Seu jogo não foi alterado. Veja o espaço livre e tente de novo."),
+                            code = "E_DEST",
+                            elapsedMs = System.currentTimeMillis() - startedAt,
+                        ),
+                    )
+                    return@flow
+                }
+            }
 
             EngineProcesses.stopLeftovers()
             val proc = ProcessBuilder(listOf(File(eng, "accela").absolutePath) + args)
@@ -470,6 +495,7 @@ class RealEngineBridge(
                                     json.parseToJsonElement(line.removePrefix("DONE ").trim()) as? JsonObject
                                 }.getOrNull()
                                 if (payload != null) {
+                                    job.update?.removedDepotIds?.takeIf { it.isNotEmpty() }?.let { runCatching { takeOut(destDir, it, zip) } }
                                     val meta = runCatching { writeMeta(dest, payload, job, zip, availableIds) }
                                         .onFailure { emit(EngineEvent.Log("core.process", LogLevel.WARN, tr("Couldn't save the game's data", "Não consegui salvar os dados do jogo") + ": ${EngineCopy.scrub(it.message ?: it.javaClass.simpleName)}")) }
                                         .getOrNull()
@@ -552,6 +578,8 @@ class RealEngineBridge(
                 processes.remove(job.id, proc)
                 if (proc.isAlive) EngineProcesses.stop(proc)
                 if (!succeeded && !destExisted) removePartialGame(destDir, settings.destination)
+                // The game stays as it was: without the DLC that didn't make it.
+                if (changesDlc) runCatching { if (succeeded) DepotFiles.settle(destDir) else DepotFiles.undo(destDir) }
             }
         } catch (c: CancellationException) {
             throw c // never emit after cancellation (flow exception transparency)
@@ -583,8 +611,29 @@ class RealEngineBridge(
             if (!destDir.exists()) return
             if (File(destDir, ".accela/meta.json").isFile) return
             if (!PartialGameCleanup.isSafeToRemove(destDir, File(root))) return
-            TarGzExtractor.deleteTree(destDir)
+            PartialGameCleanup.remove(destDir)
         }
+    }
+
+    /** Files a DLC change writes over the game: the DLC's, or the game's own ones it gets back. */
+    private fun incomingFiles(gameDir: File, update: JobUpdate, selected: List<String>, zip: File): List<DepotFile> {
+        val lists = DepotFiles.read(zip, DepotFiles.offered(zip).filter { it.id in selected })
+        val gone = removedLists(gameDir, zip).filterKeys { it in update.removedDepotIds }.values.flatten().map { it.key }.toSet()
+        return lists.flatMap { (id, files) -> if (id in update.addedDepotIds) files else files.filter { it.key in gone } }
+    }
+
+    private fun removedLists(gameDir: File, zip: File): Map<String, List<DepotFile>> {
+        val installed = installedDepots(gameDir)
+        return DepotFiles.read(zip, installed) + DepotFiles.kept(gameDir, installed)
+    }
+
+    private fun installedDepots(gameDir: File): List<InstalledDepot> =
+        GameLibraryScanner.readMeta(gameDir)?.depots.orEmpty().map { InstalledDepot(it.id, it.manifestId) }
+
+    /** Deletes the files of the depots in [gone], now that the game has its own version of the shared ones. */
+    private fun takeOut(gameDir: File, gone: Set<String>, zip: File) {
+        val lists = removedLists(gameDir, zip)
+        DepotFiles.removal(gameDir, lists, installedDepots(gameDir).map { it.id }, gone)?.let { DepotFiles.delete(gameDir, it.delete) }
     }
 
     // -----------------------------------------------------------------------------------------
@@ -727,9 +776,13 @@ class RealEngineBridge(
                 toBuild = job.update?.toBuild,
                 system = job.system,
                 port = job.port?.repo,
+                removedDepotIds = job.update?.removedDepotIds.orEmpty(),
             ),
             nowIso = Instant.now().toString(),
-        )
+        ).also {
+            // What tells one DLC's files from the game's, for the day it is taken out.
+            runCatching { DepotFiles.keep(File(dest), zip, installedDepots(File(dest))) }
+        }
 
     private fun sanitizeDirName(raw: String): String =
         raw.trim().replace(Regex("[\\\\/:*?\"<>|\\n\\r\\t]"), "_").trim('.', ' ').take(80)

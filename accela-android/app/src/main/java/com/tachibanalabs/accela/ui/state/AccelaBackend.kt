@@ -107,6 +107,7 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
             maxDownloads = prefs.getInt(KEY_MAX_DL, defaults.maxDownloads),
             runSteamless = prefs.getBoolean(KEY_STEAMLESS, defaults.runSteamless),
             autoSkipSingleChoice = prefs.getBoolean(KEY_AUTOSKIP, defaults.autoSkipSingleChoice),
+            keepWifi = prefs.getBoolean(KEY_KEEP_WIFI, defaults.keepWifi),
             themeMode = prefs.getString(KEY_THEME, defaults.themeMode) ?: defaults.themeMode,
             accentColor = prefs.getString(KEY_ACCENT, defaults.accentColor) ?: defaults.accentColor,
             pureBlack = prefs.getBoolean(KEY_PURE_BLACK, defaults.pureBlack),
@@ -132,6 +133,7 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
             .putInt(KEY_MAX_DL, s.maxDownloads)
             .putBoolean(KEY_STEAMLESS, s.runSteamless)
             .putBoolean(KEY_AUTOSKIP, s.autoSkipSingleChoice)
+            .putBoolean(KEY_KEEP_WIFI, s.keepWifi)
             .putString(KEY_THEME, s.themeMode)
             .putString(KEY_ACCENT, s.accentColor)
             .putBoolean(KEY_PURE_BLACK, s.pureBlack)
@@ -462,6 +464,7 @@ class FakeAccelaBackend(private val context: Context) : AccelaBackend {
         private const val KEY_THEME = "theme_mode"
         private const val KEY_ACCENT = "accent_color"
         private const val KEY_PURE_BLACK = "pure_black"
+        private const val KEY_KEEP_WIFI = "keep_wifi"
         private const val KEY_GIF = "gif_enabled"
         private const val KEY_SECOND_SCREEN = "second_screen_enabled"
         private const val KEY_SECOND_SCREEN_MODE = "second_screen_mode"

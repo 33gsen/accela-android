@@ -196,6 +196,7 @@ fun CompanionScreen(
     // Community data belongs to the focus: a job or its result never asks for it.
     val community = state.community?.takeIf { moment.isFocus }
     var reports by remember { mutableStateOf<ReportsRequest?>(null) }
+    LaunchedEffect(appId, moment) { if (moment == CompanionMoment.HUBCAP) PalcoActions.onLook(appId) }
     LaunchedEffect(community?.appId) { community?.let { PalcoActions.community.open(it.appId) } }
     LaunchedEffect(gameKey, community == null) {
         if (community == null || reports?.gameKey != gameKey) reports = null

@@ -58,6 +58,10 @@ data class ShellState(
     /** The Android version "Open in…" can offer beside the PC game apps. */
     val runnerPort: PortView?,
     val portSheet: PortSheetState?,
+    /** The protected game someone is about to download. */
+    val protectionWarning: ProtectionWarning?,
+    /** The game whose DLC someone is choosing. One question at a time: the warning goes first. */
+    val dlcQuestion: DlcQuestion?,
     /** Only which screen of the updater is open or waiting: its progress never reaches the shell. */
     val updateMoment: AppUpdateMoment?,
     val updateWaiting: AppUpdateMoment?,
@@ -75,6 +79,8 @@ fun AppUiState.forShell() = ShellState(
     runnerSheet = runners.sheet,
     runnerPort = runners.sheet?.game?.steamAppId?.let { openablePort(it.toString()) },
     portSheet = portSheet(),
+    protectionWarning = protection.warnings.firstOrNull(),
+    dlcQuestion = dlc.questions.firstOrNull().takeIf { protection.warnings.isEmpty() },
     updateMoment = appUpdate.moment,
     updateWaiting = appUpdate.waiting,
     updateStays = appUpdate.moment == AppUpdateMoment.UPDATE && !appUpdate.canPutOff(hasActive),
@@ -130,6 +136,8 @@ fun AppUiState.forSettings(): AppUiState = copy(
     community = Blank.community,
     discover = Blank.discover,
     ports = Blank.ports,
+    protection = Blank.protection,
+    dlc = Blank.dlc,
     runners = Blank.runners,
     recentZip = null,
 )
@@ -142,6 +150,8 @@ fun AppUiState.forStatus(): AppUiState = copy(
     community = Blank.community,
     discover = Blank.discover,
     ports = Blank.ports,
+    protection = Blank.protection,
+    dlc = Blank.dlc,
     runners = Blank.runners,
     appUpdate = Blank.appUpdate,
     recentZip = null,

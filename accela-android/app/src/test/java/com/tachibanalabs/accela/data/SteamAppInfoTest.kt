@@ -82,7 +82,16 @@ class SteamAppInfoTest {
     }
 
     @Test
-    fun sizeIgnoresOtherSystemsLanguagesDlcAndRedistributables() {
+    fun emptyContentIsNotAnUnknownSize() {
+        val text = """{"ok":true,"apps":{"1":{"appid":"1","depots":[{"id":"11","manifest":{"gid":"5","size":100,"download":50}},{"id":"12","dlcappid":"7","manifest":{"gid":"6","size":0,"download":0}}]}}}"""
+        val info = SteamAppInfoCodec.parseBatch(text).apps.getValue("1")
+        assertEquals(SteamGameSize(100L, 50L), info.size)
+        assertEquals(listOf(DlcContent("7", 0L)), info.dlc)
+        assertEquals(info, SteamAppInfoCodec.decode(SteamAppInfoCodec.encode(info)))
+    }
+
+    @Test
+    fun sizeIgnoresOtherSystemsLanguagesAndRedistributables() {
         val info = app(
             depot("11", 100L),
             depot("12", 20L, os = emptyList()),
@@ -95,7 +104,22 @@ class SteamAppInfoTest {
             depot("18", 400L, name = "Game Soundtrack"),
         )
         assertEquals(listOf("11", "12"), SteamDepotSelection.baseDepots(info).map { it.id })
-        assertEquals(120L, info.size?.diskBytes)
+        assertEquals(listOf("11", "12", "16"), SteamDepotSelection.gameDepots(info).map { it.id })
+        assertEquals("the DLC comes along, so it counts", 520L, info.size?.diskBytes)
+        assertEquals(listOf(DlcContent("77", 400L)), info.dlc)
+        assertEquals("without it", 120L, info.sizeWithout(setOf("77"))?.diskBytes)
+        assertEquals("another game's DLC changes nothing", 520L, info.sizeWithout(setOf("99"))?.diskBytes)
+    }
+
+    @Test
+    fun dlcIsListedWhenThereIsAGameWithoutIt() {
+        assertEquals(emptyList<DlcContent>(), app(depot("11", 100L)).dlc)
+        assertEquals(emptyList<DlcContent>(), app(depot("16", 100L, dlc = "77")).dlc)
+        val unknown = app(depot("11", 100L), depot("16", null, dlc = "77"))
+        assertEquals(listOf(DlcContent("77", null)), unknown.dlc)
+        assertEquals("the game's own size is still true", 100L, unknown.size?.diskBytes)
+        assertEquals("one DLC in two parts, and another", listOf(DlcContent("7", 20L), DlcContent("8", 10L)), app(depot("11", 1L), depot("12", 10L, dlc = "7"), depot("13", 10L, dlc = "7"), depot("14", 10L, dlc = "8")).dlc)
+        assertEquals("a DLC for the Mac isn't ours", listOf(DlcContent("7", 5L)), app(depot("11", 1L), depot("12", 5L, dlc = "7"), depot("13", 10L, dlc = "8", os = listOf("macos"))).dlc)
     }
 
     @Test

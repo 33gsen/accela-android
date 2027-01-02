@@ -101,7 +101,8 @@ sealed interface DepotEvent {
  * The heuristic runs on top of the engine's depot list and is intentionally conservative: it only
  * **pre-selects** what is needed to play, the user can mark anything else manually.
  *
- * 1. **Never pre-select**: blacklisted / engine-excluded depots, DLCs/expansions (`isDlc`),
+ * 1. **Never guess at**: blacklisted / engine-excluded depots, DLCs/expansions (`isDlc`; the
+ *    engine's own recommendation brings them, see 5),
  *    depots with `sizeBytes == 0`, and ids in ACCELA's `DEPOT_BLACKLIST` (port of
  *    `ui/assets.py` from the desktop app, mirrored here for parity).
  * 2. **OS target = Windows** (the Thor runs GameNative/Wine): keep `windows` and neutral/empty OS;
@@ -167,8 +168,8 @@ object DepotPreselect {
             return Recommendation(emptySet(), warnings)
         }
 
-        // 5) Engine recommendation wins when present.
-        val engineRecommended = eligible.filter { it.recommendedByEngine == true }
+        // 5) Engine recommendation wins when present, DLC included, as on the game's page.
+        val engineRecommended = depots.filter { it.recommendedByEngine == true && !isBlocked(it) }
         if (engineRecommended.isNotEmpty()) {
             return Recommendation(engineRecommended.map { it.id }.toSet(), warnings)
         }

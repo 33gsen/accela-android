@@ -718,7 +718,7 @@ private fun LastJobCard(
             else -> StatusTone.NEUTRAL
         }
         val title = when (job.status) {
-            JobStatus.DONE -> if (job.isUpdate) tr("Updated", "Atualizado") else tr("Completed", "Concluído")
+            JobStatus.DONE -> if (job.isDlcOnly) job.doneLabel else if (job.isUpdate) tr("Updated", "Atualizado") else tr("Completed", "Concluído")
             JobStatus.FAILED -> tr("Failed", "Falhou")
             JobStatus.CANCELLED -> tr("Cancelled", "Cancelado")
             JobStatus.RUNNING -> tr("In progress", "Em andamento")

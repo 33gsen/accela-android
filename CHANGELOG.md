@@ -5,6 +5,22 @@ User-facing release notes live under [`release/notes/`](release/notes/). Each Gi
 in its body and in `latest.json` (English and Português). The app bundles the current version's notes for
 its What's New screen, so every release must include them.
 
+## 1.9.1
+
+- **Choosing the DLC.** Tapping Download on a PC game with DLC shows all of it with covers and sizes, and the
+  size on a game's page includes it. DLC that Steam keeps in an app of its own is now listed too.
+- **DLC in the Library.** DLC of an installed game can be added or removed without downloading the game again.
+  A change that is cancelled or fails is undone. Updates bring new DLC; what was left out stays out.
+- **Denuvo and anti-cheat warning.** ACCELA warns before the download. It reads the game's Steam page and a list
+  of more than 1,000 games that updates by itself.
+- **Downloads.** Percentage and speed keep moving while a large file is downloading. When another app
+  turns the Wi-Fi off with the screen, ACCELA turns it back on until the download ends (Settings → Downloads).
+- Fixes downloads that stopped at "Content not available" when a DLC had no key for one of its languages (The
+  Sims 4), cancelled downloads showing as "In library", PC ratings on the pages of Android versions, and games that
+  Steam publishes more than once being counted and downloaded once per copy (Control, Mad Max, Resident Evil 6).
+
+Full notes: [English](release/notes/1.9.1.en.md) · [Português](release/notes/1.9.1.pt-BR.md).
+
 ## 1.9.0
 
 - **More Android versions.** The list went from 143 games to more than 1,100, now including games that aren't

@@ -100,7 +100,6 @@ import com.tachibanalabs.accela.ui.theme.AccelaMotion
 import com.tachibanalabs.accela.ui.theme.readable
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 /*
  * The life of a download: processing → success / error, on the second screen and in Home.
@@ -385,7 +384,7 @@ private fun Percent(known: Boolean, progress: State<Float>, paused: Boolean, col
         label = "job-percent",
     ) { determinate ->
         Text(
-            text = if (determinate) "${(progress.value * 100f).roundToInt()}%" else tr("Preparing", "Preparando"),
+            text = if (determinate) formatPercent(progress.value) else tr("Preparing", "Preparando"),
             style = MaterialTheme.typography.displayMedium.copy(
                 fontSize = if (determinate) size.sp else (size * 0.5f).sp,
                 lineHeight = (size + 4).sp,
@@ -751,7 +750,7 @@ internal fun ErrorMoment(scene: CompanionScene, ctx: StageContext) {
     // 0 % and 100 % say nothing about where it stopped.
     val stoppedAt = e.stoppedAt?.takeIf { it in 0.01f..0.995f }
     val headline = e.title
-    val stopped = stoppedAt?.let { tr("Stopped at ${(it * 100f).roundToInt()}%", "Parou em ${(it * 100f).roundToInt()}%") }
+    val stopped = stoppedAt?.let { tr("Stopped at ${formatPercent(it)}", "Parou em ${formatPercent(it)}") }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val arrangement = arrangementFor(ctx, maxWidth, maxHeight)

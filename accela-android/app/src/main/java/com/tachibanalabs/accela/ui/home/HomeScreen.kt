@@ -161,9 +161,10 @@ fun HomeScreen(
 
     val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            controller.addZipFromUri(uri, JobSource.ZIP_PICKER)
-            haptics.perform(AccelaHaptic.Confirm)
-            notify(tr("Zip added to queue", "Zip adicionado à fila"))
+            controller.addZipFromUri(uri, JobSource.ZIP_PICKER) {
+                haptics.perform(AccelaHaptic.Confirm)
+                notify(tr("Zip added to queue", "Zip adicionado à fila"))
+            }
         }
     }
     val launchPicker: () -> Unit = {
@@ -171,9 +172,10 @@ fun HomeScreen(
     }
 
     val useZip: (com.tachibanalabs.accela.ui.state.RecentZip) -> Unit = { zip ->
-        controller.enqueueFile(zip.name, JobSource.RECENT_ZIP, zipPath = zip.path)
-        haptics.perform(AccelaHaptic.Confirm)
-        notify(tr("${zip.name} added to queue", "${zip.name} adicionado à fila"))
+        controller.enqueueFile(zip.name, JobSource.RECENT_ZIP, zipPath = zip.path) {
+            haptics.perform(AccelaHaptic.Confirm)
+            notify(tr("${zip.name} added to queue", "${zip.name} adicionado à fila"))
+        }
     }
 
     val settings = state.settings
@@ -430,7 +432,7 @@ fun HomeScreen(
             onMoveDown = { controller.moveDown(it) },
             onRemove = { controller.removeQueued(it) },
             onCancelActive = {
-                val update = state.activeJob?.isUpdate == true
+                val update = state.activeJob?.readsAsUpdate == true
                 controller.cancelActiveJobQuietly()
                 showQueue = false
                 notify(if (update) tr("Update cancelled", "Atualização cancelada") else tr("Download cancelled", "Download cancelado"))
@@ -474,12 +476,13 @@ fun HomeScreen(
         AccelaCancelDialog(
             // An update is known by its game; a download, by the zip the user picked.
             subject = active?.let { if (it.isUpdate) it.displayName else it.fileName } ?: tr("this download", "o download atual"),
-            update = active?.isUpdate == true,
+            update = active?.readsAsUpdate == true,
+            dlc = active?.isDlcOnly == true,
             onDismiss = { showCancelDialog = false },
             onConfirm = {
                 showCancelDialog = false
                 controller.cancelActiveJobQuietly()
-                notify(if (active?.isUpdate == true) tr("Update cancelled", "Atualização cancelada") else tr("Download cancelled", "Download cancelado"))
+                notify(if (active?.readsAsUpdate == true) tr("Update cancelled", "Atualização cancelada") else tr("Download cancelled", "Download cancelado"))
             },
         )
     }
@@ -834,6 +837,7 @@ private fun PhoneHomeIdle(
 private fun AccelaCancelDialog(
     subject: String,
     update: Boolean,
+    dlc: Boolean,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
@@ -845,6 +849,8 @@ private fun AccelaCancelDialog(
                 "$subject stays installed, but the update will be incomplete. Update it again to finish.",
                 "$subject continua instalado, mas a atualização fica incompleta. Atualize de novo para terminar.",
             )
+        } else if (dlc) {
+            tr("$subject goes back to how it was before.", "$subject volta a ficar como estava antes.")
         } else {
             tr("Current progress for $subject will be lost. You can download it again later.", "O progresso atual de $subject será perdido. Você pode baixar de novo depois.")
         },

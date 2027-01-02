@@ -257,9 +257,10 @@ fun HubcapScreen(
 
     val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            controller.addZipFromUri(uri, JobSource.ZIP_PICKER)
-            onSnackbar(tr("Zip added to queue", "Zip adicionado à fila"))
-            onGoHome()
+            controller.addZipFromUri(uri, JobSource.ZIP_PICKER) {
+                onSnackbar(tr("Zip added to queue", "Zip adicionado à fila"))
+                onGoHome()
+            }
         }
     }
     val pickZipFallback: () -> Unit = {

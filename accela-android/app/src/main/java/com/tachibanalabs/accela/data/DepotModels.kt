@@ -29,10 +29,14 @@ data class Depot(
     val isDlc: Boolean = false,
     val dlcAppId: String? = null,
     val manifestId: String? = null,
+    /** The package names it and has no files or no key for it. */
+    val missing: Boolean = false,
     /** Pré-seleção inteligente (true = marcado por padrão). */
     val recommended: Boolean = true,
     /** Fora do alvo do Thor (ex.: Mac/Linux ou variante em outro idioma); a UI pode ocultar ou mostrar esmaecido. */
     val excluded: Boolean = false,
+    /** The content kept in its place, when this is the same game published once more. */
+    val copyOf: String? = null,
 ) {
     val blacklisted: Boolean get() = excluded
     val displayName: String get() = name.ifBlank { tr("Content $id", "Conteúdo $id") }
@@ -59,6 +63,18 @@ data class DepotList(
             return recommended.ifEmpty { depots.map { it.id }.toSet() }
         }
 
+    /**
+     * The default without the DLC in [left] (Steam app IDs). When none of the DLC Steam lists is wanted,
+     * the one only the package knows of stays out too. All of it when nothing else is left: that is no game.
+     */
+    fun selectionWithout(left: Set<String>): Set<String> {
+        if (left.isEmpty()) return defaultSelection
+        val dlc = depots.filter { it.isDlc }
+        val none = dlc.mapNotNull { it.dlcAppId }.all { it in left }
+        val out = dlc.filter { none || it.dlcAppId in left }.map { it.id }.toSet()
+        return (defaultSelection - out).ifEmpty { defaultSelection }
+    }
+
     val totalBytes: Long get() = depots.sumOf { it.sizeBytes }
     val selectedDefaultBytes: Long get() = totalBytes(defaultSelection)
 
@@ -77,6 +93,43 @@ typealias DepotListResult = DepotList
 fun DepotList.chosenFor(system: GameSystem, steam: SteamAppInfo?): DepotList =
     if (raw.isEmpty()) this else DepotListParser.parse(raw, system, steam)
 
+/**
+ * What the file lists of the package say about the copies that only the sizes pointed to. Content that shares few
+ * files with the one kept is another part of the game and comes too; of real copies, one left behind in an old
+ * build gives its place to the current one.
+ */
+fun DepotList.checked(lists: Map<String, PackedDepot>): DepotList {
+    val groups = depots.filter { it.copyOf != null }.groupBy { it.copyOf }
+    if (groups.isEmpty()) return this
+    val keep = HashSet<String>()
+    val drop = HashMap<String, String>()
+    for ((first, copies) in groups) {
+        val own = lists[first] ?: continue
+        val real = copies.filter { copy ->
+            val other = lists[copy.id] ?: return@filter true
+            val shared = own.files.count { it in other.files }
+            (shared >= SHARED * minOf(own.files.size, other.files.size)).also { if (!it) keep += copy.id }
+        }
+        val current = real.mapNotNull { copy -> lists[copy.id]?.createdAtSec?.let { copy.id to it } }.maxByOrNull { it.second } ?: continue
+        if (first != null && own.createdAtSec != null && current.second - own.createdAtSec > OLD_BUILD_SEC) {
+            keep += current.first
+            drop[first] = current.first
+        }
+    }
+    return copy(
+        depots = depots.map { depot ->
+            when (depot.id) {
+                in keep -> depot.copy(recommended = true, excluded = false, copyOf = null)
+                in drop -> depot.copy(recommended = false, excluded = true, copyOf = drop[depot.id])
+                else -> depot
+            }
+        },
+    )
+}
+
+private const val SHARED = 0.8
+private const val OLD_BUILD_SEC = 180L * 24 * 3600
+
 /** Something in the package was made for [system]. Windows needs no saying: it is what a game is made for. */
 fun DepotList.has(system: GameSystem): Boolean =
     system == GameSystem.WINDOWS || depots.any { system in DepotSelection.systems(it) }
@@ -88,7 +141,9 @@ fun DepotList.has(system: GameSystem): Boolean =
  *    pode pedir a cópia de Linux ou de Mac: aí o alvo é ela;
  *  - variantes em idioma não-inglês (ex.: "Russian Windows") são excluídas quando existe
  *    alternativa neutra/inglesa; `includeAllOs`/`includeOtherLanguages` desligam cada regra.
- *  - DLCs não são excluídos automaticamente (o usuário decide na tela de depots).
+ *  - o mesmo jogo publicado mais de uma vez (Control, Mad Max, Resident Evil 6) conta e baixa uma vez só: ver [copies];
+ *  - DLCs não são excluídos automaticamente (o usuário decide quando toca em Baixar ou na
+ *    tela de conteúdo) e não mandam na escolha: quem diz quais sistemas e idiomas existem é o jogo base.
  */
 object DepotSelection {
 
@@ -155,8 +210,10 @@ object DepotSelection {
         val osInfo = depots.associate { it.id to detectOs(it) }
         val langInfo = depots.associate { it.id to detectLanguage(it) }
 
+        val base = depots.filterNot { it.isDlc }.ifEmpty { depots }
+
         // Só exclui os outros sistemas se existir algum depot do alvo ou neutro.
-        val hasTargetOrNeutral = depots.any { d ->
+        val hasTargetOrNeutral = base.any { d ->
             val os = osInfo[d.id].orEmpty()
             os.isEmpty() || system.id in os
         }
@@ -170,24 +227,54 @@ object DepotSelection {
         }
 
         // Idioma: exclui não-inglês se houver alternativa neutra/inglesa (e não excluída por SO).
-        val hasNeutralLanguage = depots.any { d -> d.id !in osExcluded && langInfo[d.id] == null }
+        val hasNeutralLanguage = base.any { d -> d.id !in osExcluded && langInfo[d.id] == null }
         val langExcluded: Set<String> = if (includeOtherLanguages || !hasNeutralLanguage) {
             emptySet()
         } else {
             depots.filter { d -> d.id !in osExcluded && langInfo[d.id] != null }.map { it.id }.toSet()
         }
 
+        val kept = base.filter { it.id !in osExcluded && it.id !in langExcluded }
+        val copies = copies(kept, langInfo) { d -> osInfo[d.id].orEmpty().let { if (system.id in it) emptySet() else it } }
+
         return depots.map { depot ->
-            val excluded = depot.id in osExcluded || depot.id in langExcluded
+            val excluded = depot.id in osExcluded || depot.id in langExcluded || depot.id in copies
             depot.copy(
                 recommended = !excluded,
                 excluded = excluded,
+                copyOf = copies[depot.id],
                 // preserva os/idioma canônicos derivados quando o engine não mandou
                 os = depot.os ?: osInfo[depot.id]?.takeIf { it.isNotEmpty() }?.joinToString("+"),
                 language = depot.language ?: langInfo[depot.id],
             )
         }
     }
+
+    /**
+     * Games published once per region or edition, each copy whole: same language and the same size to the byte, or
+     * big and within [NEAR] of each other. In the 47 games found this way (1,398 looked at, 2027-01-02) the space the
+     * store asks for is the one of a single copy. What is in the package has the last word: [DepotList.checked].
+     * The first one stays, which is the main one by custom, and one that says it is in English goes before it.
+     */
+    private fun copies(depots: List<Depot>, language: Map<String, String?>, os: (Depot) -> Set<String>): Map<String, String> {
+        val kept = ArrayList<Depot>()
+        val copies = LinkedHashMap<String, String>()
+        depots.filter { !it.isDlc && !it.missing && it.sizeBytes >= MIN_SAME }
+            .sortedWith(compareBy({ !it.language.equals("english", ignoreCase = true) }, { it.id.toLongOrNull() ?: Long.MAX_VALUE }))
+            .forEach { depot ->
+                val first = kept.firstOrNull { sameSize(it.sizeBytes, depot.sizeBytes) && language[it.id] == language[depot.id] && os(it) == os(depot) }
+                if (first == null) kept += depot else copies[depot.id] = first.id
+            }
+        return copies
+    }
+
+    /** A round size is where a file was cut, not a coincidence. */
+    private fun sameSize(a: Long, b: Long): Boolean =
+        if (a == b) a % (1L shl 20) != 0L else minOf(a, b) >= MIN_NEAR && kotlin.math.abs(a - b) <= maxOf(a, b) * NEAR
+
+    private const val MIN_SAME = 100L * 1024 * 1024
+    private const val MIN_NEAR = 3_000_000_000L
+    private const val NEAR = 0.03
 
     fun defaultSelection(depots: List<Depot>): Set<String> {
         val recommended = depots.filter { it.selectedByDefault }.map { it.id }.toSet()
@@ -211,6 +298,7 @@ object DepotSelection {
 object DepotListParser {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val DLC_NAME = Regex("""\bdlc\b""", RegexOption.IGNORE_CASE)
 
     fun parse(text: String): DepotList {
         val trimmed = text.trim()
@@ -267,14 +355,23 @@ object DepotListParser {
     private fun applyHintsAndRecommend(raw: List<Depot>, system: GameSystem, steam: SteamAppInfo?): List<Depot> {
         val hintExcluded = raw.filter { it.excluded || !it.recommended }.map { it.id }.toSet()
         val known = raw.map { depot ->
-            val published = steam?.depot(depot.id) ?: return@map depot
+            // Without Steam's word, the package and the name are all there is. DLC Steam doesn't list was on no screen.
+            val published = steam?.depot(depot.id) ?: return@map depot.copy(
+                isDlc = depot.isDlc || DLC_NAME.containsMatchIn("${depot.name} ${depot.description}"),
+                dlcAppId = depot.dlcAppId?.takeIf { id -> steam == null || steam.depots.any { it.dlcAppId == id } },
+            )
             depot.copy(
+                sizeBytes = depot.sizeBytes.takeIf { it > 0L } ?: published.manifest?.sizeBytes ?: 0L,
                 os = published.os.joinToString(",").ifBlank { depot.os },
                 language = published.language ?: depot.language,
+                // A game is never left without what Steam says is its own.
+                isDlc = published.isDlc,
+                dlcAppId = published.dlcAppId,
             )
         }
         return DepotSelection.recommend(known, system = system).map { depot ->
-            if (depot.id in hintExcluded) depot.copy(recommended = false, excluded = true) else depot
+            // DLC that isn't in the package can't come, and doesn't keep the game from coming.
+            if (depot.id in hintExcluded || depot.missing && depot.isDlc) depot.copy(recommended = false, excluded = true) else depot
         }
     }
 
@@ -312,7 +409,7 @@ object DepotListParser {
         val language = (obj["language"] ?: obj["languages"] ?: obj["lang"] ?: obj["locale"] ?: obj["language_list"])
             ?.let { joinStringOrArray(it) }
             ?.takeIf { it.isNotBlank() && !it.equals("all", ignoreCase = true) && !it.equals("multi", ignoreCase = true) }
-        val dlcAppId = firstString(obj, "dlc_app_id", "dlcAppId", "dlcAppID")?.trim()?.takeIf { it.isNotEmpty() && it != "0" && it != "-1" }
+        val dlcAppId = firstString(obj, "dlc_app_id", "dlcAppId", "dlcAppID", "dlcappid")?.trim()?.takeIf { it.isNotEmpty() && it != "0" && it != "-1" }
         val isDlc = parseBool(obj["is_dlc"] ?: obj["dlc"] ?: obj["isDlc"] ?: obj["isDLC"]) ?: (dlcAppId != null)
         val manifestId = firstString(obj, "manifest_id", "manifestId", "manifest", "manifestid", "manifestID")?.trim()?.takeIf { it.isNotEmpty() }
         val size = parseBytes(obj["size_bytes"] ?: obj["sizeBytes"] ?: obj["size"] ?: obj["total_size"] ?: obj["totalSize"] ?: obj["bytes"] ?: obj["download_size"])
@@ -328,6 +425,7 @@ object DepotListParser {
             isDlc = isDlc,
             dlcAppId = dlcAppId,
             manifestId = manifestId,
+            missing = parseBool(obj["available"]) == false,
             recommended = selectedHint ?: true,
             excluded = excludedHint ?: false,
         )

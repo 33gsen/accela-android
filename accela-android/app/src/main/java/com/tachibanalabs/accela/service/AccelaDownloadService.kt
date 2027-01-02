@@ -8,9 +8,11 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.tachibanalabs.accela.MainActivity
@@ -41,6 +43,7 @@ private const val EXTRA_SUCCESS = "success"
 private const val EXTRA_MESSAGE = "message"
 private const val EXTRA_TO_INSTALL = "to_install"
 private const val EXTRA_CANCELLED = "cancelled"
+private const val EXTRA_KEEP_WIFI = "keep_wifi"
 
 /**
  * Cria os canais de notificação do ACCELA. Chamado no `Application.onCreate` e pelo serviço.
@@ -110,8 +113,8 @@ object DownloadControl {
  *    concluído/erro com som/vibração;
  *  - [stop] encerra sem notificação (ex.: app fechando).
  *
- * O serviço NÃO baixa nada: o motor proot continua rodando no processo do app; o FGS + wakelock
- * mantêm o processo vivo em segundo plano/tela apagada.
+ * O serviço NÃO baixa nada: o motor proot continua rodando no processo do app; o FGS + wakelock +
+ * Wi-Fi lock mantêm o download vivo em segundo plano/tela apagada.
  */
 object AccelaDownloads {
 
@@ -121,12 +124,14 @@ object AccelaDownloads {
         title: String,
         fileName: String,
         notificationsEnabled: Boolean,
+        keepWifi: Boolean,
     ) {
         val intent = Intent(context, AccelaDownloadService::class.java).apply {
             action = ACTION_START
             putExtra(EXTRA_JOB_ID, jobId)
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_FILE, fileName)
+            putExtra(EXTRA_KEEP_WIFI, keepWifi)
             putExtra(EXTRA_NOTIFS, notificationsEnabled)
         }
         runCatching { ContextCompat.startForegroundService(context, intent) }
@@ -202,6 +207,8 @@ class AccelaDownloadService : Service() {
 
     private var snapshot: Snapshot? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+    private var awakeSince = 0L
     private var lastNotifyAt: Long = 0L
     private var lastPct: Int = -1
     private var lastDetail: String = ""
@@ -219,7 +226,7 @@ class AccelaDownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null) {
             stopForegroundCompat()
-            releaseWakeLock()
+            letSleep()
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -237,7 +244,8 @@ class AccelaDownloadService : Service() {
                     notificationsEnabled = intent.getBooleanExtra(EXTRA_NOTIFS, true),
                 )
                 ensureChannels()
-                acquireWakeLock()
+                stayAwake()
+                if (intent.getBooleanExtra(EXTRA_KEEP_WIFI, true)) DownloadWifi.start(this) else DownloadWifi.stop()
                 startForegroundCompat(buildProgressNotification(snapshot!!))
                 lastNotifyAt = System.currentTimeMillis()
                 lastPct = -1
@@ -266,7 +274,10 @@ class AccelaDownloadService : Service() {
                     detail = intent.getStringExtra(EXTRA_DETAIL).orEmpty(),
                     notificationsEnabled = intent.getBooleanExtra(EXTRA_NOTIFS, cur.notificationsEnabled),
                 )
+                // The system took the service down and the download went on: back to the foreground with it.
+                if (snapshot == null) startForegroundCompat(buildProgressNotification(next))
                 snapshot = next
+                stayAwake()
                 val now = System.currentTimeMillis()
                 val pct = next.progress?.let { (it * 100).toInt().coerceIn(0, 100) } ?: -1
                 val detailChanged = next.detail != lastDetail
@@ -288,7 +299,7 @@ class AccelaDownloadService : Service() {
                 val cancelled = intent.getBooleanExtra(EXTRA_CANCELLED, false)
 
                 stopForegroundCompat()
-                releaseWakeLock()
+                letSleep()
                 snapshot = null
                 if (notificationsEnabled && cur != null) {
                     postResultNotification(title, success, message, cancelled, toInstall = intent.getBooleanExtra(EXTRA_TO_INSTALL, false))
@@ -303,7 +314,7 @@ class AccelaDownloadService : Service() {
 
             ACTION_STOP -> {
                 stopForegroundCompat()
-                releaseWakeLock()
+                letSleep()
                 snapshot = null
                 stopSelf()
             }
@@ -311,7 +322,7 @@ class AccelaDownloadService : Service() {
             else -> {
                 // Serviço reiniciado sem intent? Encerra sem deixar FGS órfão.
                 stopForegroundCompat()
-                releaseWakeLock()
+                letSleep()
                 stopSelf(startId)
             }
         }
@@ -319,7 +330,7 @@ class AccelaDownloadService : Service() {
     }
 
     override fun onDestroy() {
-        releaseWakeLock()
+        letSleep()
         super.onDestroy()
     }
 
@@ -453,20 +464,33 @@ class AccelaDownloadService : Service() {
         }
     }
 
-    private fun acquireWakeLock() {
-        if (wakeLock?.isHeld == true) return
+    /**
+     * Keeps the phone working with the screen off: the processor and the Wi-Fi, which many devices put to sleep
+     * (or switch off) with it. Asked again along the way, so a download longer than [AWAKE_MS] never loses it.
+     */
+    private fun stayAwake() {
+        val now = SystemClock.elapsedRealtime()
+        if (wakeLock != null && now - awakeSince < AWAKE_RENEW_MS) return
+        awakeSince = now
         runCatching {
-            val pm = getSystemService(PowerManager::class.java)
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "accela:download").apply {
-                setReferenceCounted(false)
-                acquire(6 * 60 * 60 * 1000L) // até 6h; liberado no fim/cancelamento/onDestroy
-            }
+            val lock = wakeLock ?: getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "accela:download").apply { setReferenceCounted(false) }.also { wakeLock = it }
+            lock.acquire(AWAKE_MS)
+        }
+        runCatching {
+            @Suppress("DEPRECATION") // The one that replaces it only counts with the screen on.
+            val lock = wifiLock ?: (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
+                .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "accela:download").apply { setReferenceCounted(false) }.also { wifiLock = it }
+            lock.acquire()
         }
     }
 
-    private fun releaseWakeLock() {
+    private fun letSleep() {
+        DownloadWifi.stop()
         runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
+        runCatching { if (wifiLock?.isHeld == true) wifiLock?.release() }
         wakeLock = null
+        wifiLock = null
     }
 
     private fun handleCancelAction() {
@@ -477,7 +501,7 @@ class AccelaDownloadService : Service() {
             // Sem controller vivo: encerra o FGS e posta cancelamento.
             val cur = snapshot
             stopForegroundCompat()
-            releaseWakeLock()
+            letSleep()
             snapshot = null
             if (cur != null) {
                 postResultNotification(cur.title, success = false, message = tr("Download cancelled.", "Download cancelado."), cancelled = true)
@@ -487,6 +511,8 @@ class AccelaDownloadService : Service() {
     }
 
     companion object {
+        private const val AWAKE_MS = 6 * 60 * 60 * 1000L
+        private const val AWAKE_RENEW_MS = 30 * 60 * 1000L
         private const val ONGOING_ID = 4101
         private const val RESULT_ID = 4102
         private const val CHANNEL_DOWNLOAD = "accela_download"

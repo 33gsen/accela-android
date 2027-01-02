@@ -82,9 +82,10 @@ class GameUpdatesTest {
         val cached = steam("200", depot("11", "b"), depot("12", "c"), depot("13", "d", dlc = "77"), depot("14", "e", os = "macos"))
         // 12 did not exist when the game was installed.
         val added = plan(game(available = setOf("11")), cached)
-        assertEquals(listOf("11" to false, "12" to true), added.depots.map { it.id to it.isNew })
+        assertEquals(listOf("11" to false, "12" to true, "13" to true), added.depots.map { it.id to it.isNew })
+        assertEquals(listOf("13"), added.newDlc.map { it.id })
         // 12 was offered and the user left it out.
-        assertEquals(listOf("11"), plan(game(available = setOf("11", "12")), cached).depots.map { it.id })
+        assertEquals(listOf("11", "13"), plan(game(available = setOf("11", "12")), cached).depots.map { it.id })
         // Unknown offer + nothing changed: a missing depot alone is not an update.
         assertEquals(UpdateState.UpToDate, state(game(), steam("200", depot("11", "a"), depot("12", "c"))))
     }
@@ -101,7 +102,38 @@ class GameUpdatesTest {
         assertEquals(listOf("Upd", "Abc", "Zed", "Mid"), GameUpdatePolicy.sorted(rows).map { it.first.name })
     }
 
+    @Test
+    fun newDlcComesAloneTooButNeverToWhoLeftDlcOut() {
+        val out = steam("200", depot("11", "a"), depot("13", "d", dlc = "77"), depot("14", "e", dlc = "78"))
+        val had = listOf(InstalledDepot("11", "a"), InstalledDepot("13", "d"))
+        assertEquals(listOf("14"), plan(game(depots = had, available = setOf("11", "13")), out).depots.map { it.id })
+        assertEquals("13 was offered and left out", UpdateState.UpToDate, state(game(available = setOf("11", "13")), out))
+        assertEquals("nobody knows what was offered", UpdateState.UpToDate, state(game(), out))
+        assertEquals("already on this build", UpdateState.UpToDate, state(game(build = "200", available = setOf("11")), out))
+    }
+
+    @Test
+    fun whoTookSomeDlcGetsTheNextOneButNotTheRefusedOne() {
+        // 13 (DLC 77) was refused, 14 (DLC 78) was taken; 15 is another part of 77, 16 is new.
+        val had = listOf(InstalledDepot("11", "a"), InstalledDepot("14", "e"))
+        val out = steam("200", depot("11", "a"), depot("13", "d", dlc = "77"), depot("14", "e", dlc = "78"), depot("15", "f", dlc = "77"), depot("16", "g", dlc = "79"))
+        assertEquals(listOf("16"), plan(game(depots = had, available = setOf("11", "13", "14")), out).depots.map { it.id })
+    }
+
     // ---- Hubcap zip against Steam ----
+
+    @Test
+    fun newContentHubcapDoesNotHaveIsNotWaitedForForever() {
+        val p = plan(game(available = setOf("11")), steam("200", depot("11", "a"), depot("13", "d", dlc = "77")))
+        assertEquals(ZipCheck.WithoutNew("200"), UpdateZipVerifier.check(p, zip("200", "11" to "a")))
+        assertEquals("an old zip may still get it", ZipCheck.Behind("150", "200"), UpdateZipVerifier.check(p, zip("150", "11" to "a")))
+        assertEquals(ZipCheck.Behind(null, "200"), UpdateZipVerifier.check(p, zip(null, "11" to "a")))
+        assertEquals(ZipCheck.Behind("200", "200"), UpdateZipVerifier.check(p, zip("200", "11" to "a", "13" to "old")))
+        assertEquals(listOf("13"), (UpdateZipVerifier.check(p, zip("200", "11" to "a", "13" to "d")) as ZipCheck.Ready).depotIds)
+        // With the game itself changed, what Hubcap has goes in without it.
+        val both = plan(game(available = setOf("11")), steam("200", depot("11", "b"), depot("13", "d", dlc = "77")))
+        assertEquals(listOf("11"), (UpdateZipVerifier.check(both, zip("200", "11" to "b")) as ZipCheck.Ready).depotIds)
+    }
 
     @Test
     fun zipWithTheSameManifestsIsReadyWithOnlyTheChangedDepots() {

@@ -10,12 +10,13 @@ import os
 import sys
 import tempfile
 import unittest
+import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "build", "files", "engine"))
 sys.dont_write_bytecode = True
 
-from accela_engine import cli, goldberg, pics  # noqa: E402
+from accela_engine import cli, goldberg, hubcap, pics  # noqa: E402
 from accela_engine.errors import EngineError  # noqa: E402
 
 with open(os.path.join(HERE, "fixtures", "pics_raw.json"), encoding="utf-8") as fh:
@@ -72,6 +73,30 @@ class Normalize(unittest.TestCase):
         self.assertEqual((app["branch"], app["buildid"]), ("beta", "7"))
         self.assertEqual(app["depots"][0]["manifest"], {"gid": "123", "size": 4, "download": None})
 
+    def test_dlc_kept_in_an_app_of_its_own_joins_the_game(self):
+        def files(gid, **config):
+            return {"config": config, "manifests": {"public": {"gid": gid, "size": "9", "download": "4"}}}
+        game = {"dlc": ["20", "30", "40", "50"], "kv": {"common": {"name": "G"}, "depots": {
+            "branches": {"public": {"buildid": "1"}}, "11": files("1"), "21": {**files("2"), "dlcappid": "20"}}}}
+        dlc = {
+            "20": {"kv": {"common": {"name": "Old"}, "depots": {"21": files("99")}}},
+            "30": {"kv": {"common": {"name": "New"}, "depots": {
+                "branches": {"public": {"buildid": "3"}}, "31": files("3", oslist="windows"), "32": files("4", oslist="linux"),
+                "33": {"config": {}}, "34": {**files("5"), "sharedinstall": "1"}, "35": {**files("6"), "depotfromapp": "10"}}}},
+            "40": {"kv": {"common": {"name": "Only a licence"}}},
+        }
+        raw = {"apps": {"10": game}, "dlc": dlc}
+        app = pics.normalize_response(["10"], raw)[0]["10"]
+        self.assertEqual([d["id"] for d in app["depots"]], ["11", "21", "31", "32"])
+        self.assertEqual(depot(app, "21")["manifest"]["gid"], "2")
+        self.assertEqual([(d["name"], d["dlcappid"], d["oslist"]) for d in app["depots"][2:]],
+                         [("New", "30", ["windows"]), ("New", "30", ["linux"])])
+
+    def test_dlc_answer_may_be_missing_or_strange(self):
+        for listed, dlc in ((["20"], None), (["20"], {"20": None}), (["20"], {"20": {"kv": {"depots": "x"}}}), ("20", "x"), (7, {}), ({"0": "20"}, {})):
+            raw = {"apps": {"10": {"dlc": listed, "kv": {"common": {"name": "G"}, "depots": {"11": {}}}}}, "dlc": dlc}
+            self.assertEqual([d["id"] for d in pics.normalize_response(["10"], raw)[0]["10"]["depots"]], ["11"])
+
     def test_tolerates_garbage(self):
         raw = {"kv": {"common": {"name": {"x": 1}}, "depots": {
             "branches": "nope", "10": None, "11": {"config": "x", "manifests": {"public": "777"}},
@@ -82,6 +107,48 @@ class Normalize(unittest.TestCase):
         self.assertEqual([d["id"] for d in app["depots"]], ["11", "12"])
         self.assertEqual(app["depots"][0]["manifest"]["gid"], "777")
         self.assertIsNone(app["depots"][1]["manifest"])
+
+
+class Lua(unittest.TestCase):
+    KEY = "ab" * 32
+    TEXT = """-- 10's Lua and Manifest Created by Hubcap Manifest
+-- Game
+-- MAIN APPLICATION
+addappid(10, 1, "%(k)s") -- Game
+-- MAIN APP DEPOTS
+addappid(11, 1, "%(k)s") -- Game Content
+-- SHARED DEPOTS (from other apps)
+addappid(12, 1, "%(k)s") -- Redist
+-- DLCS WITH DEDICATED DEPOTS
+-- First (AppID: 20)
+addappid(20)
+addappid(21, 1, "%(k)s") -- First - DLC
+-- addappid(22, 1, "MISSING_KEY") -- First - da_DK (no key available)
+-- Second (Deluxe) (AppID: 30)
+addappid(31, 1, "%(k)s") -- Second
+-- DLCS WITHOUT DEDICATED DEPOTS
+addappid(41, 1, "%(k)s") -- Odd
+""" % {"k": KEY}
+
+    def package(self, tmp):
+        path = os.path.join(tmp, "a.zip")
+        with zipfile.ZipFile(path, "w") as zf:
+            zf.writestr("10.lua", self.TEXT)
+            for depot_id in ("11", "12", "21", "31", "41"):
+                zf.writestr("%s_77.manifest" % depot_id, b"")
+        return hubcap.load_zip(path, parse_manifests=False)
+
+    def test_sections_tell_whose_a_depot_is(self):
+        depots = hubcap.parse_lua_text(self.TEXT)["depots"]
+        self.assertEqual({k: d["dlcappid"] for k, d in depots.items()},
+                         {"11": None, "12": None, "21": "20", "22": "20", "31": "30", "41": None})
+
+    def test_content_without_a_key_is_listed_and_never_downloaded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            info = self.package(tmp)
+        listed = {d["id"]: (d["has_key"], d["available"], d["dlcappid"]) for d in info.to_listing()["depots"]}
+        self.assertEqual((listed["21"], listed["22"]), ((True, True, "20"), (False, False, "20")))
+        self.assertNotIn("MISSING_KEY", json.dumps(info.to_listing()))
 
 
 class Query(unittest.TestCase):

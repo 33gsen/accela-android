@@ -7,7 +7,9 @@ For each selected depot (sequentially, like ACCELA desktop):
 
 Every "NN.NN% <file>" line of DepotDownloader carries how much of the whole
 depot is on disk (sizeDownloaded / completeDownloadSize), next to the file it has
-just touched: it is not the progress of that file. The overall % weighs each depot
+just touched: it is not the progress of that file. It only comes when a file is complete, so
+a big one would leave the screen still for minutes: in between, what the system says the
+downloader has written is added (see Written). The overall % weighs each depot
 by its uncompressed size from the manifest; the LUA setManifestid size is used for
 display/aggregation.
 """
@@ -28,6 +30,8 @@ from . import cancel, config, hubcap, manifestinfo
 # One per file, before its content is downloaded: it is being created, or what is there is checked.
 CHECK_LINES = ("Pre-allocating ", "Validating ")
 SPEED_WINDOW = 10.0
+TICK = 1.0  # seconds between two looks at what was written
+TICK_BYTES = 1 << 16  # less than this is the downloader's own chatter, not content
 
 PCT_RE = re.compile(r"^\s*(\d{1,3}(?:\.\d+)?)%\s+(.+?)\s*$")
 DEPOT_DONE_RE = re.compile(
@@ -297,8 +301,11 @@ def _kill_process(proc):
             pass
 
 
-def _run_process(cmd, env, handle_line, sink):
-    """Run DepotDownloader, feeding each output line to `handle_line`. Returns its exit code."""
+def _run_process(cmd, env, handle_line, sink, written, tick):
+    """Run DepotDownloader, feeding each output line to `handle_line`. Returns its exit code.
+
+    `written` follows this process; `tick` is called every TICK seconds while it runs.
+    """
     proc = subprocess.Popen(
         cmd,
         stdout=subprocess.PIPE,
@@ -308,11 +315,16 @@ def _run_process(cmd, env, handle_line, sink):
         env=env,
         start_new_session=True,
     )
+    written.follow(proc.pid)
+    next_tick = time.monotonic() + TICK
     fd = proc.stdout.fileno()
     buf = b""
     try:
         while True:
             _check_cancelled(sink)
+            if time.monotonic() >= next_tick:
+                next_tick = time.monotonic() + TICK
+                tick()
             r, _, _ = select.select([fd], [], [], 0.2)
             if not r:
                 if proc.poll() is not None:
@@ -387,6 +399,46 @@ class Speed:
         return int(max(0, bytes_done - first) / (now - since)) if now - since >= 1.0 else 0
 
 
+class Written:
+    """How much of a depot is on disk, also while no file of it is complete.
+
+    The last percentage the downloader printed, plus what it has written since. The size of the
+    files says nothing (they are created whole), and what they take on disk doesn't either on a card.
+    """
+
+    def __init__(self):
+        self.follow(None)
+
+    def follow(self, pid):
+        """A new downloader: it starts by looking at what is there."""
+        self.pid = pid
+        self.known = 0.0
+        self.then = self._total()
+
+    def _total(self):
+        """Bytes the process wrote so far, or None when the system doesn't tell."""
+        if self.pid is None:
+            return None
+        try:
+            with open("/proc/%d/io" % self.pid) as fh:
+                for line in fh:
+                    if line.startswith("wchar:"):
+                        return int(line.split()[1])
+        except (OSError, ValueError, IndexError):
+            pass
+        return None
+
+    def now(self):
+        """Bytes of the depot on disk, or None when only the percentages can tell."""
+        total = self._total()
+        return None if total is None or self.then is None else self.known + max(0, total - self.then)
+
+    def reported(self, done):
+        """The downloader says how much there is."""
+        self.known = done
+        self.then = self._total()
+
+
 def run_download(plan, info, sink, args):
     """Run all depot downloads. Returns result dict (raises EngineError/Cancelled)."""
     t0 = time.monotonic()
@@ -452,9 +504,39 @@ def run_download(plan, info, sink, args):
             downloaded_compressed = None
             downloaded_uncompressed = None
             chunks = ChunkWatch()
+            written = Written()
+
+            def overall():
+                if total_all > 0:
+                    return min(99.0, (done_prev + depot_done) / total_all * 100.0)
+                return min(99.0, (idx + last_depot_pct / 100.0) / max(1, n_depots) * 100.0)
+
+            def report(now):
+                """Everything the screen shows about the download, from `depot_done`."""
+                nonlocal last_emit
+                last_emit = now
+                bytes_done = done_prev + depot_done
+                # Forced: 1% of a big game is a long time without news.
+                sink.progress(
+                    overall(), force=True, bytes_done=int(bytes_done), bytes_total=int(total_all),
+                    speed=speed_of(bytes_done, now), detail="depot_%s" % did,
+                    depots_done=idx, depots_total=n_depots,
+                )
+
+            def tick():
+                nonlocal depot_done, last_depot_pct
+                there = written.now()
+                if there is None or depot_total <= 0:
+                    return
+                there = min(there, depot_total)
+                if there - depot_done < TICK_BYTES:
+                    return
+                depot_done = there
+                last_depot_pct = depot_done / depot_total * 100.0
+                report(time.monotonic())
 
             def handle_line(line):
-                nonlocal depot_done, last_depot_pct, downloaded_compressed, downloaded_uncompressed, last_emit
+                nonlocal depot_done, last_depot_pct, downloaded_compressed, downloaded_uncompressed
                 line = line.rstrip("\r\n")
                 if not line.strip():
                     return
@@ -473,25 +555,20 @@ def run_download(plan, info, sink, args):
                     speed_of.restart()
                 m = PCT_RE.match(line)
                 if m:
-                    pct = float(m.group(1))
-                    last_depot_pct = max(last_depot_pct, min(100.0, pct))
+                    pct = min(100.0, float(m.group(1)))
+                    there = written.now()
+                    told = depot_total * pct / 100.0
+                    # More than was written: files that were already there, not the network's work.
+                    if there is not None and told - there > max(1 << 22, depot_total * 0.0002):
+                        speed_of.restart()
+                    written.reported(told)
+                    last_depot_pct = max(last_depot_pct, pct)
                     depot_done = depot_total * last_depot_pct / 100.0
-                    if total_all > 0:
-                        overall = (done_prev + depot_done) / total_all * 100.0
-                    else:
-                        overall = (idx + last_depot_pct / 100.0) / max(1, n_depots) * 100.0
                     now = time.monotonic()
-                    bytes_done = done_prev + depot_done
-                    speed = speed_of(bytes_done, now)
-                    overall = min(99.0, overall)
-                    if int(overall) > sink.last_progress_pct or (now - last_emit) > 0.75:
-                        last_emit = now
-                        # Forced: 1% of a big game is a long time without news.
-                        sink.progress(
-                            overall, force=True, bytes_done=int(bytes_done), bytes_total=int(total_all),
-                            speed=speed, detail="depot_%s" % did,
-                            depots_done=idx, depots_total=n_depots,
-                        )
+                    if int(overall()) > sink.last_progress_pct or (now - last_emit) > 0.75:
+                        report(now)
+                    else:
+                        speed_of(done_prev + depot_done, now)
                     return
 
                 dm = DEPOT_DONE_RE.search(line)
@@ -514,7 +591,7 @@ def run_download(plan, info, sink, args):
 
             attempt = 1
             while True:
-                rc = _run_process(cmd, env, handle_line, sink)
+                rc = _run_process(cmd, env, handle_line, sink, written, tick)
                 if rc == 0:
                     break
                 cause, reason = failure_cause(output_tail, rc)
@@ -546,11 +623,11 @@ def run_download(plan, info, sink, args):
                 downloaded_compressed = 0
             done_prev += depot_total
             depot_pct = 100.0
-            overall = (done_prev / total_all * 100.0) if total_all > 0 else (
+            reached = (done_prev / total_all * 100.0) if total_all > 0 else (
                 (idx + 1) / max(1, len(plan["depots"])) * 100.0
             )
             sink.progress(
-                overall, force=True, bytes_done=int(done_prev), bytes_total=int(total_all),
+                reached, force=True, bytes_done=int(done_prev), bytes_total=int(total_all),
                 speed=speed_of(done_prev, time.monotonic()),
                 detail="depot_%s" % did, depots_done=idx + 1, depots_total=n_depots,
             )

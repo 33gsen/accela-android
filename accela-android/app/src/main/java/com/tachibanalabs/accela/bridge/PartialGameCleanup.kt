@@ -19,4 +19,13 @@ object PartialGameCleanup {
         if (File(d, ".accela/meta.json").isFile) return false
         return true
     }
+
+    /**
+     * Deletes [dir], with ACCELA's own folder last: it says the game isn't whole, and thousands of files take
+     * minutes to go. Without it what is left would pass for an installed game meanwhile.
+     */
+    fun remove(dir: File): Boolean {
+        val rest = dir.listFiles().orEmpty().filter { it.name != ".accela" }.map { TarGzExtractor.deleteTree(it) }
+        return rest.all { it } && TarGzExtractor.deleteTree(dir)
+    }
 }

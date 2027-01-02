@@ -1,6 +1,7 @@
 package com.tachibanalabs.accela.data.ports
 
 import com.tachibanalabs.accela.data.GameSystem
+import com.tachibanalabs.accela.data.PublishedFile
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -126,7 +127,7 @@ class PortCatalogTest {
         var now = 1_900_000_000_000L
         var asked = 0
         var published: String? = list(version(), updated = "2027-01-02")
-        fun open() = PortCatalogRepository(listOf(PortList(cache, { list(version(), updated = "2026-12-31") }, { asked++; published })), { now }, Dispatchers.Unconfined)
+        fun open() = PortCatalogRepository(listOf(PublishedFile(cache, { list(version(), updated = "2026-12-31") }, { asked++; published })), { now }, Dispatchers.Unconfined)
         val repo = open()
         assertEquals("2026-12-31", repo.known().updated)
         assertEquals("2027-01-02", repo.newer()!!.updated)
@@ -150,8 +151,8 @@ class PortCatalogTest {
     fun `two lists are one and each keeps its own age`() = runBlocking {
         fun other(updated: String) = list(version(), updated = updated).replace("\"10\"", "\"x-game\"")
         val asked = mutableListOf<String>()
-        val steam = PortList(File(tmp.root, "steam.json"), { list(version()) }, { asked += "steam"; list(version(), updated = "2027-01-02") })
-        val others = PortList(File(tmp.root, "others.json"), { other("2026-12-31") }, { asked += "others"; null })
+        val steam = PublishedFile(File(tmp.root, "steam.json"), { list(version()) }, { asked += "steam"; list(version(), updated = "2027-01-02") })
+        val others = PublishedFile(File(tmp.root, "others.json"), { other("2026-12-31") }, { asked += "others"; null })
         val repo = PortCatalogRepository(listOf(steam, others), io = Dispatchers.Unconfined)
         assertEquals(setOf("10", "x-game"), repo.known().games.keys)
         assertEquals("one of them didn't answer", setOf("10", "x-game"), repo.newer()!!.games.keys)

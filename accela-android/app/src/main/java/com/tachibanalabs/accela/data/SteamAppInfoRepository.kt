@@ -133,7 +133,7 @@ class SteamAppInfoRepository(
         const val TTL_MS = 24L * 60 * 60 * 1000
         const val BATCH = 100
         private const val MAX_ENTRIES = 600
-        private const val SCHEMA = 1
+        private const val SCHEMA = 2 // 2: DLC kept in apps of their own are among the depots
 
         internal fun encodeCache(entries: Map<String, CachedSteamApp>): String = buildJsonObject {
             put("schema", SCHEMA)

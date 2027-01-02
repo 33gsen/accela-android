@@ -20,6 +20,8 @@ data class LibraryDownload(
     val percent: Int? = null,
     val sizeBytes: Long = 0L,
     val isUpdate: Boolean = false,
+    /** Only DLC going into or out of an installed game. */
+    val dlcOnly: Boolean = false,
 ) {
     enum class Stage {
         DOWNLOADING,
@@ -39,8 +41,9 @@ data class LibraryDownload(
             val folder = job.folder ?: return null
             val stage = when (job.status) {
                 JobStatus.FAILED, JobStatus.CANCELLED ->
-                    // A game that was already there keeps its files: the scan has the answer.
-                    if (job.folderIsNew) Stage.CLEANING else return null
+                    // A game that was already there keeps its files: the scan has the answer, once the
+                    // DLC that didn't make it is out of the folder.
+                    if (job.folderIsNew || job.changesDlc) Stage.CLEANING else return null
                 else -> if (job.phase == JobPhase.BAIXANDO && job.progress != null) Stage.DOWNLOADING else Stage.PREPARING
             }
             return LibraryDownload(
@@ -51,6 +54,7 @@ data class LibraryDownload(
                 percent = job.progress?.takeIf { stage == Stage.DOWNLOADING }?.let { (it * 100).toInt().coerceIn(0, 100) },
                 sizeBytes = job.totalBytes,
                 isUpdate = job.isUpdate,
+                dlcOnly = job.isDlcOnly,
             )
         }
     }

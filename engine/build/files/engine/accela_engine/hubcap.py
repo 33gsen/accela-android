@@ -10,6 +10,7 @@ Mirrors the relevant parts of ACCELA desktop's ProcessZipTask:
 The Steam Web API enrichment used by the desktop app (oslist/language) is not
 available offline; os/lang are heuristically inferred from the depot comment.
 """
+import bisect
 import os
 import re
 import zipfile
@@ -44,6 +45,10 @@ _ADDAPPID_RE = re.compile(r"addappid\((.*?)\)(.*)", re.IGNORECASE)
 _SETMANIFEST_RE = re.compile(
     r'setManifestid\(\s*(\d+)\s*,\s*"(.*?)"\s*,\s*(\d+)\s*\)', re.IGNORECASE
 )
+# "-- <DLC> (AppID: 123)" opens a DLC; any "-- SECTION NAME" ends it.
+_SECTION_RE = re.compile(r"^--[ \t]*(?:.*\(AppID:\s*(\d+)\)|[A-Z][A-Z ]+(?:\(.*\)|:)?)[ \t]*$", re.MULTILINE)
+# What Hubcap writes, in a commented line, for content it has no key for.
+_NO_KEY = "MISSING_KEY"
 _ADDTOKEN_RE = re.compile(r'addtoken\s*\(\s*\d+\s*,\s*"([^"]+)"\s*\)', re.IGNORECASE)
 _BUILD_RE = re.compile(r"^--\s*Build:\s*(\d+)", re.MULTILINE | re.IGNORECASE)
 
@@ -116,6 +121,8 @@ def parse_lua_text(content: str):
     if name_match and name_match.group(1).strip():
         result["game_name"] = name_match.group(1).strip()
 
+    sections = [(m.start(), m.group(1)) for m in _SECTION_RE.finditer(content)]
+    starts = [start for start, _ in sections]
     for m in matches:
         args = [a.strip() for a in m.group(1).strip().split(",")]
         if not args or not args[0]:
@@ -127,7 +134,12 @@ def parse_lua_text(content: str):
         if len(args) > 2:
             key = args[2].strip().strip('"').strip()
         if key:
-            result["depots"][app_id] = {"key": key, "desc": desc}
+            at = bisect.bisect(starts, m.start()) - 1
+            result["depots"][app_id] = {
+                "key": "" if key == _NO_KEY else key,
+                "desc": desc,
+                "dlcappid": sections[at][1] if at >= 0 else None,
+            }
         else:
             result["dlcs"][app_id] = desc
 
@@ -204,7 +216,8 @@ class GameInfo:
                 "manifest": d.get("manifest"),
                 "manifest_file": d.get("manifest_file"),
                 "has_key": bool(d.get("key")),
-                "available": bool(d.get("manifest_file")),
+                "available": bool(d.get("available")),
+                "dlcappid": d.get("dlcappid"),
                 "blacklisted": bool(d.get("blacklisted")),
                 "is_soundtrack": bool(d.get("is_soundtrack")),
                 "selectable": bool(d.get("selectable")),
@@ -274,6 +287,7 @@ def load_zip(zip_path, parse_manifests=True, sink=None):
             desc = raw["desc"]
             d = {
                 "key": raw["key"],
+                "dlcappid": raw["dlcappid"],
                 "desc": desc,
                 "os": infer_os(desc),
                 "lang": infer_lang(desc),
@@ -305,8 +319,9 @@ def load_zip(zip_path, parse_manifests=True, sink=None):
                 )
             else:
                 info.warnings.append("Depot %s: no manifest file found in the zip." % depot_id)
+            d["available"] = bool(d["manifest_file"] and d["key"])
             d["selectable"] = bool(
-                d["manifest_file"] and not d["blacklisted"] and not d["is_soundtrack"]
+                d["available"] and not d["blacklisted"] and not d["is_soundtrack"]
             )
             info.depots[depot_id] = d
             info.depot_order.append(depot_id)
@@ -378,7 +393,7 @@ def build_download_plan(info: GameInfo, appid=None, depots_arg=None, dest_arg=No
     if any(t.lower() == "all" for t in tokens):
         selected = [d for d in info.depot_order if info.depots[d].get("selectable")]
         if not selected:
-            selected = [d for d in info.depot_order if info.depots[d].get("manifest_file")]
+            selected = [d for d in info.depot_order if info.depots[d].get("available")]
         skipped = [d for d in info.depot_order if d not in selected]
         if skipped:
             info.warnings.append(
@@ -410,6 +425,8 @@ def build_download_plan(info: GameInfo, appid=None, depots_arg=None, dest_arg=No
                     "No manifest file for depot %s in the zip." % tok,
                     {"depot": tok, "manifest": d.get("manifest")},
                 )
+            if not d.get("key"):
+                raise EngineError("E_DEPOT", "No key for depot %s in the zip." % tok, {"depot": tok})
             selected.append(tok)
 
     plan_depots = []

@@ -60,6 +60,7 @@ data class AppSettings(
     val maxDownloads: Int = DEFAULT_MAX_DOWNLOADS,
     val runSteamless: Boolean = true,
     val autoSkipSingleChoice: Boolean = true,
+    val keepWifi: Boolean = true,
     /** Material You (wallpaper). Mantido em sincronia com [themeMode] (`"dynamic"`). */
     val dynamicColor: Boolean = false,
     val accentColor: String = DEFAULT_ACCENT_COLOR,
@@ -100,7 +101,7 @@ data class AppSettings(
     /** Nunca vaza a API key em logs/toString(). */
     override fun toString(): String =
         "AppSettings(hubcapApiKey=${maskedApiKey}, destination=$destination, maxDownloads=$maxDownloads, " +
-            "runSteamless=$runSteamless, autoSkipSingleChoice=$autoSkipSingleChoice, " +
+            "runSteamless=$runSteamless, autoSkipSingleChoice=$autoSkipSingleChoice, keepWifi=$keepWifi, " +
             "dynamicColor=$dynamicColor, themeMode=$themeMode, accentColor=$accentColor, gifEnabled=$gifEnabled, " +
             "secondScreenEnabled=$secondScreenEnabled, secondScreenMode=$secondScreenMode, showLogs=$showLogs, " +
             "pureBlack=$pureBlack, notificationsEnabled=$notificationsEnabled, " +

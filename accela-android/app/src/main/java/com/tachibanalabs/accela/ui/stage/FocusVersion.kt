@@ -5,6 +5,7 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ReportProblem
@@ -19,7 +20,6 @@ import com.tachibanalabs.accela.ui.library.UpdateAction
 import com.tachibanalabs.accela.ui.library.UpdateTone
 import com.tachibanalabs.accela.ui.library.label
 import com.tachibanalabs.accela.ui.state.formatBuildDate
-import kotlin.math.roundToInt
 
 /*
  * Version and update of the game in focus, in words and tiles (pure, JVM-tested).
@@ -32,23 +32,30 @@ import kotlin.math.roundToInt
 /** Action group, status chip and caption while the focus is about an update ([FocusCta.isUpdate]). */
 internal fun updateCtaView(cta: FocusCta, version: PalcoGameVersion): FocusCtaView {
     val update = version.update
-    val pct = update?.progress?.let { "${(it.coerceIn(0f, 1f) * 100f).roundToInt()}%" }
+    val pct = update?.progress?.let(::formatPercent)
     return when (cta) {
         FocusCta.UPDATE_FETCHING -> FocusCtaView(
             label = if (pct != null) tr("Fetching · $pct", "Buscando · $pct") else tr("Preparing", "Preparando"),
             icon = null,
-            caption = tr("Your game only changes once the update is verified.", "Seu jogo só muda depois que a atualização for conferida."),
+            caption = if (update?.dlc == true) "" else tr("Your game only changes once the update is verified.", "Seu jogo só muda depois que a atualização for conferida."),
             status = FocusStatusView(update?.title.orEmpty(), Icons.Rounded.CloudDownload, FocusStatusView.Tone.BUSY),
         )
         FocusCta.UPDATING -> FocusCtaView(
             label = when {
                 version.waiting -> tr("In your queue", "Na sua fila")
+                update?.dlc == true -> update.title
                 pct != null -> tr("Updating · $pct", "Atualizando · $pct")
                 else -> tr("Updating", "Atualizando")
             },
             icon = Icons.Rounded.Schedule.takeIf { version.waiting },
-            caption = listOfNotNull(update?.builds, tr("the update runs on Home", "a atualização segue na Home")).joinToString(" · "),
-            status = if (version.waiting) {
+            caption = if (update?.dlc == true) {
+                tr("Follow it on Home.", "Acompanhe na Home.")
+            } else {
+                listOfNotNull(update?.builds, tr("the update runs on Home", "a atualização segue na Home")).joinToString(" · ")
+            },
+            status = if (update?.dlc == true) {
+                FocusStatusView(if (version.waiting) tr("DLC queued", "DLC na fila") else "DLC", if (version.waiting) Icons.Rounded.Schedule else Icons.Rounded.Extension, FocusStatusView.Tone.BUSY)
+            } else if (version.waiting) {
                 FocusStatusView(tr("Update queued", "Atualização na fila"), Icons.Rounded.Schedule, FocusStatusView.Tone.ACCENT)
             } else {
                 FocusStatusView(tr("Updating", "Atualizando"), Icons.Rounded.ArrowUpward, FocusStatusView.Tone.BUSY)

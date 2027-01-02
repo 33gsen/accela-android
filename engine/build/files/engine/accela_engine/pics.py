@@ -117,8 +117,27 @@ def _depot(depot_id, raw, branch):
     }
 
 
-def normalize_app(appid, raw):
-    """One raw helper entry -> (app dict, None) or (None, error dict)."""
+def _dlc_depots(dlcid, raw):
+    """What a DLC keeps in an app of its own, as depots of the game it belongs to."""
+    kv = _dict(_dict(raw).get("kv"))
+    depots = _dict(kv.get("depots"))
+    branch = pick_branch(depots.get("branches"))
+    out = []
+    for key, value in depots.items():
+        if not str(key).isdigit() or not isinstance(value, dict):
+            continue
+        item = _depot(key, value, branch)
+        # Shared from the game (which lists it already) or from a common redistributable.
+        if item["manifest"] is None or item["depotfromapp"] or item["sharedinstall"]:
+            continue
+        item["name"] = item["name"] or _text(_dict(kv.get("common")).get("name"))
+        item["dlcappid"] = str(dlcid)
+        out.append(item)
+    return out
+
+
+def normalize_app(appid, raw, dlc=None):
+    """One raw helper entry -> (app dict, None) or (None, error dict). `dlc`: entries of its DLC."""
     raw = _dict(raw)
     kv = _dict(raw.get("kv"))
     common, depots = _dict(kv.get("common")), _dict(kv.get("depots"))
@@ -134,6 +153,13 @@ def normalize_app(appid, raw):
         for k, v in depots.items()
         if str(k).isdigit() and isinstance(v, dict)
     ]
+    known = {d["id"] for d in items}
+    listed = raw.get("dlc")
+    for dlcid in listed if isinstance(listed, list) else []:
+        for item in _dlc_depots(dlcid, _dict(dlc).get(str(dlcid))):
+            if item["id"] not in known:
+                known.add(item["id"])
+                items.append(item)
     items.sort(key=lambda d: int(d["id"]))
     return {
         "appid": str(appid),
@@ -152,12 +178,14 @@ def normalize_app(appid, raw):
 def normalize_response(appids, raw):
     """Helper JSON -> (apps, errors) covering every requested appid exactly once."""
     raw_apps = _dict(_dict(raw).get("apps"))
+    # A DLC that was asked for as well is among the apps.
+    raw_dlc = {**_dict(_dict(raw).get("dlc")), **raw_apps}
     unknown = set(str(x) for x in (_dict(raw).get("unknown") or []))
     complete = _dict(raw).get("complete", True)
     apps, errors = {}, {}
     for appid in appids:
         if appid in raw_apps:
-            app, err = normalize_app(appid, raw_apps[appid])
+            app, err = normalize_app(appid, raw_apps[appid], raw_dlc)
             if err:
                 errors[appid] = err
             else:

@@ -197,6 +197,7 @@ class SettingsStore(
         val SECOND_SCREEN_MODE = stringPreferencesKey("second_screen_mode")
         val SHOW_LOGS = booleanPreferencesKey("show_logs")
         val PURE_BLACK = booleanPreferencesKey("pure_black")
+        val KEEP_WIFI = booleanPreferencesKey("keep_wifi")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val SONIC_UNLOCKED = booleanPreferencesKey("sonic_unlocked")
         val GN_HINT_DISMISSED = booleanPreferencesKey("gamenative_hint_dismissed")
@@ -228,6 +229,7 @@ class SettingsStore(
                 .coerceIn(AppSettings.MIN_MAX_DOWNLOADS, AppSettings.MAX_MAX_DOWNLOADS),
             runSteamless = safeGet(Keys.RUN_STEAMLESS, defaults.runSteamless),
             autoSkipSingleChoice = safeGet(Keys.AUTO_SKIP, defaults.autoSkipSingleChoice),
+            keepWifi = safeGet(Keys.KEEP_WIFI, defaults.keepWifi),
             dynamicColor = dynamicColor,
             accentColor = normalizeAccentColor(safeGet(Keys.ACCENT_COLOR, defaults.accentColor)),
             gifEnabled = safeGet(Keys.GIF_ENABLED, defaults.gifEnabled),
@@ -255,6 +257,7 @@ class SettingsStore(
         this[Keys.MAX_DOWNLOADS] = s.maxDownloads
         this[Keys.RUN_STEAMLESS] = s.runSteamless
         this[Keys.AUTO_SKIP] = s.autoSkipSingleChoice
+        this[Keys.KEEP_WIFI] = s.keepWifi
         this[Keys.DYNAMIC_COLOR] = s.dynamicColor
         this[Keys.THEME_MODE] = s.themeMode
         this[Keys.ACCENT_COLOR] = s.accentColor

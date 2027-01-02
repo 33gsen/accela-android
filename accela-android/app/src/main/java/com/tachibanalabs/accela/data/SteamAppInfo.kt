@@ -34,7 +34,9 @@ data class SteamDepot(
     /** Set for redistributables shared from another app (Steamworks Common, DirectX, ...). */
     val sharedFromApp: String? = null,
     val manifest: SteamManifest? = null,
-)
+) {
+    val isDlc: Boolean get() = dlcAppId != null
+}
 
 data class SteamAppInfo(
     val appId: String,
@@ -50,18 +52,28 @@ data class SteamAppInfo(
     /** Date shown next to the build ID. */
     val buildDateSec: Long? get() = updatedAtSec ?: builtAtSec
 
-    /** What ACCELA would install by default, or null when Steam does not publish sizes. */
+    /** What ACCELA would install by default, DLC included, or null when Steam does not publish sizes. */
     val size: SteamGameSize? by lazy(LazyThreadSafetyMode.PUBLICATION) { SteamDepotSelection.gameSize(this) }
+
+    /** The DLC that comes with a default install, biggest first. */
+    val dlc: List<DlcContent> by lazy(LazyThreadSafetyMode.PUBLICATION) { SteamDepotSelection.dlc(this) }
+
+    /** [size] without the DLC in [left] (Steam app IDs). */
+    fun sizeWithout(left: Set<String>): SteamGameSize? =
+        if (left.isEmpty()) size else SteamDepotSelection.sizeOf(SteamDepotSelection.gameDepots(this).filterNot { it.dlcAppId in left })
 
     fun depot(id: String): SteamDepot? = depots.firstOrNull { it.id == id }
 }
 
 data class SteamGameSize(val diskBytes: Long, val downloadBytes: Long?)
 
+/** One DLC with files of its own. [sizeBytes] is null when Steam leaves a size out, and 0 for one that only unlocks something. */
+data class DlcContent(val appId: String, val sizeBytes: Long?)
+
 /**
  * Which depots make up "the game" on Android. Same rules as a real download: the engine's
  * blacklist/soundtrack filter first, then [DepotSelection] (Windows or neutral, neutral/English).
- * DLC and depots shared from other apps never count towards the size of the base game.
+ * DLC comes along unless the person leaves it out; depots shared from other apps never do.
  */
 object SteamDepotSelection {
 
@@ -84,15 +96,32 @@ object SteamDepotSelection {
             depot.id !in BLACKLIST &&
             !SOUNDTRACK.containsMatchIn(depot.name.orEmpty())
 
-    /** Base-game depots a default install downloads (never DLC). */
-    fun baseDepots(info: SteamAppInfo, system: GameSystem = GameSystem.WINDOWS): List<SteamDepot> {
-        val candidates = info.depots.filter { isInstallable(it) && it.dlcAppId == null }
+    /** Everything a default install downloads: the game and its DLC. */
+    fun gameDepots(info: SteamAppInfo, system: GameSystem = GameSystem.WINDOWS): List<SteamDepot> {
+        val candidates = info.depots.filter(::isInstallable)
         val picked = DepotSelection.defaultSelection(DepotSelection.recommend(candidates.map(::toDepot), system = system))
         return candidates.filter { it.id in picked }
     }
 
+    /** The same without the DLC. */
+    fun baseDepots(info: SteamAppInfo, system: GameSystem = GameSystem.WINDOWS): List<SteamDepot> =
+        gameDepots(info, system).filterNot { it.isDlc }
+
     /** Null unless every counted depot has a published size: a partial sum would be a wrong size. */
-    fun gameSize(info: SteamAppInfo, system: GameSystem = GameSystem.WINDOWS): SteamGameSize? = sizeOf(baseDepots(info, system))
+    fun gameSize(info: SteamAppInfo, system: GameSystem = GameSystem.WINDOWS): SteamGameSize? =
+        gameDepots(info, system).let { all -> sizeOf(all) ?: sizeOf(all.filterNot { it.isDlc }) }
+
+    /** Empty without a base game to keep: then the DLC is all there is. */
+    fun dlc(info: SteamAppInfo, system: GameSystem = GameSystem.WINDOWS): List<DlcContent> {
+        val (extra, base) = gameDepots(info, system).partition { it.isDlc }
+        if (base.isEmpty()) return emptyList()
+        return extra.groupBy { it.dlcAppId.orEmpty() }
+            .map { (appId, parts) ->
+                val sizes = parts.map { it.manifest?.sizeBytes }
+                DlcContent(appId, if (null in sizes) null else sizes.sumOf { it ?: 0L })
+            }
+            .sortedByDescending { it.sizeBytes ?: 0L }
+    }
 
     fun sizeOf(depots: List<SteamDepot>): SteamGameSize? {
         val manifests = depots.mapNotNull { it.manifest }
@@ -110,6 +139,8 @@ object SteamDepotSelection {
         os = depot.os.joinToString(",").ifBlank { null },
         language = depot.language,
         manifestId = depot.manifest?.gid,
+        isDlc = depot.isDlc,
+        dlcAppId = depot.dlcAppId,
     )
 }
 
@@ -169,7 +200,7 @@ object SteamAppInfoCodec {
             else -> emptyList()
         }.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
         val manifest = (obj["manifest"] as? JsonObject)?.let { m ->
-            m.text("gid")?.let { SteamManifest(it, m.positive("size"), m.positive("download")) }
+            m.text("gid")?.let { SteamManifest(it, m.size("size"), m.size("download")) }
         }
         return SteamDepot(
             id = id,
@@ -225,6 +256,9 @@ object SteamAppInfoCodec {
         if (value !is JsonPrimitive || value is JsonNull) return null
         return value.content.trim().takeIf { it.isNotEmpty() }
     }
+
+    /** Some content is empty, and its size is a real 0: only a missing one is unknown. */
+    private fun JsonObject.size(key: String): Long? = text(key)?.toLongOrNull()?.takeIf { it >= 0L }
 
     internal fun JsonObject.positive(key: String): Long? = text(key)?.toLongOrNull()?.takeIf { it > 0L }
 }

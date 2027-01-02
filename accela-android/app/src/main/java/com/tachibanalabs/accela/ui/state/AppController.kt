@@ -16,12 +16,17 @@ import com.tachibanalabs.accela.BuildConfig
 import com.tachibanalabs.accela.data.AndroidGameNativeLauncher
 import com.tachibanalabs.accela.data.ConfigLaunchBlock
 import com.tachibanalabs.accela.data.ConfigLaunchResult
+import com.tachibanalabs.accela.data.DepotFiles
 import com.tachibanalabs.accela.data.GameItem
+import com.tachibanalabs.accela.data.InstalledGame
 import com.tachibanalabs.accela.data.GameSystem
+import com.tachibanalabs.accela.data.PublishedFile
+import com.tachibanalabs.accela.data.ZipAppId
 import com.tachibanalabs.accela.data.ports.PortCatalogRepository
-import com.tachibanalabs.accela.data.ports.PortList
 import com.tachibanalabs.accela.data.ports.PortReleases
 import com.tachibanalabs.accela.data.ports.PortStore
+import com.tachibanalabs.accela.data.protection.ProtectionRepository
+import com.tachibanalabs.accela.data.protection.SteamStorePages
 import com.tachibanalabs.accela.data.GameNativeLauncher
 import com.tachibanalabs.accela.data.runner.AndroidGameRunners
 import com.tachibanalabs.accela.data.SteamAppInfoRepository
@@ -63,12 +68,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /** Mounting a card reports several states in a row; only the last one matters. */
@@ -124,6 +129,7 @@ class AppController(
         engine = engine,
         log = { level, message -> appendLog("core.update", level, message) },
         enqueue = ::enqueueUpdate,
+        onFilesChanged = { scope.launch { refreshStorage() } },
     )
 
     private val gameNative: GameNativeLauncher = AndroidGameNativeLauncher(appContext)
@@ -185,10 +191,10 @@ class AppController(
 
     private val portStore = PortStore.of(appContext.filesDir)
 
-    private fun portList(saved: String, asset: String, url: String) = PortList(
+    private fun published(saved: String, asset: String, url: String, maxBytes: Long) = PublishedFile(
         saved = File(appContext.filesDir, saved),
         bundled = { appContext.assets.open(asset).bufferedReader().use { it.readText() } },
-        published = { runCatching { github.text(url, PortCatalogRepository.MAX_BYTES) }.getOrNull() },
+        published = { runCatching { github.text(url, maxBytes) }.getOrNull() },
     )
 
     /** Versions of the games made for Android. */
@@ -197,8 +203,8 @@ class AppController(
         state = _state,
         catalog = PortCatalogRepository(
             listOf(
-                portList("android_versions.json", PortCatalogRepository.STEAM_ASSET, PortCatalogRepository.STEAM_URL),
-                portList("android_versions_others.json", PortCatalogRepository.OTHERS_ASSET, PortCatalogRepository.OTHERS_URL),
+                published("android_versions.json", PortCatalogRepository.STEAM_ASSET, PortCatalogRepository.STEAM_URL, PortCatalogRepository.MAX_BYTES),
+                published("android_versions_others.json", PortCatalogRepository.OTHERS_ASSET, PortCatalogRepository.OTHERS_URL, PortCatalogRepository.MAX_BYTES),
             ),
         ),
         platform = AndroidPortPlatform(appContext),
@@ -212,6 +218,35 @@ class AppController(
         reread = { updates.onGameUpdated(it) },
         log = { level, message -> appendLog("core.android", level, message) },
     )
+
+    /** Which games have Denuvo or an anti-cheat, and the warning before they are downloaded. */
+    val protection: ProtectionCoordinator = ProtectionCoordinator(
+        scope = scope,
+        state = _state,
+        repository = ProtectionRepository(
+            file = published("protected_games.json", ProtectionRepository.ASSET, ProtectionRepository.URL, ProtectionRepository.MAX_BYTES),
+            steam = SteamStorePages(BuildConfig.VERSION_NAME)::get,
+        ),
+    )
+
+    /** Which DLC a download brings along, asked before it. */
+    val dlc: DlcCoordinator = DlcCoordinator(
+        scope = scope,
+        state = _state,
+        content = { appId -> updates.lookup(appId) ?: updates.info(appId) },
+        // The store has the name and the cover; Steam itself still knows the name of what left the store.
+        sources = listOf({ ids -> SteamStoreRepository.prepare(ids) }, { ids -> updates.learn(ids) }),
+        face = { id ->
+            val store = SteamStoreRepository.peek(id)
+            DlcFace(store?.name ?: updates.info(id)?.name, store?.headerUrl)
+        },
+    )
+
+    /** "DLC" on the page of an installed game: what it has, and what it could have. */
+    fun manageDlc(path: String) {
+        val row = _state.value.updates.rows.firstOrNull { it.game.path == path } ?: return
+        dlc.manage(row) { change -> updates.changeDlc(path, change) }
+    }
 
     /** ACCELA's own updates, from GitHub Releases. */
     val appUpdate: AppUpdateCoordinator = github.let { http ->
@@ -339,10 +374,19 @@ class AppController(
         _state.update { it.copy(recentZip = zip) }
     }
 
+    /** A change to a game's DLC that the system cut short: the game goes back to what it was. */
+    private suspend fun putBackCutShort(installed: List<InstalledGame>) {
+        if (_state.value.hasActive || _state.value.closingJob != null) return
+        withContext(Dispatchers.IO) {
+            installed.map { File(it.path) }.filter(DepotFiles::isChanging).forEach { runCatching { DepotFiles.undo(it) } }
+        }
+    }
+
     suspend fun refreshLibrary() {
         val root = _state.value.settings.destination
         _state.update { it.copy(library = it.library.copy(loading = true)) }
         val summary = runCatching { backend.scanLibrary(root) }.getOrElse { LibrarySummary(root = root) }
+        putBackCutShort(summary.installed)
         val gone = withContext(Dispatchers.IO) { _state.value.lastFinished?.takeIf { it.lostItsFolder() }?.id }
         _state.update {
             // The folder changed meanwhile: a scan of the new one is on its way.
@@ -405,13 +449,14 @@ class AppController(
         update: JobUpdate? = null,
         system: GameSystem = GameSystem.WINDOWS,
         port: JobPort? = null,
+        leftDlc: Set<String> = emptySet(),
     ): QueueJob {
         val guessedId = appIdOverride ?: Regex("(\\d{5,})").find(fileName)?.groupValues?.getOrNull(1)
         val steam = updates.info(guessedId)
         val (name, size, depots) = if (demo) {
             demoMetaFor(guessedId, fileName)
         } else {
-            Triple(steam?.name ?: nameFromZip(fileName, guessedId), steam?.size?.diskBytes ?: 0L, 0)
+            Triple(steam?.name ?: nameFromZip(fileName, guessedId), steam?.sizeWithout(leftDlc)?.diskBytes ?: 0L, 0)
         }
         return QueueJob(
             id = newJobId(),
@@ -429,6 +474,7 @@ class AppController(
             update = update,
             system = system,
             port = port,
+            leftDlc = leftDlc,
         )
     }
 
@@ -454,6 +500,9 @@ class AppController(
                 toBuild = request.ready.toBuild,
                 availableDepotIds = request.ready.availableDepotIds,
                 keepSteamless = request.game.steamless,
+                addedDepotIds = request.added,
+                removedDepotIds = request.removed,
+                dlcOnly = request.dlcOnly,
             ),
             system = request.game.system,
             port = state.value.ports.game(request.game.appId)?.versions?.firstOrNull { it.repo == request.game.port }
@@ -471,7 +520,7 @@ class AppController(
             val info = updates.lookup(appId) ?: return@launch
             updateJob(job.id) {
                 if (it.totalBytes > 0L) it else it.copy(
-                    totalBytes = info.size?.diskBytes ?: 0L,
+                    totalBytes = info.sizeWithout(it.leftDlc)?.diskBytes ?: 0L,
                     displayName = if (it.displayName == "App $appId") info.name ?: it.displayName else it.displayName,
                 )
             }
@@ -491,6 +540,7 @@ class AppController(
         zipPath: String?,
         selectedDepotIds: List<String>,
         destinationOverride: String?,
+        onQueued: () -> Unit,
     ) {
         val job = buildJob(
             fileName = fileName.ifBlank { "accela_fetch_${appId ?: "job"}.zip" },
@@ -504,10 +554,17 @@ class AppController(
             destinationOverride = destinationOverride,
         )
         appendLog("core.queue", LogLevel.INFO, tr("${job.fileName} confirmed", "${job.fileName} confirmado") + " · ${EngineCopy.contentCount(selectedDepotIds.size)}")
-        enqueue(job)
+        // What comes was already chosen, DLC included.
+        protection.before(job.appId, job.displayName) {
+            enqueue(job)
+            onQueued()
+        }
     }
 
-    fun enqueue(job: QueueJob) {
+    /** Nothing new for PC comes straight here: [protection] and [dlc] are asked first. */
+    private fun enqueue(job: QueueJob) {
+        protection.onQueued(job.appId)
+        dlc.onQueued(job.appId)
         appendLog("core.queue", LogLevel.INFO, tr("${job.fileName} added to the queue", "${job.fileName} adicionado à fila"))
         _state.update { st ->
             st.copy(
@@ -519,12 +576,27 @@ class AppController(
         fillQueuedFacts(job)
     }
 
-    fun enqueueFile(fileName: String, source: JobSource, zipPath: String? = null) {
-        enqueue(buildJob(fileName, source, zipPath = zipPath))
+    /** A .zip on the device. [onQueued] runs when it is in the queue: never, when its warning is closed. */
+    fun enqueueFile(fileName: String, source: JobSource, zipPath: String, onQueued: () -> Unit) {
+        scope.launch {
+            val appId = withContext(Dispatchers.IO) { runCatching { File(zipPath).inputStream().use(ZipAppId::read) }.getOrNull() }
+            enqueueAsked(appId, onQueued) { left -> buildJob(fileName, source, appIdOverride = appId, zipPath = zipPath, leftDlc = left) }
+        }
     }
 
-    /** Receives a SAF/content Uri (picker, ACTION_VIEW, ACTION_SEND). */
-    fun addZipFromUri(uri: Uri, source: JobSource = JobSource.ZIP_PICKER) {
+    /** A .zip only enters the queue after what there is to say and to ask about its game. */
+    private fun enqueueAsked(appId: String?, onQueued: () -> Unit, job: (leftDlc: Set<String>) -> QueueJob) {
+        val name = job(emptySet()).displayName
+        protection.before(appId, name) {
+            dlc.before(appId, name) { left ->
+                enqueue(job(left))
+                onQueued()
+            }
+        }
+    }
+
+    /** Receives a SAF/content Uri (picker, ACTION_VIEW, ACTION_SEND). [onQueued] as in [enqueueFile]. */
+    fun addZipFromUri(uri: Uri, source: JobSource = JobSource.ZIP_PICKER, onQueued: () -> Unit) {
         scope.launch {
             val name = withContext(Dispatchers.IO) { queryZipName(uri) }
             runCatching {
@@ -534,12 +606,10 @@ class AppController(
                 appendLog("core.queue", LogLevel.WARN, tr("File ignored (not a .zip): $name", "Arquivo ignorado (não é .zip): $name"))
                 return@launch
             }
-            val job = buildJob(
-                fileName = name,
-                source = source,
-                zipPath = uri.toString(),
-            )
-            enqueue(job)
+            val appId = withContext(Dispatchers.IO) {
+                runCatching { appContext.contentResolver.openInputStream(uri)?.use(ZipAppId::read) }.getOrNull()
+            }
+            enqueueAsked(appId, onQueued) { left -> buildJob(name, source, appIdOverride = appId, zipPath = uri.toString(), leftDlc = left) }
         }
     }
 
@@ -608,6 +678,7 @@ class AppController(
             title = started.titleLabel,
             fileName = started.fileName,
             notificationsEnabled = startSettings.notificationsEnabled,
+            keepWifi = startSettings.keepWifi,
         )
         runJob = scope.launch {
             try {
@@ -758,8 +829,10 @@ class AppController(
             phase = JobPhase.FALHOU,
             speedBps = 0L,
             progress = active.progress,
-            errorTitle = if (active.isUpdate) tr("Update cancelled", "Atualização cancelada") else tr("Download cancelled", "Download cancelado"),
-            errorMessage = if (active.isUpdate) {
+            errorTitle = active.cancelledMessage().removeSuffix("."),
+            errorMessage = if (active.isDlcOnly) {
+                tr("Your game is as it was before.", "Seu jogo ficou como estava antes.")
+            } else if (active.isUpdate) {
                 tr(
                     "The update is incomplete. Update again from the Library to finish it.",
                     "A atualização ficou incompleta. Atualize de novo pela Biblioteca para terminar.",
@@ -790,11 +863,11 @@ class AppController(
     }
 
     private fun QueueJob.cancelledMessage(): String =
-        if (isUpdate) tr("Update cancelled.", "Atualização cancelada.") else tr("Download cancelled.", "Download cancelado.")
+        if (readsAsUpdate) tr("Update cancelled.", "Atualização cancelada.") else tr("Download cancelled.", "Download cancelado.")
 
     /** "Updating · Content 1 of 2": every screen that shows the live detail says it is an update. */
     private fun QueueJob.liveDetail(detail: String): String =
-        if (isUpdate) "${tr("Updating", "Atualizando")} · $detail" else detail
+        if (isUpdate) "${if (isDlcOnly) updateLabel else tr("Updating", "Atualizando")} · $detail" else detail
 
     /** Mobile-style: cancel without leaving an error card. */
     fun cancelActiveJobQuietly() {
@@ -830,7 +903,7 @@ class AppController(
      */
     private fun resyncLibraryAfter(jobId: String, run: Job?, then: () -> Unit = {}) {
         scope.launch {
-            withTimeoutOrNull(30_000) { run?.join() }
+            run?.join()
             closed(jobId)
             refreshStorage()
             then()
@@ -841,7 +914,7 @@ class AppController(
         scope.launch {
             runCatching { engine.cancel(jobId) }
             // The run coroutine completes after the bridge's cleanup (its `finally`) has finished.
-            withTimeoutOrNull(30_000) { cancelledRun?.join() }
+            cancelledRun?.join()
             closed(jobId)
             refreshStorage()
         }
@@ -1217,8 +1290,9 @@ class AppController(
     }
 
     /**
-     * Downloads the manifest zip then enqueues it. [onResult] receives true when queued. With [android],
-     * the copy is the one the chosen Android version uses, and its app comes along.
+     * Downloads the manifest zip then enqueues it. [onResult] receives true when queued, and is not called when
+     * the person gives up at the warning of a protected game. With [android], the copy is the one the chosen
+     * Android version uses, and its app comes along: what protects the PC game doesn't matter to it.
      */
     fun downloadFromHubcap(result: HubcapResult, android: Boolean = false, onResult: (Boolean) -> Unit) {
         val st = _state.value
@@ -1240,9 +1314,34 @@ class AppController(
             onResult(false)
             return
         }
-        _state.update { s ->
-            s.copy(hubcap = s.hubcap.copy(downloadingAppId = result.appId, downloadFraction = null, downloadFailure = null, downloadFailureAppId = null))
+        // The button answers at once, also while Steam is still being asked about the game.
+        markDownloading(result.appId)
+        if (android) return fetchManifest(result, key, android = true, onResult)
+        protection.before(result.appId, result.name, onWarning = { markDownloading(null) }) {
+            scope.launch {
+                myTurn(result.appId)
+                dlc.before(result.appId, result.name, onAsk = { markDownloading(null) }) { left ->
+                    scope.launch {
+                        myTurn(result.appId)
+                        fetchManifest(result, key, android = false, onResult, leftDlc = left)
+                    }
+                }
+            }
         }
+    }
+
+    /** Answered while another game's zip was on its way: one at a time. */
+    private suspend fun myTurn(appId: String) {
+        _state.first { it.hubcap.downloadingAppId.let { id -> id == null || id == appId } }
+        markDownloading(appId)
+    }
+
+    private fun markDownloading(appId: String?) = _state.update { s ->
+        s.copy(hubcap = s.hubcap.copy(downloadingAppId = appId, downloadFraction = null, downloadFailure = null, downloadFailureAppId = null))
+    }
+
+    private fun fetchManifest(result: HubcapResult, key: String, android: Boolean, onResult: (Boolean) -> Unit, leftDlc: Set<String> = emptySet()) {
+        markDownloading(result.appId)
         val port = if (android) ports.request(result.appId) else null
         appendLog("hubcap.api", LogLevel.INFO, tr("Getting the zip of ${result.name} · AppID ${result.appId}", "Baixando o zip de ${result.name} · AppID ${result.appId}"))
         scope.launch {
@@ -1259,6 +1358,7 @@ class AppController(
                     zipPath = savedZip?.absolutePath,
                     system = port?.first ?: GameSystem.WINDOWS,
                     port = port?.second,
+                    leftDlc = leftDlc,
                 )
                 _state.update { s ->
                     s.copy(
@@ -1366,6 +1466,8 @@ class AppController(
     fun setMaxDownloads(value: Int) = updateSettings { it.copy(maxDownloads = value.coerceIn(1, 16)) }
 
     fun setRunSteamless(enabled: Boolean) = updateSettings { it.copy(runSteamless = enabled) }
+
+    fun setKeepWifi(enabled: Boolean) = updateSettings { it.copy(keepWifi = enabled) }
 
     fun setAutoSkip(enabled: Boolean) = updateSettings { it.copy(autoSkipSingleChoice = enabled) }
 

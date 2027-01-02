@@ -105,9 +105,14 @@ object PalcoActions {
 
     /** Update flow of the installed game at `path` (start, retry, cancel, verify, settings). */
     var onUpdateGame: (path: String, action: UpdateAction) -> Unit = { _, _ -> }
+    /** The DLC of the installed game at `path`, on the main display. */
+    var onDlc: (path: String) -> Unit = {}
     /** The Android versions of the game on screen. */
     var onPortSide: (appId: String, android: Boolean) -> Unit = { _, _ -> }
     var onPort: (appId: String, action: PortAction) -> Unit = { _, _ -> }
+
+    /** The page of this game is open: what there is to know before its download is asked now. */
+    var onLook: (appId: String?) -> Unit = {}
 
     /** Games whose version was just chosen: their page goes on with the download. */
     var portConfirmed: Flow<String> = emptyFlow()
@@ -119,6 +124,13 @@ object PalcoActions {
     /** Community data (EmuReady): load, filter, configuration, links. */
     var community: CommunityActions = CommunityActions.None
 }
+
+/** [focus] with everything ACCELA knows about the game: its installed copy, its Android versions, what protects it. */
+internal fun AppUiState.withDetails(focus: PalcoHubcapFocus): PalcoHubcapFocus = withVersion(focus).copy(
+    port = portOf(focus.appId, focus.fromSearch),
+    protection = protection.of(focus.appId),
+    asking = protection.isAsking(focus.appId) || dlc.isAsking(focus.appId),
+)
 
 /**
  * Maps the official [AppUiState] (owned by `ui/state`) into the Palco's view state.
@@ -139,6 +151,7 @@ fun AppUiState.toPalcoUiState(
     depotSelection: PalcoDepotSelection? = PalcoBridge.depotSelection.value,
     hubcapFocus: PalcoHubcapFocus? = PalcoBridge.hubcapFocus.value,
 ): PalcoUiState {
+    val page = hubcapFocus?.let(::withDetails)
     val active: QueueJob? = activeJob
     val last: QueueJob? = lastFinished
     val mode: PalcoMode = when {
@@ -210,7 +223,7 @@ fun AppUiState.toPalcoUiState(
             gameName = job.displayName.takeIf { it.isNotBlank() },
             appId = job.appId?.takeIf { it.isNotBlank() },
             stoppedAt = job.progress?.takeIf { it > 0f },
-            isUpdate = job.isUpdate,
+            isUpdate = job.readsAsUpdate,
         )
     }
 
@@ -238,10 +251,13 @@ fun AppUiState.toPalcoUiState(
         },
         depots = depotSelection,
         libraryFocus = libraryFocus?.let(::withVersion),
-        hubcapFocus = hubcapFocus?.let { withVersion(it).copy(port = portOf(it.appId, it.fromSearch)) },
+        hubcapFocus = page,
         manifestFetch = hubcap.manifestFetch(),
         // Same precedence as the focus moments: the Library game first.
-        community = communityOf(if (libraryFocus != null) libraryFocus.appId else hubcapFocus?.appId),
+        community = when {
+            libraryFocus != null -> communityOf(libraryFocus.appId).takeUnless { portFor(libraryFocus.path) != null }
+            else -> communityOf(page?.appId).takeUnless { page?.onAndroid == true }
+        },
         success = success,
         error = error,
         runners = runners.names,
@@ -280,7 +296,7 @@ fun AppUiState.withVersion(focus: PalcoHubcapFocus): PalcoHubcapFocus {
 fun AppUiState.withVersion(game: PalcoLibraryFocus): PalcoLibraryFocus {
     val focus = if (portFor(game.path) != null) game.copy(forAndroid = true) else game
     val row = updates.rows.firstOrNull { it.game.path == focus.path } ?: return focus
-    return focus.copy(version = versionOf(row, focus.version))
+    return focus.copy(version = versionOf(row, focus.version), dlc = updates.dlc(row.game.path))
 }
 
 /** The installed copy of a search result, matched the way "In library" is (AppID, then name). */
@@ -358,6 +374,7 @@ private fun QueueJob.toPalcoProcessing(nextFileName: String?, queueCount: Int): 
         queueCount = queueCount.coerceAtLeast(1),
         nextFileName = nextFileName,
         updateLabel = updateLabel,
+        dlcOnly = isDlcOnly,
     )
 }
 

@@ -74,6 +74,10 @@ Sources and credits for the README images are listed in [`ASSETS.md`](ASSETS.md)
   user-submitted and credited in the app.
 - **Android versions of PC games** — each one is a separate app that belongs to its project and keeps its
   own licence. None is bundled; ACCELA downloads it from the project's GitHub releases when the user asks.
+- **Denuvo and anti-cheat warnings** — `protection/games.json` puts together what Steam's public store pages
+  say, the Steam curator "Denuvo Games" and **AreWeAntiCheatYet**
+  (https://github.com/AreWeAntiCheatYet/AreWeAntiCheatYet, MIT, Copyright © 2021 Starz0r, Curve). ACCELA also reads a
+  game's public store page before it downloads the game. Denuvo and the names of the anti-cheats belong to their owners.
 - **Obtainium** (https://github.com/ImranR98/Obtainium) — optional updater, GPL-3.0. Its official
   badge/icon are reproduced in the README under its project's terms.
 - **GameNative** (https://gamenative.app), **GameHub**, **GameHub Lite**, **BannerHub** and

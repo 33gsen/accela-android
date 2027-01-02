@@ -200,7 +200,7 @@ internal enum class LibraryStatus {
             game.download != null -> when (game.download.stage) {
                 LibraryDownload.Stage.CLEANING -> CLEANING
                 LibraryDownload.Stage.PREPARING -> PREPARING
-                LibraryDownload.Stage.DOWNLOADING -> if (game.download.isUpdate) UPDATING else DOWNLOADING
+                LibraryDownload.Stage.DOWNLOADING -> if (game.download.isUpdate && !game.download.dlcOnly) UPDATING else DOWNLOADING
             }
             game.unfinished -> INCOMPLETE
             game.android == AndroidCopy.WORKING -> PREPARING

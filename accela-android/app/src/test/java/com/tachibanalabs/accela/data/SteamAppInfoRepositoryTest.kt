@@ -130,7 +130,7 @@ class SteamAppInfoRepositoryTest {
         again.load(listOf("1"))
         assertEquals(1, calls.size)
 
-        file.writeText("{\"schema\":1,\"apps\":{\"5\":\"junk\",\"6\":{\"fetched_at\":3}}}")
+        file.writeText("{\"schema\":2,\"apps\":{\"5\":\"junk\",\"6\":{\"fetched_at\":3}}}")
         val partial = repo().also { it.restore() }
         assertEquals(setOf("6"), partial.apps.value.keys)
         file.writeText("not json")

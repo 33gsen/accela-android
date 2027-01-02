@@ -1,6 +1,7 @@
 package com.tachibanalabs.accela.ui.state
 
 import com.tachibanalabs.accela.data.GameSystem
+import com.tachibanalabs.accela.data.InstalledDlc
 import com.tachibanalabs.accela.data.InstalledGame
 import com.tachibanalabs.accela.data.GameVersion
 import com.tachibanalabs.accela.data.SteamAppInfo
@@ -68,6 +69,12 @@ data class JobUpdate(
     val availableDepotIds: List<String> = emptyList(),
     /** Preparation the installed game already has: kept even if the setting is off. */
     val keepSteamless: Boolean = false,
+    /** DLC being put into the game: what came of it is removed again when the job doesn't finish. */
+    val addedDepotIds: Set<String> = emptySet(),
+    /** DLC leaving the game at the end, once its own version of the files it had changed is back. */
+    val removedDepotIds: Set<String> = emptySet(),
+    /** The game itself stays on the build it is: this is only about its DLC. */
+    val dlcOnly: Boolean = false,
 )
 
 /** The Android version a download is for: its files are what matters, not a game for a PC game app. */
@@ -119,10 +126,21 @@ data class QueueJob(
     /** Which of the game's copies to download. Only an Android version asks for another than Windows. */
     val system: GameSystem = GameSystem.WINDOWS,
     val port: JobPort? = null,
+    /** DLC the person left out (Steam app IDs). Says nothing when [selectedDepotIds] already does. */
+    val leftDlc: Set<String> = emptySet(),
 ) {
     val isActive: Boolean get() = status == JobStatus.RUNNING
     val isQueued: Boolean get() = status == JobStatus.QUEUED
     val isUpdate: Boolean get() = update != null
+
+    /** DLC going into or out of an installed game, which is otherwise left as it is. */
+    val isDlcOnly: Boolean get() = update?.dlcOnly == true
+
+    /** What the person is told: an update is what changes the game's version, DLC is a download. */
+    val readsAsUpdate: Boolean get() = isUpdate && !isDlcOnly
+
+    /** DLC goes in or out: a job that stops puts the game back, and the folder is busy until then. */
+    val changesDlc: Boolean get() = update?.let { it.addedDepotIds.isNotEmpty() || it.removedDepotIds.isNotEmpty() } == true
 
     /** This job wrote (or was going to write) the game folder at [path]. */
     fun isAbout(path: String): Boolean {
@@ -134,13 +152,14 @@ data class QueueJob(
     val titleLabel: String
         get() {
             val name = displayName.ifBlank { fileName }
-            return if (isUpdate && (isActive || isQueued)) tr("Updating $name", "Atualizando $name") else name
+            return if (readsAsUpdate && (isActive || isQueued)) tr("Updating $name", "Atualizando $name") else name
         }
 
     /** "Build 21000000 → 22529139" for updates (null for new downloads). */
     val updateLabel: String?
         get() = update?.let { u ->
             when {
+                u.dlcOnly -> if (u.addedDepotIds.isEmpty()) tr("Removing DLC", "Removendo DLC") else tr("Adding DLC", "Adicionando DLC")
                 u.toBuild == null -> tr("Update", "Atualização")
                 u.fromBuild == null || u.fromBuild == u.toBuild -> "Build ${u.toBuild}"
                 else -> "Build ${u.fromBuild} → ${u.toBuild}"
@@ -151,6 +170,7 @@ data class QueueJob(
     val doneLabel: String
         get() = when {
             update == null -> tr("Ready to play", "Pronto para jogar")
+            update.dlcOnly -> if (update.addedDepotIds.isEmpty()) tr("DLC removed", "DLC removida") else tr("DLC added", "DLC adicionada")
             update.toBuild == null -> tr("Updated", "Atualizado")
             else -> tr("Updated to build ${update.toBuild}", "Atualizado para o build ${update.toBuild}")
         }
@@ -326,6 +346,8 @@ data class AppSettings(
     val maxDownloads: Int = 16,
     val runSteamless: Boolean = true,
     val autoSkipSingleChoice: Boolean = true,
+    /** Turns the Wi-Fi back on when something switches it off under a download with the screen off. */
+    val keepWifi: Boolean = true,
     val themeMode: String = ThemeMode.ACCELA.storageValue,
     val accentColor: String = AccentPreset.ROSE_LAIN.hex,
     val pureBlack: Boolean = true,
@@ -386,15 +408,30 @@ data class LibrarySummary(
 // ---------------------------------------------------------------------------------------------
 
 /** One Library game with what Steam says about it. */
-data class GameUpdateRow(val game: InstalledGame, val version: GameVersion)
+data class GameUpdateRow(
+    val game: InstalledGame,
+    val version: GameVersion,
+    /** The DLC there is for it. Empty also while Steam hasn't said. */
+    val dlc: List<InstalledDlc> = emptyList(),
+)
 
 /** Hubcap fetch + verification running for one update, before its job is queued. */
-data class UpdatePreparation(val path: String, val fraction: Float? = null, val verifying: Boolean = false)
+data class UpdatePreparation(
+    val path: String,
+    val fraction: Float? = null,
+    val verifying: Boolean = false,
+    /** DLC files are being deleted: nothing to fetch, and no stopping halfway. */
+    val removing: Boolean = false,
+)
 
 data class UpdateFailure(
     val title: String,
     val body: String,
     val kind: HubcapErrorKind = HubcapErrorKind.NONE,
+    /** False when there is nothing left to try: it only says how it ended. */
+    val canRetry: Boolean = true,
+    /** The way out is updating the game. */
+    val updateFirst: Boolean = false,
 )
 
 data class UpdatesUiState(
@@ -407,11 +444,16 @@ data class UpdatesUiState(
     val preparing: UpdatePreparation? = null,
     /** Why the last "Update" tap did not start, by game path. */
     val failures: Map<String, UpdateFailure> = emptyMap(),
+    /** Goes up when the files of a game changed without a job in the queue. */
+    val changes: Int = 0,
 ) {
     val availableCount: Int get() = rows.count { it.version.available != null }
 
     /** Lookup by Library folder path. */
     fun version(path: String): GameVersion? = rows.firstOrNull { it.game.path == path }?.version
+
+    /** The DLC worth showing: one with nothing in it only unlocks something. */
+    fun dlc(path: String): List<InstalledDlc> = rows.firstOrNull { it.game.path == path }?.dlc.orEmpty().filter { it.sizeBytes != 0L }
 }
 
 /**
@@ -498,6 +540,10 @@ data class AppUiState(
     val runners: RunnersUiState = RunnersUiState(),
     /** Versions of the games made for Android. */
     val ports: PortsUiState = PortsUiState(),
+    /** Games with Denuvo or an anti-cheat. */
+    val protection: ProtectionUiState = ProtectionUiState(),
+    /** Which DLC comes with a download. */
+    val dlc: DlcUiState = DlcUiState(),
     /** ACCELA's own updates (not the games'). */
     val appUpdate: AppUpdateState = AppUpdateState(),
     val engine: EngineInfo = EngineInfo(),

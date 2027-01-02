@@ -119,12 +119,12 @@ import com.tachibanalabs.accela.ui.ports.PortCopy
 import com.tachibanalabs.accela.ui.ports.PortView
 import com.tachibanalabs.accela.ui.state.PortStep
 import com.tachibanalabs.accela.ui.state.formatBytes
+import com.tachibanalabs.accela.ui.theme.LocalAccelaColors
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
 import com.tachibanalabs.accela.ui.theme.LocalAccelaHaptics
 import com.tachibanalabs.accela.ui.theme.PillShape
 import com.tachibanalabs.accela.ui.theme.readable
 import com.tachibanalabs.accela.ui.theme.rememberReducedMotion
-import kotlin.math.roundToInt
 
 /*
  * Game-detail header + actions (Search/Hubcap focus, Thor Companion, amplified detail).
@@ -166,10 +166,12 @@ internal data class FocusCtaView(
     val status: FocusStatusView?,
     /** Quieter words after the label, inside the button: the size of a download. */
     val detail: String? = null,
+    /** [caption] is a warning about what the button does. */
+    val warns: Boolean = false,
 )
 
 internal fun hubcapCtaView(cta: FocusCta, fetch: PalcoManifestFetch?, sizeLabel: String, version: PalcoGameVersion = PalcoGameVersion()): FocusCtaView {
-    val pct = fetch?.fraction?.let { "${(it.coerceIn(0f, 1f) * 100f).roundToInt()}%" }
+    val pct = fetch?.fraction?.let(::formatPercent)
     return when (cta) {
         FocusCta.FETCHING -> FocusCtaView(
             label = if (pct != null) tr("Fetching · $pct", "Buscando · $pct") else tr("Fetching manifest", "Buscando manifest"),
@@ -744,8 +746,10 @@ internal fun FocusCaption(
     indent: Dp = 8.dp,
     align: TextAlign = TextAlign.Start,
     maxLines: Int = 2,
+    warning: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
+    val tone = if (warning) LocalAccelaColors.current.warning else c.onSurfaceVariant
     val reduced = rememberReducedMotion()
     AnimatedContent(
         targetState = text,
@@ -759,7 +763,7 @@ internal fun FocusCaption(
         Text(
             text = t,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (error) c.error else c.onSurfaceVariant,
+            color = if (error) c.error else tone,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
             textAlign = align,

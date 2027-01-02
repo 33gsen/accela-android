@@ -102,6 +102,66 @@ class DepotGameNativeTest {
         assertTrue(DepotSelection.recommend(onlyRussian).all { it.recommended && !it.excluded })
     }
 
+    private fun win(id: String, size: Long, language: String? = null, dlc: String? = null) =
+        Depot(id = id, sizeBytes = size, os = "windows", language = language, isDlc = dlc != null, dlcAppId = dlc)
+
+    private fun chosen(vararg depots: Depot, system: GameSystem = GameSystem.WINDOWS) =
+        DepotSelection.defaultSelection(DepotSelection.recommend(depots.toList(), system = system))
+
+    @Test
+    fun `a game published more than once is counted and downloaded once`() {
+        // Control, as Steam publishes it.
+        val control = arrayOf(win("870781", 45_003_193_255), win("870782", 45_003_193_255), Depot(id = "870785", sizeBytes = 45_883_071_288, os = "macos"))
+        assertEquals(setOf("870781"), chosen(*control))
+        assertEquals(setOf("870781"), chosen(*control.reversedArray()))
+        assertEquals(setOf("870785"), chosen(*control, system = GameSystem.MAC))
+
+        // Resident Evil 6: almost the same size.
+        assertEquals(setOf("221041"), chosen(win("221041", 18_450_757_272), win("221042", 17_930_000_001), win("221043", 18_242_799_561), win("221044", 18_550_469_454)))
+        // One for Windows and one that says nothing about it.
+        assertEquals(setOf("1"), chosen(win("1", 19_477_752_163), Depot(id = "2", sizeBytes = 19_478_721_311)))
+        // Modern Warfare 2: the one that says it is in English, whatever its number.
+        assertEquals(setOf("10182", "10186"), chosen(win("10182", 4_340_000_001), win("10183", 7_779_939_097), win("10186", 7_752_583_665, "english")))
+
+        // Without the key of the first one, the other comes.
+        assertEquals(setOf("870782"), chosen(control[0].copy(missing = true), control[1]) - "870781")
+    }
+
+    @Test
+    fun `different content of a similar size all comes`() {
+        val apart = arrayOf(
+            win("1", 4_096_123), win("2", 4_096_123),
+            win("3", 2L shl 30), win("4", 2L shl 30),
+            win("5", 700_000_001, dlc = "50"), win("6", 700_000_001, dlc = "60"),
+            // BioShock.
+            win("7671", 1_591_355_821), win("7673", 1_623_508_062),
+            win("8", 20_000_000_000), win("9", 21_000_000_000),
+        )
+        assertEquals(10, chosen(*apart).size)
+    }
+
+    @Test
+    fun `the files in the package have the last word about a copy`() {
+        fun packed(vararg files: String, at: Long? = 1_700_000_000) = PackedDepot(files.toSet(), at)
+        val list = DepotList(depots = DepotSelection.recommend(listOf(win("1", 7_562_625_587), win("2", 7_460_862_464))))
+        assertEquals("1", list.depots[1].copyOf)
+        val game = packed("game.exe", "data/a.pak", "data/b.pak", "data/c.pak", "data/d.pak")
+
+        assertEquals(setOf("1"), list.checked(mapOf("1" to game, "2" to game)).defaultSelection)
+        // One file of its own, as a region's.
+        assertEquals(setOf("1"), list.checked(mapOf("1" to game, "2" to packed("game.exe", "data/a.pak", "data/b.pak", "data/c.pak", "jp.bin"))).defaultSelection)
+        // The other half of the game.
+        val halves = list.checked(mapOf("1" to game, "2" to packed("data/e.pak", "data/f.pak", "game.exe")))
+        assertEquals(setOf("1", "2"), halves.defaultSelection)
+        assertEquals(null, halves.depots[1].copyOf)
+        // The first was left behind years ago.
+        val old = list.checked(mapOf("1" to game.copy(createdAtSec = 1_500_000_000), "2" to game))
+        assertEquals(setOf("2"), old.defaultSelection)
+        assertEquals("2", old.depots[0].copyOf)
+        // Names that can't be read leave it as it was.
+        assertEquals(setOf("1"), list.checked(emptyMap()).defaultSelection)
+    }
+
     @Test
     fun `os and language are inferred from text when fields are absent`() {
         val raw = """

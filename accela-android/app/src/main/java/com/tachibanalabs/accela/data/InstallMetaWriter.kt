@@ -29,6 +29,8 @@ data class InstallRecord(
     val system: GameSystem = GameSystem.WINDOWS,
     /** Android version this copy was downloaded for, if that is what it was for. */
     val port: String? = null,
+    /** Depots that left the game with this job: DLC taken out. */
+    val removedDepotIds: Set<String> = emptySet(),
 )
 
 /** Builds and saves `<game>/.accela/meta.json` from the engine's `DONE` payload. */
@@ -43,8 +45,8 @@ object InstallMetaWriter {
         val fresh = (done["depots"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.mapNotNull(::depotEntry)
         val kept = base?.let(::depotsOf).orEmpty()
         val freshById = fresh.associateBy { it.text("id") }
-        val depots = kept.map { freshById[it.text("id")] ?: it } +
-            fresh.filter { f -> kept.none { it.text("id") == f.text("id") } }
+        val depots = (kept.map { freshById[it.text("id")] ?: it } + fresh.filter { f -> kept.none { it.text("id") == f.text("id") } })
+            .filterNot { it.text("id") in record.removedDepotIds }
 
         val sizes = depots.map { it.positive("size") }
         // `final_bytes` only counts what this run downloaded: a resumed game would come out smaller.
@@ -105,6 +107,33 @@ object InstallMetaWriter {
         val meta = json.parseToJsonElement(target.readText()) as? JsonObject ?: throw IOException("Unreadable ${target.path}")
         val made = (meta["prepared"] as? JsonObject).orEmpty() + (port to JsonPrimitive(meta.text("buildid").orEmpty()))
         save(target, JsonObject(meta + ("prepared" to JsonObject(made))))
+    }
+
+    /** Every file of the game is the one of [build], though nothing had to be downloaded for it. */
+    @Throws(IOException::class)
+    fun markBuild(gameDir: File, build: String) {
+        val target = File(gameDir, ".accela/meta.json")
+        val meta = json.parseToJsonElement(target.readText()) as? JsonObject ?: throw IOException("Unreadable ${target.path}")
+        save(target, JsonObject(meta + ("buildid" to JsonPrimitive(build))))
+    }
+
+    /**
+     * The depots in [gone] are no longer in the game. [offered] is everything the person could choose from: what
+     * isn't there stays out of the next updates.
+     */
+    @Throws(IOException::class)
+    fun removeDepots(gameDir: File, gone: Set<String>, offered: Collection<String>, nowIso: String) {
+        val target = File(gameDir, ".accela/meta.json")
+        val meta = json.parseToJsonElement(target.readText()) as? JsonObject ?: throw IOException("Unreadable ${target.path}")
+        val depots = depotsOf(meta).filterNot { it.text("id") in gone }
+        val sizes = depots.map { it.positive("size") }
+        val values = LinkedHashMap<String, JsonElement>(meta)
+        values["depots"] = JsonArray(depots)
+        values["manifests"] = buildJsonArray { depots.mapNotNull { it.text("manifestId") ?: it.text("manifest_id") }.forEach { add(JsonPrimitive(it)) } }
+        if (sizes.isNotEmpty() && sizes.all { it != null }) values["size"] = JsonPrimitive(sizes.sumOf { it ?: 0L })
+        values["available_depots"] = buildJsonArray { offered.distinct().forEach { add(JsonPrimitive(it)) } }
+        values["updated_at"] = JsonPrimitive(nowIso)
+        save(target, JsonObject(values))
     }
 
     private fun save(target: File, meta: JsonObject) {

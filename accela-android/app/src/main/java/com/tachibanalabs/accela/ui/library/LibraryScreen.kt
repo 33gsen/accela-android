@@ -5,6 +5,8 @@
 
 package com.tachibanalabs.accela.ui.library
 
+import com.tachibanalabs.accela.data.InstalledDlc
+import com.tachibanalabs.accela.ui.dlc.DlcRow
 import com.tachibanalabs.accela.data.GameSystem
 import com.tachibanalabs.accela.ui.ports.AndroidCopy
 import com.tachibanalabs.accela.ui.ports.AndroidMark
@@ -76,6 +78,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.MoreVert
@@ -373,6 +376,9 @@ fun LibraryRoute(
         }
     }
 
+    // The second screen says the same as the card: its app was installed meanwhile, DLC came or went…
+    LaunchedEffect(focusedGame?.path, state.games) { state.games.firstOrNull { it.path == focusedGame?.path }?.let(ctrl::focus) }
+
     val forceDetails: (LibraryGameUi, OriginCard) -> Unit = { game, card ->
         ctrl.focus(game)
         origin.capture(card, cardArtOf(game.appId))
@@ -419,6 +425,7 @@ fun LibraryRoute(
             block()
         }
     }
+    val manageDlc: (LibraryGameUi) -> Unit = { game -> whenUnlocked(game) { if (state.busyGameId == null) app?.manageDlc(game.path) } }
     val requestDelete: (LibraryGameUi) -> Unit = { game -> whenUnlocked(game) { deleteTarget = game } }
     val fixFor: (LibraryGameUi) -> CompatibilityFix? = { game ->
         CompatibilityFix.offered(game, working = state.busyGameId != null, locked = updates.locked(game.path), jobRunning = updates.jobRunning)
@@ -498,6 +505,7 @@ fun LibraryRoute(
             fix = fixFor(game),
             onFix = { menuGameId = null; fixTarget = game to it },
             onPlay = { menuGameId = null; play(game) },
+            onDlc = { menuGameId = null; manageDlc(game) }.takeIf { game.settled && updates.ui.dlc(game.path).isNotEmpty() },
             onOpenFolder = { menuGameId = null; openFolder(game) },
             onCopyPath = { menuGameId = null; copyPath(game) },
             onShare = { menuGameId = null; share(game) },
@@ -714,6 +722,8 @@ fun LibraryRoute(
                 version = updates.view(game.path),
                 updateEnabled = updates.ui.preparing == null && state.busyGameId != game.id,
                 onUpdateAction = { onUpdateAction(game.path, it) },
+                dlc = updates.ui.dlc(game.path),
+                onDlc = { manageDlc(game) },
                 work = state.workOn(game),
                 fix = fixFor(game),
                 onFix = { fixTarget = game to it },
@@ -726,7 +736,8 @@ fun LibraryRoute(
                 onCopyPath = { copyPath(game) },
                 onShare = { share(game) },
                 onDelete = { requestDelete(game) },
-                community = { app?.let { LibraryCommunity(it, game) } },
+                // How the PC version runs for others says nothing about the Android one.
+                community = { app?.takeUnless { game.forAndroid }?.let { LibraryCommunity(it, game) } },
             )
         }
 
@@ -1297,6 +1308,8 @@ private fun GameMenuItems(
     onFix: (CompatibilityFix) -> Unit,
     onDetails: () -> Unit,
     onPlay: () -> Unit,
+    /** Null without DLC to choose from. */
+    onDlc: (() -> Unit)?,
     onOpenFolder: () -> Unit,
     onCopyPath: () -> Unit,
     onShare: () -> Unit,
@@ -1329,6 +1342,7 @@ private fun GameMenuItems(
     if (onUpdateApp != null) Item(tr("Update the app", "Atualizar o app"), Icons.Rounded.SystemUpdateAlt, onClick = onUpdateApp)
     if (fix == CompatibilityFix.APPLY) Item(fix.label, Icons.Rounded.Build, onClick = { onFix(fix) })
     Item(tr("View details", "Ver detalhes"), Icons.Rounded.AutoAwesome, onClick = onDetails)
+    if (onDlc != null) Item("DLC", Icons.Rounded.Extension, onClick = onDlc)
     Item(tr("Open folder", "Abrir pasta"), Icons.Rounded.FolderOpen, onClick = onOpenFolder)
     Item(tr("Copy path", "Copiar caminho"), Icons.Rounded.ContentCopy, onClick = onCopyPath)
     Item(tr("Share path", "Compartilhar caminho"), Icons.Rounded.Share, onClick = onShare)
@@ -1523,6 +1537,9 @@ private fun LibraryGameDetail(
     version: UpdateView,
     updateEnabled: Boolean,
     onUpdateAction: (UpdateAction) -> Unit,
+    /** The DLC there is for this game, installed or not. */
+    dlc: List<InstalledDlc>,
+    onDlc: () -> Unit,
     work: LibraryWork?,
     /** The manual compatibility action this game can take now, if any. */
     fix: CompatibilityFix?,
@@ -1603,6 +1620,13 @@ private fun LibraryGameDetail(
                         exit = fadeOut(tween(140)) + shrinkVertically(AccelaMotion.morph()),
                     ) {
                         GameVersionPanel(view = version, enabled = updateEnabled, onAction = onUpdateAction)
+                    }
+                    AnimatedVisibility(
+                        visible = dlc.isNotEmpty() && game.settled,
+                        enter = fadeIn(tween(220)) + expandVertically(AccelaMotion.morph()),
+                        exit = fadeOut(tween(140)) + shrinkVertically(AccelaMotion.morph()),
+                    ) {
+                        DlcRow(dlc, enabled = updateEnabled && !busy && !version.busy, onClick = onDlc, modifier = Modifier.padding(top = 10.dp))
                     }
                 }
                 com.tachibanalabs.accela.ui.stage.FocusActionGroup(

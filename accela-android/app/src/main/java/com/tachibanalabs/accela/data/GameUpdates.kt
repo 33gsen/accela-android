@@ -81,8 +81,9 @@ data class UpdateDepot(
     val installedGid: String?,
     val sizeBytes: Long?,
     val downloadBytes: Long?,
-    /** Added to the base game since the install. */
+    /** Added to the game since the install. */
     val isNew: Boolean = false,
+    val isDlc: Boolean = false,
 )
 
 /** What an update would download, according to Steam. */
@@ -95,6 +96,12 @@ data class UpdatePlan(
     /** Upper bound of the transfer: unchanged chunks are reused. Null when Steam omits a size. */
     val maxDownloadBytes: Long? get() = depots.map { it.downloadBytes }.sumOrNull()
     val diskBytes: Long? get() = depots.map { it.sizeBytes }.sumOrNull()
+
+    /** DLC that came out since the install. Whether Hubcap has it is only known with its zip at hand. */
+    val newDlc: List<UpdateDepot> get() = depots.filter { it.isNew && it.isDlc }
+
+    /** The same update with only [ids]. */
+    fun only(ids: Collection<String>): UpdatePlan = copy(depots = depots.filter { it.id in ids })
 
     private fun List<Long?>.sumOrNull(): Long? =
         if (isEmpty() || any { it == null }) null else sumOf { it ?: 0L }
@@ -190,17 +197,22 @@ object GameUpdatePolicy {
     }
 
     /**
-     * Base depots that appeared after the install. When the depots offered at install time are
-     * unknown, a missing one may be the user's own choice, so it only rides along with a real change.
+     * Depots that appeared after the install, DLC included. When the depots offered at install time are
+     * unknown, a missing one may be the user's own choice, so it only rides along with a real change,
+     * and DLC doesn't at all. A DLC that was left out stays out, and who left all of them out is not
+     * given the next one either.
      */
     private fun addedDepots(game: InstalledGame, info: SteamAppInfo, baseChanged: Boolean, builds: Int?): List<UpdateDepot> {
         val known = game.availableDepotIds
         val trigger = if (known.isEmpty()) baseChanged else baseChanged || (builds != null && builds < 0)
         if (!trigger) return emptyList()
         val installed = game.depots.map { it.id }.toSet()
-        return SteamDepotSelection.baseDepots(info, game.system)
-            .filter { it.id !in installed && it.id !in known }
-            .map { it.toUpdate(isNew = true) }
+        val (left, unseen) = SteamDepotSelection.gameDepots(info, game.system)
+            .filter { it.id !in installed }
+            .partition { it.id in known }
+        val refused = left.mapNotNull { it.dlcAppId }.toSet()
+        val wantsDlc = known.isNotEmpty() && (refused.isEmpty() || info.depots.any { it.isDlc && it.id in installed })
+        return unseen.filter { !it.isDlc || (wantsDlc && it.dlcAppId !in refused) }.map { it.toUpdate(isNew = true) }
     }
 
     private fun SteamDepot.toUpdate(isNew: Boolean) = UpdateDepot(
@@ -210,6 +222,7 @@ object GameUpdatePolicy {
         sizeBytes = manifest?.sizeBytes,
         downloadBytes = manifest?.downloadBytes,
         isNew = isNew,
+        isDlc = isDlc,
     )
 
     private fun plan(game: InstalledGame, info: SteamAppInfo, depots: List<UpdateDepot>) =
@@ -240,6 +253,9 @@ sealed interface ZipCheck {
     /** Hubcap has not caught up with Steam. Nothing is downloaded. */
     data class Behind(val hubcapBuild: String?, val steamBuild: String?) : ZipCheck
 
+    /** Only new content was missing and Hubcap, already on Steam's build, doesn't have it: the game itself is current. */
+    data class WithoutNew(val build: String) : ZipCheck
+
     /** The zip is for another app or lists no depot. */
     data object Invalid : ZipCheck
 }
@@ -263,7 +279,11 @@ object UpdateZipVerifier {
                 (required + added).filter { offered[it.id]?.manifestId != it.installedGid }
             else -> emptyList()
         }
-        if (picked.isEmpty()) return ZipCheck.Behind(zip.buildId, plan.toBuild)
+        if (picked.isEmpty()) {
+            val current = (GameUpdatePolicy.compareBuilds(zip.buildId, plan.toBuild) ?: -1) >= 0
+            return if (required.isEmpty() && added.isEmpty() && current && plan.toBuild != null) ZipCheck.WithoutNew(plan.toBuild)
+            else ZipCheck.Behind(zip.buildId, plan.toBuild)
+        }
         return ZipCheck.Ready(
             depotIds = picked.map { it.id },
             toBuild = zip.buildId ?: plan.toBuild,

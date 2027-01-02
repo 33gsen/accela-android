@@ -26,7 +26,7 @@ data class LibraryUpdates(
     val ui: UpdatesUiState = UpdatesUiState(),
     /** Queued/running updates by game folder. */
     val jobs: Map<String, QueueJob> = emptyMap(),
-    /** Changes whenever a job ends well, so the Library re-reads the folders. */
+    /** Changes whenever a job ends well or a DLC is removed, so the Library re-reads the folders. */
     val finishedJobId: String? = null,
     /** The engine can answer now (installed, and not busy with a download). */
     val canCheck: Boolean = false,
@@ -52,7 +52,8 @@ data class LibraryUpdates(
             jobs = state.jobs.versionJobs().associateBy { it.destinationOverride.orEmpty() },
             canCheck = state.engine.available && !state.hasActive,
             jobRunning = state.hasActive,
-            finishedJobId = state.lastFinished?.takeIf { it.status == JobStatus.DONE }?.id,
+            finishedJobId = (state.lastFinished?.takeIf { it.status == JobStatus.DONE }?.id to state.updates.changes)
+                .takeIf { (job, changes) -> job != null || changes > 0 }?.toString(),
             stopped = stoppedBy(state.lastFinished),
         )
 
@@ -76,6 +77,8 @@ data class UpdateView(
     val action: UpdateAction? = null,
     /** 0..1 while busy; null = indeterminate. */
     val progress: Float? = null,
+    /** What runs is a change of DLC: [title] says all of it, and the version stays as it is. */
+    val dlc: Boolean = false,
 ) {
     val busy: Boolean get() = tone == UpdateTone.BUSY
 
@@ -93,12 +96,15 @@ data class UpdateView(
                     tone = UpdateTone.BUSY,
                     title = when {
                         !job.isActive -> tr("Waiting in the queue", "Na fila")
+                        job.isDlcOnly -> listOfNotNull(job.updateLabel, job.progress?.let(::percent)).joinToString(" · ")
                         job.progress != null -> tr("Updating · ${percent(job.progress)}", "Atualizando · ${percent(job.progress)}")
                         else -> tr("Updating", "Atualizando")
                     },
-                    builds = job.updateLabel,
+                    builds = job.updateLabel.takeUnless { job.isDlcOnly },
                     progress = job.progress,
+                    dlc = job.isDlcOnly,
                 )
+                preparing?.removing == true -> UpdateView(UpdateTone.BUSY, tr("Removing DLC", "Removendo DLC"), builds(v), dlc = true)
                 preparing != null -> UpdateView(
                     tone = UpdateTone.BUSY,
                     title = if (preparing.verifying) tr("Checking the manifest", "Conferindo o manifest") else tr("Getting the manifest", "Baixando o manifest"),
@@ -106,6 +112,10 @@ data class UpdateView(
                     action = UpdateAction.CANCEL,
                     progress = preparing.fraction,
                 )
+                failure != null && failure.updateFirst ->
+                    UpdateView(UpdateTone.AVAILABLE, failure.title, builds(v), failure.body, UpdateAction.UPDATE)
+                failure != null && !failure.canRetry ->
+                    UpdateView(tone = UpdateTone.QUIET, title = failure.title, builds = builds(v), note = failure.body)
                 failure != null -> UpdateView(
                     tone = UpdateTone.FAILED,
                     title = failure.title,
@@ -126,7 +136,10 @@ data class UpdateView(
                 tone = UpdateTone.AVAILABLE,
                 title = tr("Update available", "Atualização disponível"),
                 builds = builds(v),
-                note = state.plan.maxDownloadBytes?.let { tr("Downloads up to ${approxSize(it)}", "Baixa até ${approxSize(it)}") },
+                note = state.plan.maxDownloadBytes?.let {
+                    if (state.plan.newDlc.isEmpty()) tr("Downloads up to ${approxSize(it)}", "Baixa até ${approxSize(it)}")
+                    else tr("Downloads up to ${approxSize(it)}, new DLC included", "Baixa até ${approxSize(it)}, com DLC nova")
+                },
                 action = UpdateAction.UPDATE,
             )
             UpdateState.UpToDate -> UpdateView(UpdateTone.CURRENT, tr("Up to date", "Atualizado"), builds(v))

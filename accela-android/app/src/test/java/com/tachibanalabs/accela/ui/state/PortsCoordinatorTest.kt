@@ -2,10 +2,10 @@ package com.tachibanalabs.accela.ui.state
 
 import com.tachibanalabs.accela.data.GameLibraryScanner
 import com.tachibanalabs.accela.data.GameSystem
+import com.tachibanalabs.accela.data.PublishedFile
 import com.tachibanalabs.accela.data.InstalledGame
 import com.tachibanalabs.accela.data.ports.PortCatalogRepository
 import com.tachibanalabs.accela.data.ports.PortFiles
-import com.tachibanalabs.accela.data.ports.PortList
 import com.tachibanalabs.accela.data.ports.PortReleases
 import com.tachibanalabs.accela.data.ports.PortStore
 import com.tachibanalabs.accela.data.ports.PortVersion
@@ -90,7 +90,7 @@ class PortsCoordinatorTest {
     private fun start(vararg versions: String) {
         val list = """{"schema":1,"updated":"1","games":{"10":{"name":"Game","versions":[${versions.joinToString()}]}}}"""
         ports = PortsCoordinator(
-            scope, state, PortCatalogRepository(listOf(PortList(File(tmp.root, "cache.json"), { list }, { null })), io = Dispatchers.Unconfined),
+            scope, state, PortCatalogRepository(listOf(PublishedFile(File(tmp.root, "cache.json"), { list }, { null })), io = Dispatchers.Unconfined),
             phone, PortStore.of(tmp.root), PortReleases(PortStore.of(tmp.root), ask = { answers[it] }, io = Dispatchers.Unconfined), apks, tmp.root,
             download = { _, target, _, onProgress ->
                 downloads++

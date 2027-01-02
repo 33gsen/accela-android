@@ -1,0 +1,45 @@
+name: Protected games
+
+# The games ACCELA warns about before a download (Denuvo and anti-cheats). Every day, and deeper on Sundays.
+on:
+  schedule:
+    - cron: "20 5 * * 1-6"
+    - cron: "20 5 * * 0"
+  workflow_dispatch:
+    inputs:
+      deep:
+        description: Go through the whole store
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: protection
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Tests
+        run: python3 -B protection/test_update.py
+
+      - name: Ask Steam and the public lists
+        run: python3 -B protection/update.py ${{ (github.event.schedule == '20 5 * * 0' || inputs.deep) && '--store' || '' }}
+
+      - name: Publish what changed
+        run: |
+          # The date alone is not news.
+          if git diff -U0 -- protection | grep -qE '^[+-]"[0-9]+":'; then
+            git config user.name 33gsen
+            git config user.email 270961067+33gsen@users.noreply.github.com
+            git add protection
+            git commit -m "Protected games: update"
+            git pull --rebase
+            git push
+          fi

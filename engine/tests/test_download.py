@@ -144,7 +144,7 @@ class Download(unittest.TestCase):
             zf.writestr("11_77.manifest", manifest(files, encrypted))
 
     def fake(self, *runs):
-        """One (exit code, output lines) per run; the last one repeats. A number is a pause in seconds."""
+        """One (exit code, output lines) per run; the last one repeats. A number is a pause in seconds, [n] writes n bytes of a file."""
         plan = os.path.join(self.root, "plan.json")
         with open(plan, "w") as fh:
             json.dump(runs, fh)
@@ -156,13 +156,16 @@ n = len(open(%r).readlines()) if os.path.exists(%r) else 0
 with open(%r, "a") as f: f.write("%%d\\n" %% os.getpid())
 plan = json.load(open(%r))
 code, lines = plan[min(n, len(plan) - 1)]
-for line in lines: time.sleep(line) if isinstance(line, float) else print(line, flush=True)
+for line in lines:
+    if isinstance(line, float): time.sleep(line)
+    elif isinstance(line, list): open(%r, "ab", 0).write(bytes(line[0]))
+    else: print(line, flush=True)
 if code == "hang": time.sleep(60)
 while code == "loop":
     for line in lines: print(line, flush=True)
 if code < 0: os.kill(os.getpid(), -code)
 sys.exit(code)
-""" % (sys.executable, self.runs, self.runs, self.runs, plan))
+""" % (sys.executable, self.runs, self.runs, self.runs, plan, os.path.join(self.root, "content")))
         os.chmod(path, 0o755)
 
     def start(self):
@@ -245,6 +248,29 @@ sys.exit(code)
         self.fake((0, lines))
         speeds = self.progress(self.run_it()[2])[1]
         self.assertEqual(set(speeds), {0})
+
+    def test_a_big_file_moves_before_it_is_complete(self):
+        mb = 1 << 20
+        self.make_zip({"a.pak": 10 * mb, "big.pak": 90 * mb})
+        self.fake((0, [[10 * mb], self.at(10.00, "a.pak"), [20 * mb], 1.2, [20 * mb], 1.2, [50 * mb], self.at(100.00, "big.pak")] + self.OK[1]))
+        rows, speeds = self.progress(self.run_it()[2])
+        done = [round(b / mb) for b, _ in rows]
+        self.assertEqual(done[:5], [0, 10, 30, 50, 100])
+        self.assertTrue(all(speeds[2:4]), speeds)
+
+    def test_writing_more_than_the_game_has_never_passes_its_size(self):
+        mb = 1 << 20
+        self.make_zip({"a.pak": 10 * mb})
+        self.fake((0, [[30 * mb], 1.2, self.at(50.00, "a.pak"), 1.2, self.at(100.00, "a.pak")]))
+        done = [b for b, _ in self.progress(self.run_it()[2])[0]]
+        self.assertEqual((done, max(done)), (sorted(done), 10 * mb))
+
+    def test_files_that_were_there_are_not_speed_while_others_download(self):
+        mb = 1 << 20
+        self.make_zip({"a.pak": 1000 * mb, "b.pak": 24 * mb})
+        self.fake((0, [[2 * mb], 1.2, self.at(97.85, "a.pak"), [2 * mb], 1.2, [2 * mb], 1.2, self.at(100.00, "b.pak")]))
+        _, speeds = self.progress(self.run_it()[2])
+        self.assertLess(max(speeds), 30 * mb, speeds)
 
     def test_a_dropped_session_is_tried_again(self):
         self.fake((ABRT, SESSION), self.OK)

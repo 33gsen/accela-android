@@ -300,6 +300,13 @@ private fun DownloadsSection(env: SettingsEnv) {
         }
         item {
             SettingSwitchRow(
+                title = tr("Keep the Wi-Fi on while downloading", "Manter o Wi-Fi ligado durante o download"),
+                checked = settings.keepWifi,
+                onCheckedChange = { env.controller.setKeepWifi(it) },
+            )
+        }
+        item {
+            SettingSwitchRow(
                 title = tr("Prepare the game", "Preparar o jogo"),
                 checked = settings.runSteamless,
                 onCheckedChange = { env.controller.setRunSteamless(it) },

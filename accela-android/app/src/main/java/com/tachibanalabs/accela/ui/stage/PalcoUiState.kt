@@ -1,5 +1,7 @@
 package com.tachibanalabs.accela.ui.stage
 
+import com.tachibanalabs.accela.data.InstalledDlc
+import com.tachibanalabs.accela.data.protection.GameProtection
 import com.tachibanalabs.accela.ui.ports.PortView
 import com.tachibanalabs.accela.ui.library.UpdateView
 import com.tachibanalabs.accela.ui.state.CommunityFocus
@@ -127,8 +129,10 @@ data class PalcoProcessing(
     val goldbergPlanned: Boolean = true,
     /** "Build 21000000 → 22529139" when the job updates an installed game; null for downloads. */
     val updateLabel: String? = null,
+    /** Only DLC going into or out of an installed game: it reads as a download, not as an update. */
+    val dlcOnly: Boolean = false,
 ) {
-    val isUpdate: Boolean get() = updateLabel != null
+    val isUpdate: Boolean get() = updateLabel != null && !dlcOnly
     val percent: Int get() = ((progress ?: 0f).coerceIn(0f, 1f) * 100f).toInt()
     val bytesLabel: String
         get() = if (bytesTotal > 0L) "${formatBytes(bytesDone)} / ${formatBytes(bytesTotal)}" else ""
@@ -188,7 +192,14 @@ data class PalcoHubcapFocus(
     val fromSearch: Boolean = true,
     /** The Android version the page is about; null when the game has none. */
     val port: PortView? = null,
-)
+    /** What can keep the PC version from running; null when nothing is known. */
+    val protection: GameProtection? = null,
+    /** Something has to be answered before its download, on the main display. */
+    val asking: Boolean = false,
+) {
+    /** The page shows the Android version: what is known about the PC one isn't about it. */
+    val onAndroid: Boolean get() = port?.android == true
+}
 
 /** Library focus: the game the user is looking at in the Biblioteca. */
 data class PalcoLibraryFocus(
@@ -205,6 +216,7 @@ data class PalcoLibraryFocus(
     val version: PalcoGameVersion = PalcoGameVersion(),
     /** Opened by its Android version, not by a PC game app. */
     val forAndroid: Boolean = false,
+    val dlc: List<InstalledDlc> = emptyList(),
 )
 
 data class PalcoSuccess(

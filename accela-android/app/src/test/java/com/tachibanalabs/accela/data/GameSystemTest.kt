@@ -31,6 +31,46 @@ class GameSystemTest {
     }
 
     @Test
+    fun `the DLC comes along unless it was left out, and never decides for the game`() {
+        val dlc = SteamAppInfo("1", depots = listOf(depot("11", "windows", language = "japanese"), depot("14").copy(dlcAppId = "70"), depot("12", "macos")))
+        val list = DepotListParser.parse(Json.parseToJsonElement("""{"appid":"1","depots":[{"id":"11"},{"id":"12"},{"id":"14"},{"id":"99","desc":"Some DLC"}]}""")).chosenFor(GameSystem.WINDOWS, dlc)
+        assertEquals(setOf("11", "14", "99"), list.defaultSelection)
+        assertEquals("99 isn't on Steam's list: its name says what it is", setOf("11"), list.selectionWithout(setOf("70")))
+        assertEquals("nothing left out", list.defaultSelection, list.selectionWithout(emptySet()))
+        val only = DepotListParser.parse(Json.parseToJsonElement("""{"appid":"1","depots":[{"id":"14"}]}""")).chosenFor(GameSystem.WINDOWS, dlc)
+        assertEquals("nothing but DLC: all of it", setOf("14"), only.selectionWithout(setOf("70")))
+    }
+
+    @Test
+    fun `DLC the package has no key for doesn't keep the game from coming`() {
+        val text = """{"appid":"1","depots":[{"id":"11","available":true},{"id":"14","available":true,"dlcappid":"70"},{"id":"16","available":false,"dlcappid":"70"}]}"""
+        val steam = SteamAppInfo("1", depots = listOf(depot("11"), depot("14").copy(dlcAppId = "70"), depot("16").copy(dlcAppId = "70")))
+        listOf(null, steam).forEach { info ->
+            val list = DepotListParser.parse(Json.parseToJsonElement(text)).chosenFor(GameSystem.WINDOWS, info)
+            assertEquals(setOf("11", "14"), list.defaultSelection)
+            assertEquals("the package says whose it is", setOf("11"), list.selectionWithout(setOf("70")))
+        }
+        val broken = DepotListParser.parse(Json.parseToJsonElement("""{"appid":"1","depots":[{"id":"11","available":false},{"id":"12","available":true}]}"""))
+        assertEquals("a part of the game itself is asked for, and refused, never skipped", setOf("11", "12"), broken.defaultSelection)
+    }
+
+    @Test
+    fun `Steam decides whose a part is, and DLC it doesn't list follows the others`() {
+        val steam = SteamAppInfo("1", depots = listOf(depot("11"), depot("14").copy(dlcAppId = "70")))
+        val list = DepotListParser.parse(Json.parseToJsonElement("""{"appid":"1","depots":[{"id":"11","dlcappid":"70"},{"id":"14"},{"id":"15","dlcappid":"70"},{"id":"16","dlcappid":"90"}]}""")).chosenFor(GameSystem.WINDOWS, steam)
+        assertEquals(setOf("11", "14", "15", "16"), list.defaultSelection)
+        assertEquals(setOf("11"), list.selectionWithout(setOf("70")))
+    }
+
+    @Test
+    fun `only the DLC that was left out stays out`() {
+        val two = SteamAppInfo("1", depots = listOf(depot("11"), depot("14").copy(dlcAppId = "70"), depot("15").copy(dlcAppId = "70"), depot("16").copy(dlcAppId = "71")))
+        val list = DepotListParser.parse(Json.parseToJsonElement("""{"appid":"1","depots":[{"id":"11"},{"id":"14"},{"id":"15"},{"id":"16"},{"id":"99","desc":"Some DLC"}]}""")).chosenFor(GameSystem.WINDOWS, two)
+        assertEquals("both parts of it", setOf("11", "16", "99"), list.selectionWithout(setOf("70")))
+        assertEquals(setOf("11"), list.selectionWithout(setOf("70", "71")))
+    }
+
+    @Test
     fun `a package without that copy says so`() {
         val windowsOnly = DepotListParser.parse(Json.parseToJsonElement("""{"appid":"1","depots":[{"id":"11"},{"id":"14"}]}""")).chosenFor(GameSystem.LINUX, steam)
         assertFalse(windowsOnly.has(GameSystem.LINUX))

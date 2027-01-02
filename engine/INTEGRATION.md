@@ -596,6 +596,9 @@ stdout = JSON puro (pretty); warnings vão para stderr. Exemplo real do `1002300
 - `size`: bytes do `setManifestid` (fallback: soma dos arquivos do manifest);
   `uncompressed_size`/`files`: do manifest (`files` = arquivos regulares, sem diretórios).
 - `buildid`: do cabeçalho `-- Build: <n>` do LUA (string numérica) ou `null`.
+- `dlcappid` = a DLC dona do depot, pela seção do LUA em que ele está (`-- Nome (AppID: N)`); `null` no jogo base.
+- O Hubcap comenta o que não tem chave (`-- addappid(ID, 1, "MISSING_KEY")`): vem com `has_key` e `available` falsos.
+  `download` recusa (`E_DEPOT`) se ele for pedido; o app o deixa de fora quando é DLC.
 - **Keys nunca são expostas** (`has_key` bool apenas); o token `addtoken` também não é exposto
   (`has_token` bool). O engine lê a key direto do LUA no `download`.
 - Erros: `{"ok":false,"error":{"code","message","details"},"engine_version"}` + exit ≠0 (§5.5).
@@ -627,6 +630,9 @@ stdout = JSON puro (pretty); warnings vão para stderr. Exemplo real do `1002300
 - O motor **não** filtra depots: idiomas, macOS/Linux, DLC (`dlcappid`) e redistribuíveis
   compartilhados (`depotfromapp`, em geral com `manifest: null`) vêm na lista. Quem soma escolhe
   (no app: `data/SteamAppInfo.kt`).
+- Desde o motor 1.1.6, a DLC que guarda os arquivos num app próprio (Phantom Liberty, The Sims 4…) também entra em
+  `depots`, com `dlcappid`, o nome dela e o sistema. O auxiliar lê `extended/listofdlc`, pergunta por todas de uma vez e, quando
+  a lista chega ao limite da Steam (64), completa com a da loja (`appdetails`, 4 s; sem resposta, vale a lista curta).
 - `branch` é `public`; sem ela, a branch sem senha atualizada mais recentemente. `buildid` pode ser
   `null` (DLC, ferramentas, apps sem branches públicas).
 

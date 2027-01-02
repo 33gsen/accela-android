@@ -36,6 +36,7 @@ data class StoreItem(
     val heroUrl: String? = null,
     /** 16:9 art, whole and with the title. */
     val sceneUrl: String? = null,
+    val name: String? = null,
 )
 
 /** Reads the store's public answers. No network here, so it can be tested as it is. */
@@ -71,8 +72,9 @@ internal object SteamStoreCodec {
 
     fun items(body: String, names: Map<Int, String>): Map<String, StoreItem> =
         response(body)?.list("store_items").orEmpty().mapNotNull { item ->
-            val id = item.text("appid") ?: return@mapNotNull null
-            id to StoreItem(item.genres().mapNotNull(names::get).take(TAGS_SHOWN), item.poster(), item.header(), item.hero(), item.scene())
+            // Apps the store doesn't show come back as number 0.
+            val id = item.text("appid")?.takeIf { it != "0" } ?: return@mapNotNull null
+            id to StoreItem(item.genres().mapNotNull(names::get).take(TAGS_SHOWN), item.poster(), item.header(), item.hero(), item.scene(), item.text("name"))
         }.toMap()
 
     /** The games of a [chart] answer, adult ones left out. */

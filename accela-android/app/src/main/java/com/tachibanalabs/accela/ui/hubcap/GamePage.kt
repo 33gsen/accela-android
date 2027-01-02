@@ -3,7 +3,6 @@ package com.tachibanalabs.accela.ui.hubcap
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import com.tachibanalabs.accela.ui.ports.portOf
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -16,7 +15,7 @@ import com.tachibanalabs.accela.ui.stage.PalcoMode
 import com.tachibanalabs.accela.ui.stage.PalcoUiState
 import com.tachibanalabs.accela.ui.stage.manifestFetch
 import com.tachibanalabs.accela.ui.stage.toPalcoFocus
-import com.tachibanalabs.accela.ui.stage.withVersion
+import com.tachibanalabs.accela.ui.stage.withDetails
 import com.tachibanalabs.accela.ui.state.AppUiState
 import com.tachibanalabs.accela.ui.state.HubcapResult
 import com.tachibanalabs.accela.ui.state.communityOf
@@ -40,10 +39,10 @@ internal fun GamePage(
     val left by rememberUpdatedState(onLeft)
     DisposableEffect(game.appId) { onDispose { left() } }
     // Installed → its build and update state come along, live (same mapping as the Companion).
-    val focus = state.withVersion(game.toPalcoFocus(fromSearch)).copy(port = state.portOf(game.appId, fromSearch))
+    val focus = state.withDetails(game.toPalcoFocus(fromSearch))
     val fetch = if (queued) PalcoManifestFetch(appId = game.appId, stage = PalcoManifestFetch.Stage.QUEUED) else state.hubcap.manifestFetch()
     val gifs = state.settings.gifEnabled
-    val community = state.communityOf(game.appId)
+    val community = state.communityOf(game.appId).takeUnless { focus.onAndroid }
     val page = remember(focus, fetch, gifs, community) {
         PalcoUiState(mode = PalcoMode.IDLE, hubcapFocus = focus, manifestFetch = fetch, community = community, gifsEnabled = gifs)
     }

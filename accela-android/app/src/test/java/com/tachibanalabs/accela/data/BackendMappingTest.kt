@@ -96,6 +96,7 @@ class BackendMappingTest {
             maxDownloads = 8,
             runSteamless = false,
             autoSkipSingleChoice = false,
+            keepWifi = false,
             dynamicColor = true,
             accentColor = "#E6829E",
             gifEnabled = false,
@@ -123,6 +124,7 @@ class BackendMappingTest {
         assertEquals(8, ui.maxDownloads)
         assertFalse(ui.runSteamless)
         assertFalse(ui.autoSkipSingleChoice)
+        assertFalse(ui.keepWifi)
         assertEquals("dynamic", ui.themeMode)
         assertEquals("#E6829E", ui.accentColor)
         assertFalse(ui.pureBlack)
