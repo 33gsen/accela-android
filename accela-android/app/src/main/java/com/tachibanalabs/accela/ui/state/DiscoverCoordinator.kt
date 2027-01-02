@@ -1,5 +1,13 @@
 package com.tachibanalabs.accela.ui.state
 
+import com.tachibanalabs.accela.data.community.VerdictScope
+import com.tachibanalabs.accela.data.discover.CategoryPages
+import com.tachibanalabs.accela.data.discover.DiscoverCategory
+import com.tachibanalabs.accela.data.discover.DiscoverPick
+import com.tachibanalabs.accela.data.discover.StorePage
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import com.tachibanalabs.accela.data.SteamStoreRepository
 import com.tachibanalabs.accela.data.SteamAppInfo
 import com.tachibanalabs.accela.data.community.CommunityException
@@ -32,6 +40,16 @@ data class DiscoverUiState(
     val deviceName: String? = null,
 )
 
+/** One category opened to its end ("See more"). */
+data class CategoryUiState(
+    val category: DiscoverCategory,
+    val picks: List<DiscoverPick> = emptyList(),
+    val loading: Boolean = true,
+    /** The last stretch didn't come; what is here stays. */
+    val failed: Boolean = false,
+    val ended: Boolean = false,
+)
+
 /**
  * Home's shelves. [refresh] is called whenever Home comes on screen: what is known shows at once, the
  * lists are asked again when they are old, and the picks change with the day. Nothing changes under the
@@ -48,11 +66,18 @@ class DiscoverCoordinator(
     private val identity: () -> DeviceIdentity,
     private val today: () -> Long = { LocalDate.now().toEpochDay() },
     private val work: CoroutineDispatcher = Dispatchers.Default,
+    private val everything: suspend (tag: Int?, start: Int, count: Int) -> StorePage? = { _, _, _ -> null },
 ) {
     private var running: Job? = null
     private var pool: List<DiscoverGame> = emptyList()
     private var ratings: Map<String, GameRating> = emptyMap()
     private var day = 0L
+    private var pages: CategoryPages? = null
+    private var reading: Job? = null
+    private val _category = MutableStateFlow<CategoryUiState?>(null)
+
+    /** The category that is open. */
+    val category: StateFlow<CategoryUiState?> = _category.asStateFlow()
 
     init {
         scope.launch {
@@ -105,10 +130,57 @@ class DiscoverCoordinator(
         publish(settled = true, under = under)
     }
 
-    /** One of the games on the shelves, as a search result: that is what a game page opens. */
+    // ---- "See more" -------------------------------------------------------------------------------
+
+    /** Opens everything there is of [category]: what is known shows at once. */
+    fun open(category: DiscoverCategory) {
+        reading?.cancel()
+        val st = state.value
+        val rated = st.settings.communityEnabled
+        val about = st.discover.feed.aboutThisDevice
+        val installed = { game: DiscoverGame -> LibraryInstallIndex.isInstalled(game.appId, game.name, state.value.library) }
+        val next = CategoryPages(
+            category = category,
+            start = DiscoverPolicy.known(category, st.discover.feed, pool, ratings, installed),
+            page = { tag, start, count -> everything(tag, start, count)?.also { SteamStoreRepository.know(it.games) } },
+            rate = { ids ->
+                if (!rated) null else try {
+                    community.ratings(ids, identity())
+                } catch (_: CommunityException) {
+                    null
+                }
+            },
+            mark = { DiscoverPolicy.mark(it, about) },
+            isInstalled = installed,
+        )
+        pages = next
+        _category.value = CategoryUiState(category, next.picks.toList(), loading = false)
+        readOn()
+    }
+
+    /** The next stretch of the open category. Nothing happens while one is on its way, or at the end. */
+    fun readOn() {
+        val open = pages ?: return
+        if (reading?.isActive == true || open.ended) return
+        _category.update { it?.copy(loading = true, failed = false) }
+        reading = scope.launch {
+            val ok = withContext(work) { open.next() }
+            if (pages === open) _category.update { it?.copy(picks = open.picks.toList(), loading = false, failed = !ok, ended = open.ended) }
+        }
+    }
+
+    /** The page is gone. */
+    fun closeCategory() {
+        reading?.cancel()
+        pages = null
+        _category.value = null
+    }
+
+    /** One of the games on the shelves or in the open category, as a search result: that is what a game page opens. */
     fun result(appId: String, version: (String) -> SteamAppInfo?): HubcapResult? {
         val st = state.value
-        val game = st.discover.feed.find(appId) ?: pool.firstOrNull { it.appId == appId } ?: return null
+        val game = st.discover.feed.find(appId) ?: pool.firstOrNull { it.appId == appId }
+            ?: _category.value?.picks?.firstOrNull { it.game.appId == appId }?.game ?: return null
         return HubcapResult(
             appId = game.appId,
             name = game.name,

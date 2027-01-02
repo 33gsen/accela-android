@@ -277,6 +277,8 @@ data class PalcoUiState(
     val error: PalcoError? = null,
     /** The main display shows the job's game. See [PalcoBridge.homeOnTop]. */
     val gameOnTop: Boolean = false,
+    /** Community data of the game of the job. */
+    val jobCommunity: CommunityFocus? = null,
     /** Installed runners by name; null = not known yet. */
     val runners: List<String>? = null,
     /** The main display is asking which runner to open the game in. */

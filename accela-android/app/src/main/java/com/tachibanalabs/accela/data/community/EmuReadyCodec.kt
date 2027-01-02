@@ -16,7 +16,12 @@ import java.time.Instant
 data class GameLookup(val game: CommunityGame, val socIds: Map<String, String> = emptyMap())
 
 /** Answer of the lookup of many AppIDs: AppID → EmuReady's ID, and the chip IDs seen along the way. */
-data class BatchLookup(val games: Map<String, String>, val socIds: Map<String, String>)
+data class BatchLookup(
+    val games: Map<String, String>,
+    val socIds: Map<String, String>,
+    /** AppIDs answered with the same title on another system. */
+    val elsewhere: List<String> = emptyList(),
+)
 
 data class ReportsPage(val reports: List<CommunityReport>, val nextCursor: String?)
 
@@ -76,13 +81,17 @@ object EmuReadyCodec {
         val results = payload.obj()?.get("results") as? JsonArray ?: throw malformed()
         val games = LinkedHashMap<String, String>()
         val socs = HashMap<String, String>()
+        val elsewhere = ArrayList<String>()
         results.items().forEach { result ->
             val game = result["game"].obj() ?: return@forEach
             game["listings"].items().forEach { l -> l.soc()?.let { (name, id) -> socs[name] = id } }
-            if (game["system"].obj()?.text("key") != WINDOWS) return@forEach
+            if (game["system"].obj()?.text("key") != WINDOWS) {
+                result.text("steamAppId")?.let(elsewhere::add)
+                return@forEach
+            }
             games[result.text("steamAppId") ?: return@forEach] = game.text("id") ?: return@forEach
         }
-        return BatchLookup(games, socs)
+        return BatchLookup(games, socs, elsewhere)
     }
 
     private fun JsonObject.soc(): Pair<String, String>? {

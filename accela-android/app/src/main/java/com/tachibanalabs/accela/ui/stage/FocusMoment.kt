@@ -95,6 +95,7 @@ import com.tachibanalabs.accela.R
 import com.tachibanalabs.accela.ui.components.FillFrom
 import com.tachibanalabs.accela.ui.components.LocalPageEntrance
 import com.tachibanalabs.accela.ui.components.expressiveClickable
+import com.tachibanalabs.accela.ui.components.builtAfter
 import com.tachibanalabs.accela.ui.components.fillsIn
 import com.tachibanalabs.accela.ui.community.CommunityCard
 import com.tachibanalabs.accela.ui.community.CommunityPill
@@ -412,6 +413,7 @@ private fun FocusReading(
     /** Community reports shown in place; the second screen keeps to the verdict. */
     reports: Int = 2,
 ) {
+    if (!builtAfter(5)) return
     val community = scene.state.community
     val library = scene.state.libraryFocus
     FocusDetails(
@@ -541,6 +543,8 @@ private fun StageGallery(
     bleed: Dp,
     onAbout: (() -> Unit)?,
 ) {
+    // Its room is kept: nothing moves when it comes.
+    if (!builtAfter(3)) return Spacer(modifier.fillMaxWidth())
     val images = scene.gallery
     val count = images.size
     val state = rememberHeroGalleryState(count, scene.selectedIndex, ctx.onSelectMedia)
@@ -593,7 +597,7 @@ private fun AmplifiedFocus(scene: CompanionScene, ctx: StageContext, model: Focu
                 FocusActions(scene, ctx, model, height = 56.dp, fillWidth = false)
                 if (model.view.caption.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
-                    FocusCaption(text = model.view.caption, error = model.cta == FocusCta.RETRY, warning = model.view.warns, indent = 2.dp, align = TextAlign.End, maxLines = if (model.port != null) 4 else 3)
+                    FocusCaption(text = model.view.caption, error = model.cta == FocusCta.RETRY, warning = model.view.warns, indent = 2.dp, align = TextAlign.End, maxLines = if (model.port != null) 4 else 3, modifier = Modifier.fillsIn(order = 3))
                 }
             }
         }
@@ -624,7 +628,7 @@ private fun PhoneActions(scene: CompanionScene, ctx: StageContext, model: FocusM
         FocusActions(scene, ctx, model, height = height, fillWidth = true)
         if (model.view.caption.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
-            FocusCaption(text = model.view.caption, error = model.cta == FocusCta.RETRY, warning = model.view.warns, maxLines = if (model.cta == FocusCta.UPDATE_FAILED || model.port != null) 5 else if (model.view.warns) 3 else 2)
+            FocusCaption(text = model.view.caption, error = model.cta == FocusCta.RETRY, warning = model.view.warns, maxLines = if (model.cta == FocusCta.UPDATE_FAILED || model.port != null) 5 else if (model.view.warns) 3 else 2, modifier = Modifier.fillsIn(order = 3))
         }
     }
 }

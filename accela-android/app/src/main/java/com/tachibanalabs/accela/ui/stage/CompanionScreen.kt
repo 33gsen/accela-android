@@ -193,8 +193,8 @@ fun CompanionScreen(
         if (lightbox?.gameKey != gameKey) lightbox = null
     }
 
-    // Community data belongs to the focus: a job or its result never asks for it.
-    val community = state.community?.takeIf { moment.isFocus }
+    // With two screens the one with the game says it, not the one with the download.
+    val community = if (moment.isFocus) state.community else state.jobCommunity?.takeIf { embedded }
     var reports by remember { mutableStateOf<ReportsRequest?>(null) }
     LaunchedEffect(appId, moment) { if (moment == CompanionMoment.HUBCAP) PalcoActions.onLook(appId) }
     LaunchedEffect(community?.appId) { community?.let { PalcoActions.community.open(it.appId) } }

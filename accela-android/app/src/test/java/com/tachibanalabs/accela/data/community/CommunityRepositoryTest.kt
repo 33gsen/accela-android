@@ -318,6 +318,15 @@ class CommunityRepositoryTest {
     }
 
     @Test
+    fun `a category adds its games to the ones Home knows`() = test {
+        val repository = repository()
+        api.onRatings = { ids -> ids.associateWith { CommunityVerdict(VerdictScope.DEVICE, 1, 3) } }
+        repository.ratings(listOf("1", "2"), S25)
+        assertEquals(setOf("3"), repository.ratings(listOf("3"), S25).keys)
+        assertEquals(setOf("1", "2", "3"), repository.cachedRatings(S25).keys)
+    }
+
+    @Test
     fun `ratings belong to one device and go away with the switch`() = test {
         val repository = repository()
         repository.ratings(listOf("1"), S25)

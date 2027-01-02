@@ -19,13 +19,15 @@ class EmuReadyApiTest {
 
     private val seen: MutableList<Seen> = Collections.synchronizedList(mutableListOf<Seen>())
     private var answer: Triple<Int, String, Map<String, String>> = Triple(200, "", emptyMap())
+    /** Answers by what was asked; [answer] when null. */
+    private var answerTo: ((String, String) -> String)? = null
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { x ->
             val body = x.requestBody.readBytes().decodeToString()
             val query = x.requestURI.rawQuery?.removePrefix("input=")?.let { URLDecoder.decode(it, "UTF-8") }
             seen += Seen(x.requestMethod, x.requestURI.path.substringAfterLast('/'), query ?: body, x.requestHeaders.toMap())
             answer.third.forEach { (k, v) -> x.responseHeaders.add(k, v) }
-            val bytes = answer.second.toByteArray()
+            val bytes = (answerTo?.invoke(seen.last().procedure, seen.last().input) ?: answer.second).toByteArray()
             x.sendResponseHeaders(answer.first, if (bytes.isEmpty()) -1 else bytes.size.toLong())
             x.responseBody.use { it.write(bytes) }
         }
@@ -49,6 +51,22 @@ class EmuReadyApiTest {
 
     private fun failure(block: suspend () -> Unit): CommunityException =
         runBlocking { runCatching { block() }.exceptionOrNull() } as CommunityException
+
+    @Test
+    fun `a game answered with its console version is asked about again among a few`(): Unit = runBlocking {
+        answerTo = { procedure, input ->
+            val asked = Regex("\"(\\d+)\"").findAll(input).map { it.groupValues[1] }.toList()
+            val payload = if (procedure == "games.verdicts") {
+                """{"verdicts":[{"gameId":"pc-7","scope":"all","rank":1,"reportCount":3}]}"""
+            } else {
+                val system = if (asked.size > 10) "nintendo_switch" else "microsoft_windows"
+                """{"results":[{"steamAppId":"7","game":{"id":"${if (asked.size > 10) "switch-7" else "pc-7"}","system":{"key":"$system"},"listings":[]}}]}"""
+            }
+            """{"result":{"data":{"json":$payload}}}"""
+        }
+        assertEquals(mapOf("7" to 1), api.ratings((1..40).map { "$it" }, null, null).mapValues { it.value.rank })
+        assertEquals(listOf("games.batchBySteamAppIds", "games.batchBySteamAppIds", "games.verdicts"), seen.map { it.procedure })
+    }
 
     @Test
     fun `each question sends only what it needs`(): Unit = runBlocking {

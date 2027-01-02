@@ -155,8 +155,8 @@ import com.tachibanalabs.accela.ui.components.AccelaSmallIconButton
 import com.tachibanalabs.accela.ui.components.AccelaSnackbarHost
 import com.tachibanalabs.accela.ui.components.CardLook
 import com.tachibanalabs.accela.ui.components.ContainerTransform
+import com.tachibanalabs.accela.ui.components.unreadUnder
 import com.tachibanalabs.accela.ui.components.EmptyState
-import com.tachibanalabs.accela.ui.components.HideDock
 import com.tachibanalabs.accela.ui.components.LocalSideInsets
 import com.tachibanalabs.accela.ui.components.besideRail
 import com.tachibanalabs.accela.ui.i18n.AppText
@@ -244,6 +244,8 @@ fun LibraryRoute(
     onChooseFolder: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState? = null,
     palcoActive: Boolean = false,
+    /** The second screen has a download to show: a game opens here. */
+    companionBusy: Boolean = false,
     @Suppress("UNUSED_PARAMETER") statusTone: StatusTone = StatusTone.ROSE,
     contentInsets: Boolean = false,
     /** Called with the folder of a game that was deleted, so the rest of the app lets go of it. */
@@ -283,7 +285,7 @@ fun LibraryRoute(
     }.collectAsStateWithLifecycle(remember(app) { app?.state?.value?.androidCopies().orEmpty() })
     val state = remember(scanned, androidCopies) { scanned.withDownload().withAndroid(androidCopies) }
     val focusedGame by PalcoBridge.libraryFocus.collectAsStateWithLifecycle()
-    val companionOn = palcoActive || (palco?.snapshot?.value?.palcoVisible == true)
+    val companionOn = !companionBusy && (palcoActive || (palco?.snapshot?.value?.palcoVisible == true))
     val internalSnackbar = remember { SnackbarHostState() }
     val snackbar = snackbarHostState ?: internalSnackbar
     val scope = rememberCoroutineScope()
@@ -460,7 +462,6 @@ fun LibraryRoute(
         imeWasVisible = imeVisible
     }
     LockTabSwipe(detailsGame != null || fieldFocused)
-    HideDock(detailsGame != null)
     BackHandler(enabled = tabActive && detailsGame != null) { detailsGame = null }
     BackHandler(enabled = tabActive && detailsGame == null && (fieldFocused || state.query.isNotEmpty() || state.filter != LibraryFilter.ALL || state.platform != LibraryPlatform.ALL)) {
         if (fieldFocused) {
@@ -521,7 +522,7 @@ fun LibraryRoute(
             .then(origin.hostModifier()),
     ) {
         // Under a settled game page the grid isn't drawn.
-        BoxWithConstraints(Modifier.fillMaxSize().accelaTopInset().graphicsLayer { alpha = if (detailCovers) 0f else 1f }) {
+        BoxWithConstraints(Modifier.fillMaxSize().accelaTopInset().graphicsLayer { alpha = if (detailCovers) 0f else 1f }.unreadUnder(origin)) {
             val wide = maxWidth > maxHeight
             val hPad = if (wide) 24.dp else 16.dp
             LazyVerticalGrid(
@@ -711,6 +712,7 @@ fun LibraryRoute(
             originCorner = CardCorner,
             card = origin,
             fillsIn = true,
+            hidesDock = true,
             onCovered = {
                 detailCovers = it
                 if (!it) origin.refresh()

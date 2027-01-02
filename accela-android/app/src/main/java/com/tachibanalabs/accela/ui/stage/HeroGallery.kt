@@ -67,6 +67,7 @@ import coil3.request.crossfade
 import com.tachibanalabs.accela.ui.components.PressDefaults
 import com.tachibanalabs.accela.ui.components.FillFrom
 import com.tachibanalabs.accela.ui.components.expressiveClickable
+import com.tachibanalabs.accela.ui.components.builtAfter
 import com.tachibanalabs.accela.ui.components.fillsIn
 import com.tachibanalabs.accela.ui.i18n.tr
 import com.tachibanalabs.accela.ui.theme.AccelaHaptic
@@ -317,6 +318,7 @@ internal fun PhoneGallery(
     bleed: Dp,
     fillHeight: Boolean,
 ) {
+    if (!builtAfter(3)) return
     val c = MaterialTheme.colorScheme
     val count = images.size
     val state = rememberHeroGalleryState(count, selectedIndex, ctx.onSelectMedia)

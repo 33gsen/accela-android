@@ -5,6 +5,18 @@ User-facing release notes live under [`release/notes/`](release/notes/). Each Gi
 in its body and in `latest.json` (English and Português). The app bundles the current version's notes for
 its What's New screen, so every release must include them.
 
+## 1.9.2
+
+- **Browsing during a download.** Back leaves the download page for Home's games, and a small card leads back to it.
+  On two screens, a game opened meanwhile goes to the top one.
+- **See more.** Every category on Home opens in full and loads more games as you scroll.
+- **Community ratings** on the download page, with all the reports a tap away. They refresh every hour on a game's
+  page and every day on Home.
+- Fixes ratings missing from games that EmuReady also lists for a console (Hollow Knight, God of War, Stray), and
+  the cuts and stutter when opening a game from Home.
+
+Full notes: [English](release/notes/1.9.2.en.md) · [Português](release/notes/1.9.2.pt-BR.md).
+
 ## 1.9.1
 
 - **Choosing the DLC.** Tapping Download on a PC game with DLC shows all of it with covers and sizes, and the

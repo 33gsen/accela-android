@@ -1,5 +1,12 @@
 package com.tachibanalabs.accela.ui.home
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import com.tachibanalabs.accela.data.discover.DiscoverCategory
+import com.tachibanalabs.accela.ui.components.PressDefaults
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -73,7 +80,7 @@ private val PosterShape = RoundedCornerShape(22.dp)
 
 /** The whole card's touch shape: round like the cover on top, nearly square under the text so no letter is cut. */
 private val PosterCardShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 5.dp, bottomEnd = 5.dp)
-private val ShelfGap = 12.dp
+internal val ShelfGap = 12.dp
 
 /** Above a shelf's title, and the title itself. */
 internal val ShelfTitleTop = 20.dp
@@ -101,6 +108,9 @@ internal fun HomeShelves(
     onPickZip: () -> Unit,
     onRecentZip: (RecentZip) -> Unit,
     onSearch: () -> Unit,
+    /** The card the page of a category grows out of. */
+    categories: OriginTracker,
+    onCategory: (DiscoverCategory, atEnd: Boolean) -> Unit,
 ) {
     val feed = state.feed
     val rail = LocalSideInsets.current.rail
@@ -110,10 +120,10 @@ internal fun HomeShelves(
         start = rail.calculateStartPadding(direction) + margin,
         end = rail.calculateEndPadding(direction) + margin,
     )
-    val poster = if (landscape) (height * 0.26f).coerceIn(100.dp, 132.dp) else 128.dp
+    val poster = posterWidth(landscape, height)
     val room = width - sides.calculateStartPadding(direction) - sides.calculateEndPadding(direction)
     // Three covers side by side on an upright phone, as many as the shelves' size allows elsewhere.
-    val columns = ((room + ShelfGap) / ((if (landscape) poster else 94.dp) + ShelfGap)).toInt().coerceAtLeast(2)
+    val columns = posterColumns(room, landscape, poster)
     val rows = remember(feed.more, columns) { feed.more.chunked(columns) }
 
     LazyColumn(
@@ -128,23 +138,24 @@ internal fun HomeShelves(
             item(key = "waiting") { PlaceholderShelf(sides, poster) }
         }
         if (feed.runsWell.isNotEmpty()) {
-            item(key = "runs-title") { ShelfTitle(runsWellTitle(feed, state.deviceName), sides) }
-            item(key = "runs") { Shelf(feed.runsWell, sides, poster, selected, origin, onOpen) }
+            item(key = "runs-title") { ShelfTitle(runsWellTitle(feed, state.deviceName), sides, categories) { onCategory(DiscoverCategory.RunsWell, false) } }
+            item(key = "runs") { Shelf(feed.runsWell, sides, poster, selected, origin, onOpen, categories) { onCategory(DiscoverCategory.RunsWell, false) } }
         }
         feed.genres.forEachIndexed { i, shelf ->
             item(key = "genre-title-${shelf.genre.id}") {
-                ShelfTitle(if (i == 0) tr("Today: ${shelf.genre.en}", "Hoje: ${shelf.genre.pt}") else shelf.genre.label, sides)
+                ShelfTitle(if (i == 0) tr("Today: ${shelf.genre.en}", "Hoje: ${shelf.genre.pt}") else shelf.genre.label, sides, categories) { onCategory(DiscoverCategory.Genre(shelf.genre), false) }
             }
-            item(key = "genre-${shelf.genre.id}") { Shelf(shelf.picks, sides, poster, selected, origin, onOpen) }
+            item(key = "genre-${shelf.genre.id}") { Shelf(shelf.picks, sides, poster, selected, origin, onOpen, categories) { onCategory(DiscoverCategory.Genre(shelf.genre), false) } }
         }
         if (rows.isNotEmpty()) {
-            item(key = "more-title") { ShelfTitle(tr("More games", "Mais jogos"), sides) }
+            item(key = "more-title") { ShelfTitle(tr("More games", "Mais jogos"), sides, categories) { onCategory(DiscoverCategory.All, false) } }
             items(rows, key = { "more-${it.first().game.appId}" }, contentType = { "more" }) { row ->
                 Row(modifier = Modifier.fillMaxWidth().padding(sides).padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(ShelfGap)) {
                     row.forEach { pick -> PosterCard(pick, Modifier.weight(1f), pick.game.appId == selected, origin, onOpen) }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            item(key = "more-end") { SeeMoreBar(Modifier.fillMaxWidth().padding(sides).padding(top = 4.dp), categories) { onCategory(DiscoverCategory.All, true) } }
         }
     }
 }
@@ -159,18 +170,91 @@ internal fun runsWellTitle(feed: DiscoverFeed, device: String?): String = when {
 // Shelves
 // ---------------------------------------------------------------------------------------------
 
+/** The width of a cover on a shelf. */
+internal fun posterWidth(landscape: Boolean, height: Dp): Dp = if (landscape) (height * 0.26f).coerceIn(100.dp, 132.dp) else 128.dp
+
+/** How many covers stand side by side in a grid as wide as [room]. */
+internal fun posterColumns(room: Dp, landscape: Boolean, poster: Dp): Int = ((room + ShelfGap) / ((if (landscape) poster else 94.dp) + ShelfGap)).toInt().coerceAtLeast(2)
+
+/** The name of a shelf. A tap on it opens everything there is of it, as the end of the shelf does. */
 @Composable
-private fun ShelfTitle(text: String, sides: PaddingValues) {
+private fun ShelfTitle(text: String, sides: PaddingValues, categories: OriginTracker, onMore: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.Bold,
-        color = c.onBackground,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.fillMaxWidth().padding(sides).padding(top = ShelfTitleTop, bottom = 12.dp).semantics { heading() },
-    )
+    val card = rememberOriginCard(categories, CardLook(corner = 15.dp, color = c.surfaceContainerHigh))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .expressiveClickable(pressedScale = PressDefaults.Row, onClickLabel = tr("See everything", "Ver tudo")) {
+                categories.capture(card)
+                onMore()
+            }
+            .padding(sides)
+            .padding(top = ShelfTitleTop, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = c.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+        )
+        Icon(
+            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = c.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp).size(26.dp).then(card.modifier),
+        )
+    }
+}
+
+/** The end of a shelf, in the shape of one more cover. */
+@Composable
+private fun SeeMoreCard(modifier: Modifier, categories: OriginTracker, onMore: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val card = rememberOriginCard(categories, CardLook(corner = 22.dp, color = c.surfaceContainerHigh))
+    Column(
+        modifier = modifier
+            .expressiveClickable(shape = PosterShape) {
+                categories.capture(card)
+                onMore()
+            }
+            .aspectRatio(2f / 3f)
+            .then(card.modifier)
+            .clip(PosterShape)
+            .background(c.surfaceContainerHigh),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = c.primary, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(tr("See more", "Ver mais"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = c.onSurface, maxLines = 1)
+    }
+}
+
+/** The end of the last shelf, which is a grid. */
+@Composable
+private fun SeeMoreBar(modifier: Modifier, categories: OriginTracker, onMore: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val card = rememberOriginCard(categories, CardLook(corner = 28.dp, color = c.surfaceContainerHigh))
+    Row(
+        modifier = modifier
+            .expressiveClickable(shape = RoundedCornerShape(28.dp)) {
+                categories.capture(card)
+                onMore()
+            }
+            .height(56.dp)
+            .then(card.modifier)
+            .clip(RoundedCornerShape(28.dp))
+            .background(c.surfaceContainerHigh),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(tr("See more", "Ver mais"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = c.onSurface)
+        Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = c.primary, modifier = Modifier.size(20.dp))
+    }
 }
 
 @Composable
@@ -181,14 +265,17 @@ private fun Shelf(
     selected: String?,
     origin: OriginTracker,
     onOpen: (DiscoverGame) -> Unit,
+    categories: OriginTracker,
+    onMore: () -> Unit,
 ) {
     LazyRow(contentPadding = sides, horizontalArrangement = Arrangement.spacedBy(ShelfGap)) {
         items(picks, key = { it.game.appId }) { pick -> PosterCard(pick, Modifier.width(width), pick.game.appId == selected, origin, onOpen) }
+        item(key = "see-more") { SeeMoreCard(Modifier.width(width), categories, onMore) }
     }
 }
 
 @Composable
-private fun PosterCard(pick: DiscoverPick, modifier: Modifier, selected: Boolean, origin: OriginTracker, onOpen: (DiscoverGame) -> Unit) {
+internal fun PosterCard(pick: DiscoverPick, modifier: Modifier, selected: Boolean, origin: OriginTracker, onOpen: (DiscoverGame) -> Unit) {
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val game = pick.game
@@ -209,10 +296,12 @@ private fun PosterCard(pick: DiscoverPick, modifier: Modifier, selected: Boolean
                 .tonalPlaceholder(c.primary)
                 .then(if (selected) Modifier.border(3.dp, c.primary, PosterShape) else Modifier),
         ) {
+            val art = game.posterUrl ?: game.headerUrl
             AsyncImage(
-                model = remember(game.posterUrl, context) { ImageRequest.Builder(context).data(game.posterUrl).crossfade(220).build() },
+                model = remember(art, context) { ImageRequest.Builder(context).data(art).crossfade(220).build() },
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                // A game without a standing cover shows the lying one, whole.
+                contentScale = if (game.posterUrl != null) ContentScale.Crop else ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -223,7 +312,7 @@ private fun PosterCard(pick: DiscoverPick, modifier: Modifier, selected: Boolean
         Text(
             text = buildAnnotatedString {
                 pick.rank?.let { rank ->
-                    withStyle(SpanStyle(color = if (rank <= 2) colors.success else colors.warning, fontWeight = FontWeight.SemiBold)) { append(rankLabel(rank, "")) }
+                    withStyle(SpanStyle(color = when { rank <= 2 -> colors.success; rank <= 5 -> colors.warning; else -> c.error }, fontWeight = FontWeight.SemiBold)) { append(rankLabel(rank, "")) }
                 }
                 game.tags.firstOrNull()?.label?.let { tag ->
                     if (length > 0) append("  ")

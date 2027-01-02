@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -41,10 +42,11 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.takeOrElse
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -103,6 +105,7 @@ object ContainerTransformMath {
         return Rect(full.center.x - w / 2, full.center.y - h / 2, full.center.x + w / 2, full.center.y + h / 2)
     }
 }
+
 
 /** Scale and top-left corner of the page, in host pixels. */
 data class PagePlacement(val scale: Float, val left: Float, val top: Float)
@@ -184,11 +187,21 @@ class OriginTracker(internal val picture: GraphicsLayer, internal val title: Fli
     internal var art: CardArt? by mutableStateOf(null)
         private set
 
+    /** The card that travels already is the screen's own backdrop (Home's large game), from edge to edge. */
+    internal var bleeds by mutableStateOf(false)
+        private set
+
     /** The card that travels is taken apart. */
-    internal val flight: Boolean get() = art != null || title.from != null || tags.from != null
+    internal val flight: Boolean get() = bleeds || art != null || title.from != null || tags.from != null
+
+    /** Where the card is this very moment: it may still be coming back from the press. */
+    internal fun here(): Rect? = boundsOf(source) ?: origin
 
     /** The card's texts are the ones flying over the page that opens, so they aren't on the card. */
     internal var textsFly by mutableStateOf(false)
+
+    /** A page is open over the screen, or on its way in or out. */
+    internal var open by mutableStateOf(false)
 
     private var host: LayoutCoordinates? = null
     private var source: LayoutCoordinates? = null
@@ -210,9 +223,10 @@ class OriginTracker(internal val picture: GraphicsLayer, internal val title: Fli
         }
     }
 
-    fun capture(from: OriginCard, art: CardArt? = null) {
+    fun capture(from: OriginCard, art: CardArt? = null, bleeds: Boolean = false) {
         capture(from.coords)
         this.art = art
+        this.bleeds = bleeds
         title.from = boundsOf(from.titleCoords)
         tags.from = boundsOf(from.tagsCoords)
         card?.travelling = false
@@ -287,6 +301,8 @@ fun <T : Any> ContainerTransform(
     dissolve: Boolean = false,
     /** The page puts itself together once it is open ([PageEntrance]) instead of arriving whole. */
     fillsIn: Boolean = false,
+    /** The dock leaves as the page opens, and comes back with the screen under it, not before. */
+    hidesDock: Boolean = false,
     /** True while the settled destination hides everything under it, so nobody needs to draw that. */
     onCovered: (Boolean) -> Unit = {},
     /** The way back ended and the destination is gone. */
@@ -307,11 +323,16 @@ fun <T : Any> ContainerTransform(
     val released by rememberUpdatedState(onReleased)
     LaunchedEffect(target != null, entrance) {
         if (entrance == null || target == null) return@LaunchedEffect
-        clock.animateTo(1f, tween((EntranceMath.FILL_MS * (1f - clock.value)).toInt(), easing = LinearEasing))
+        // The art has the screen to itself for a moment before anything is written over it.
+        val wait = if (card?.bleeds == true && clock.value == 0f) EntranceMath.BLEED_WAIT_MS else 0
+        clock.animateTo(1f, tween((EntranceMath.FILL_MS * (1f - clock.value)).toInt(), delayMillis = wait, easing = LinearEasing))
     }
     fun inPartsNow() = entrance?.flies == true
+    var settled by remember { mutableStateOf(target != null) }
+    if (card != null) DisposableEffect(card) { onDispose { card.open = false } }
     LaunchedEffect(target != null) {
         val goal = if (target != null) 1f else 0f
+        if (goal == 1f) card?.open = true else settled = false
         if (goal == 0f) covered(false)
         if (goal == 0f && dissolves) fade.animateTo(0f, tween(if (reduced) 120 else 360))
         if (goal == 0f && (instant || dissolves)) {
@@ -319,6 +340,7 @@ fun <T : Any> ContainerTransform(
             clock.snapTo(0f)
             if (held != null) released()
             held = null
+            card?.open = false
             return@LaunchedEffect
         }
         fade.snapTo(1f)
@@ -326,22 +348,37 @@ fun <T : Any> ContainerTransform(
         if (goal == 1f && inPartsNow()) repeat(2) { withFrameNanos { } }
         progress.animateTo(
             goal,
-            if (reduced) tween(120) else if (goal == 0f) AccelaMotion.settleBack else if (inPartsNow()) AccelaMotion.voyage else AccelaMotion.settle,
+            when {
+                reduced -> tween(120)
+                inPartsNow() -> if (goal == 0f) AccelaMotion.voyageBack else AccelaMotion.voyage
+                else -> if (goal == 0f) AccelaMotion.settleBack else AccelaMotion.settle
+            },
         )
         if (goal == 0f) {
             clock.snapTo(0f)
             if (held != null) released()
             held = null
+            card?.open = false
         } else {
+            settled = true
             covered(true)
         }
     }
+    if (hidesDock) {
+        // Put together with the first frame of the way back, when nothing moves yet, and seen near its end.
+        val dock = LocalDockHideRequests.current
+        val late = held != null && !dissolve && !releaseInstantly
+        SideEffect { dock?.late = late }
+        HideDock(!dissolve && !releaseInstantly && target != null)
+    }
     val shown = held ?: return
     val inParts = entrance?.flies == true
+    val bleeds = inParts && card?.bleeds == true
     val fromCard = card != null && !inParts
     val plainCard = MaterialTheme.colorScheme.surfaceContainerLow
     fun window(size: Size, p: Float): Rect {
         val full = size.toRect()
+        if (bleeds) return full
         return ContainerTransformMath.rectAt(originBounds ?: ContainerTransformMath.fallbackOrigin(full), full, if (inParts) EntranceMath.window(p) else p)
     }
     fun Density.cornerAt(p: Float): Float =
@@ -362,7 +399,7 @@ fun <T : Any> ContainerTransform(
             .drawBehind {
                 // Settled, the destination hides it all: don't fill the screen twice.
                 val p = progress.value
-                if (p < 1f) drawRect(Color.Black, alpha = 0.55f * p.coerceIn(0f, 1f))
+                if (p < 1f && !bleeds) drawRect(Color.Black, alpha = 0.55f * p.coerceIn(0f, 1f))
             },
     ) {
         // Input shield BELOW the destination: blocks the screen underneath while leaving every
@@ -387,10 +424,12 @@ fun <T : Any> ContainerTransform(
                     val p = progress.value.coerceIn(0f, 1f)
                     alpha = when {
                         reduced -> p
+                        // It comes up over the same art in the same place: only what was written on it dissolves.
+                        bleeds -> EntranceMath.bleedAlpha(p)
                         fromCard || inParts -> 1f
                         else -> ContainerTransformMath.containerAlpha(p)
                     }
-                    if (!reduced && p < 1f) {
+                    if (!reduced && p < 1f && !bleeds) {
                         shape = WindowShape(window(size, p), cornerAt(p))
                     }
                     clip = true
@@ -442,7 +481,8 @@ fun <T : Any> ContainerTransform(
                         translationX = at.left
                         translationY = at.top
                     }
-                    .drawBehind { if (fromCard && !reduced) drawRect(containerColor) },
+                    .drawBehind { if (fromCard && !reduced) drawRect(containerColor) }
+                    .then(if (settled) Modifier else Modifier.clearAndSetSemantics { }),
             ) {
                 CompositionLocalProvider(LocalPageEntrance provides entrance) { content(shown) }
             }
@@ -456,4 +496,13 @@ fun <T : Any> ContainerTransform(
             FlightOverlay(card) { progress.value }
         }
     }
+}
+
+/**
+ * The screen under [page]: while a page is over it there is nothing on it to read out. Android also goes
+ * through everything a screen has whenever something moves, if any accessibility service is on (handhelds
+ * come with one), and that took frames from the trip.
+ */
+internal fun Modifier.unreadUnder(vararg page: OriginTracker): Modifier = composed {
+    if (page.any { it.open }) Modifier.clearAndSetSemantics { } else Modifier
 }

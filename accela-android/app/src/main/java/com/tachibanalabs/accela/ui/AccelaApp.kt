@@ -16,6 +16,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -762,7 +764,8 @@ private fun AccelaShell(
                 onSnackbar = { notify(it) },
                 onOpenPalco = openPalco,
                 onOpenStatus = { push("status") },
-                palcoActive = palcoSnap.palcoVisible,
+                // While something downloads the second screen is the download's: a game opens here.
+                palcoActive = palcoSnap.palcoVisible && !state.downloading,
             )
             "library" -> LibraryRoute(
                 destinationRoot = state.settings.destination,
@@ -773,6 +776,7 @@ private fun AccelaShell(
                 onChooseFolder = openDestination,
                 snackbarHostState = snackbarHostState,
                 palcoActive = palcoSnap.palcoVisible,
+                companionBusy = state.downloading,
                 statusTone = state.statusTone,
                 contentInsets = false,
                 onGameDeleted = controller::onGameDeleted,
@@ -1079,7 +1083,7 @@ private fun AccelaShell(
             if (phoneRail) {
                 AnimatedVisibility(
                     visible = dockVisible,
-                    enter = slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) { -it } + fadeIn(),
+                    enter = slideInHorizontally(dockEnter(dockHides.late)) { -it } + fadeIn(dockEnter(dockHides.late)),
                     exit = slideOutHorizontally(tween(220)) { -it } + fadeOut(tween(180)),
                     modifier = Modifier
                         .align(Alignment.CenterStart)
@@ -1092,7 +1096,7 @@ private fun AccelaShell(
             } else {
                 AnimatedVisibility(
                     visible = dockVisible,
-                    enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = 420f)) { it } + fadeIn(),
+                    enter = slideInVertically(dockEnter(dockHides.late)) { it } + fadeIn(dockEnter(dockHides.late)),
                     exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(180)),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -1258,3 +1262,7 @@ private class ShellNavFlags {
     /** The active tab while the dock is dragged (null = whatever the pager settled on). */
     var heldPage: Int? by mutableStateOf(null)
 }
+
+/** How the dock comes back. [late] = after the page that hid it has gone most of its way. */
+private fun <T> dockEnter(late: Boolean): FiniteAnimationSpec<T> =
+    if (late) tween(300, delayMillis = 190, easing = LinearOutSlowInEasing) else spring(dampingRatio = 0.85f, stiffness = 420f)

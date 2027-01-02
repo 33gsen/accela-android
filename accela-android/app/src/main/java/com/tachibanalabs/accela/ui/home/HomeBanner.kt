@@ -72,7 +72,6 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -96,9 +95,8 @@ import coil3.size.Dimension
 import coil3.size.Size
 import com.tachibanalabs.accela.data.discover.DiscoverGame
 import com.tachibanalabs.accela.data.discover.DiscoverPick
-import com.tachibanalabs.accela.ui.community.rankLabel
+import com.tachibanalabs.accela.ui.community.RankMark
 import com.tachibanalabs.accela.ui.components.AccelaWordmark
-import com.tachibanalabs.accela.ui.components.CardArt
 import com.tachibanalabs.accela.ui.components.CardLook
 import com.tachibanalabs.accela.ui.components.DockDimens
 import com.tachibanalabs.accela.ui.components.LainGif
@@ -535,7 +533,10 @@ private val HeroSeam = 96.dp
 private const val DRIFT = 0.28f
 
 /** From the end of the art up to the line everything on it is written on. */
-private val Baseline = 26.dp
+private val Baseline = 54.dp
+
+/** How it runs, under that title. */
+private val MarkEnd = 16.dp
 
 internal fun trendingTitle(): String = tr("Trending now", "Em alta agora")
 
@@ -564,8 +565,7 @@ private fun UprightHeroPage(
             .fillMaxSize()
             .clipToBounds()
             .expressiveClickable(pressedScale = PressDefaults.Row, onClickLabel = tr("Open ${game.name}", "Abrir ${game.name}")) {
-                // The same picture all the way: two different ones would cross over each other.
-                origin.capture(card, CardArt(tall = game.tallArt, wide = game.heroUrl))
+                origin.capture(card, bleeds = true)
                 onOpen(game)
             },
     ) {
@@ -582,6 +582,8 @@ private fun UprightHeroPage(
                 .align(Alignment.BottomCenter)
                 .width(wide)
                 .fillMaxHeight()
+                // What grows into the game's page is all of this, with what goes on around the art.
+                .then(card.modifier)
                 .graphicsLayer { if (!reduced) translationX = offset() * size.width * DRIFT }
                 .drawWithCache {
                     val end = Brush.verticalGradient(*intoTheDark(size.height, dark))
@@ -602,22 +604,23 @@ private fun UprightHeroPage(
                 modifier = Modifier
                     .padding(top = above)
                     .fillMaxWidth()
-                    .height(tall)
-                    // What travels to the game's page is the art without its edges.
-                    .then(card.modifier),
+                    .height(tall),
             )
             SpreadEdge(edges?.above, SeamSide.BOTTOM, Seam, Modifier.fillMaxWidth().height(above + Seam))
             SpreadEdge(edges?.below, SeamSide.TOP, Seam, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(below + Seam))
         }
-        HeroRank(
-            pick,
-            Modifier
-                .align(Alignment.BottomEnd)
-                .padding(sides)
-                .paddingFromBaseline(bottom = Baseline)
-                .graphicsLayer { alpha = (1f - abs(offset()) * 1.6f).coerceIn(0f, 1f) }
-                .then(card.stamps),
-        )
+        // Under "Trending now".
+        pick.rank?.let {
+            RankMark(
+                it,
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(sides)
+                    .padding(bottom = MarkEnd)
+                    .graphicsLayer { alpha = (1f - abs(offset()) * 1.6f).coerceIn(0f, 1f) }
+                    .then(card.stamps),
+            )
+        }
     }
 }
 
@@ -646,7 +649,7 @@ private fun HeroPage(
             .fillMaxWidth()
             .height(end)
             .expressiveClickable(pressedScale = PressDefaults.Row, onClickLabel = tr("Open ${game.name}", "Abrir ${game.name}")) {
-                origin.capture(card)
+                origin.capture(card, bleeds = true)
                 onOpen(game)
             },
     ) {
@@ -692,12 +695,14 @@ private fun HeroPage(
                 .graphicsLayer { alpha = (1f - abs(offset()) * 1.6f).coerceIn(0f, 1f) },
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(modifier = Modifier.weight(1f, fill = false).widthIn(max = 560.dp).alignBy(LastBaseline)) {
+            Column(modifier = Modifier.weight(1f, fill = false).widthIn(max = 560.dp)) {
                 Text(
                     text = trendingTitle(),
                     style = MaterialTheme.typography.titleMedium,
                     color = c.onBackground,
                     maxLines = 1,
+                    // The name flies over this place.
+                    modifier = card.stamps,
                 )
                 Text(
                     text = game.name,
@@ -708,8 +713,8 @@ private fun HeroPage(
                     overflow = TextOverflow.Ellipsis,
                     modifier = card.title,
                 )
+                pick.rank?.let { RankMark(it, Modifier.padding(top = 4.dp).then(card.stamps)) }
             }
-            HeroRank(pick, Modifier.alignBy(LastBaseline).padding(start = 24.dp).then(card.stamps))
         }
     }
 }
@@ -722,20 +727,6 @@ internal fun heroRequest(context: Context, url: String?): ImageRequest =
     ImageRequest.Builder(context).data(url).size(Size(Dimension.Undefined, Dimension.Pixels(HERO_PX))).crossfade(320).build()
 
 private const val HERO_PX = 1_000
-
-/** How it runs here, the one thing to know at a glance. On the same line as the name across from it. */
-@Composable
-private fun HeroRank(pick: DiscoverPick, modifier: Modifier) {
-    val rank = pick.rank ?: return
-    val colors = LocalAccelaColors.current
-    Text(
-        text = rankLabel(rank, ""),
-        style = MaterialTheme.typography.titleMedium.copy(lineHeight = 32.sp),
-        color = if (rank <= 2) colors.success else colors.warning,
-        maxLines = 1,
-        modifier = modifier,
-    )
-}
 
 // ---------------------------------------------------------------------------------------------
 // .zip

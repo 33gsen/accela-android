@@ -1,5 +1,6 @@
 package com.tachibanalabs.accela.ui.stage
 
+import com.tachibanalabs.accela.ui.state.communityOfJob
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -239,6 +240,7 @@ fun AppUiState.toPalcoUiState(
 
     return PalcoUiState(
         mode = mode,
+        jobCommunity = communityOfJob(),
         stats = stats,
         processing = processing,
         paused = null,

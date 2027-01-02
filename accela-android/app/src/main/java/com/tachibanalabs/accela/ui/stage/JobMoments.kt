@@ -2,6 +2,8 @@
 
 package com.tachibanalabs.accela.ui.stage
 
+import com.tachibanalabs.accela.ui.community.CommunityPill
+import com.tachibanalabs.accela.ui.community.CommunityVerdict
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -240,16 +242,15 @@ private fun TitleAndPercent(scene: CompanionScene, ctx: StageContext, p: PalcoPr
             JobTitle(stageTitleOf(scene.state, scene.moment), scene.gameKey, size = 26, lines = 1)
             Spacer(Modifier.height(2.dp))
             val line = freshDetail(p) ?: scene.store?.tags?.takeIf { it.isNotEmpty() }?.joinToString(" · ")
-            if (line != null) {
-                Text(
-                    text = line,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            if (line != null) Text(
+                text = line,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
+        if (ctx.embedded) CommunityPill(scene.state.jobCommunity, room = 130.dp, onClick = { ctx.onOpenCommunity(null) }, modifier = Modifier.padding(end = 16.dp))
         Percent(known = p.progress != null, progress = progress, paused = paused, colors = ctx.colors, size = 52)
     }
 }
@@ -259,15 +260,18 @@ private fun TitleAndPercent(scene: CompanionScene, ctx: StageContext, p: PalcoPr
 private fun PercentAndDetail(p: PalcoProcessing, ctx: StageContext, paused: Boolean, progress: State<Float>) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Percent(known = p.progress != null, progress = progress, paused = paused, colors = ctx.colors, size = 56)
-        Text(
-            text = freshDetail(p).orEmpty(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
-            textAlign = TextAlign.End,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = 16.dp),
-        )
+        Column(Modifier.weight(1f).padding(start = 16.dp), horizontalAlignment = Alignment.End) {
+            freshDetail(p)?.let { detail ->
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
+                    textAlign = TextAlign.End,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
@@ -290,11 +294,14 @@ private fun ProcessingFrame(
                 val next = nextInQueue(scene.state.queue)
                 if (status != null || next != null) {
                     val more = waitingAfterNext(scene.state.queue)
-                    ChipRow(
-                        status,
-                        ctx.colors.accent,
-                        listOfNotNull(next?.let { tr("Next: $it", "A seguir: $it") + if (more > 0) " +$more" else "" }),
-                    )
+                    // Lying down this line may reach the top, where the way back is.
+                    Box(Modifier.padding(start = if (panorama) 52.dp else 0.dp)) {
+                        ChipRow(
+                            status,
+                            ctx.colors.accent,
+                            listOfNotNull(next?.let { tr("Next: $it", "A seguir: $it") + if (more > 0) " +$more" else "" }),
+                        )
+                    }
                     Spacer(Modifier.height(12.dp))
                 }
             }
@@ -318,6 +325,7 @@ private fun ProcessingFrame(
             PhaseRail(p, ctx.colors, paused)
             Spacer(Modifier.height(10.dp))
             JobNumbers(p)
+            if (ctx.embedded && !panorama) CommunityVerdict(scene.state.jobCommunity, onOpen = { ctx.onOpenCommunity(null) }, modifier = Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(12.dp))
             ConfirmSwap(
                 confirming = confirming,

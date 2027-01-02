@@ -1,5 +1,8 @@
 package com.tachibanalabs.accela.ui.stage
 
+import com.tachibanalabs.accela.ui.community.CommunityVerdict
+import com.tachibanalabs.accela.ui.state.CommunityFocus
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import android.content.Context
 import android.net.ConnectivityManager
 import android.view.TextureView
@@ -122,6 +125,11 @@ internal data class TheaterGame(val appId: String?, val name: String, val failed
 internal fun GameTheater(
     game: TheaterGame,
     upNext: List<QueueJob>,
+    /** How the game runs for other people, and the way to all they said. */
+    community: CommunityFocus?,
+    onOpenCommunity: () -> Unit,
+    /** To Home's games, while this goes on. */
+    onBrowse: () -> Unit,
     onOpenQueue: () -> Unit,
     onOpenConsole: () -> Unit,
     onPickZip: () -> Unit,
@@ -152,6 +160,7 @@ internal fun GameTheater(
                     drawRect(Brush.verticalGradient(0.40f to Color.Transparent, 0.74f to Color.Black.copy(alpha = 0.70f), 1f to Color.Black.copy(alpha = 0.95f)))
                 },
             )
+            Box(Modifier.align(Alignment.TopStart).accelaTopInset().padding(LocalSideInsets.current.rail).padding(20.dp)) { BackToGames(onBrowse) }
             Row(
                 modifier = Modifier.align(Alignment.TopEnd).accelaTopInset().padding(LocalSideInsets.current.rail).padding(20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -178,7 +187,7 @@ internal fun GameTheater(
                     .padding(bottom = 18.dp),
             ) {
                 val wide = maxWidth >= 600.dp
-                val about: @Composable (Modifier) -> Unit = { m -> TheaterText(shown.name, store?.tags.orEmpty(), media?.description, reduced, m) }
+                val about: @Composable (Modifier) -> Unit = { m -> TheaterText(shown.name, store?.tags.orEmpty(), community?.takeIf { it.appId == shown.appId }, onOpenCommunity, media?.description, reduced, m) }
                 if (wide) {
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                         about(Modifier.weight(1f))
@@ -196,11 +205,11 @@ internal fun GameTheater(
 }
 
 @Composable
-private fun TheaterText(name: String, tags: List<String>, description: String?, reduced: Boolean, modifier: Modifier) {
+private fun TheaterText(name: String, tags: List<String>, community: CommunityFocus?, onOpenCommunity: () -> Unit, description: String?, reduced: Boolean, modifier: Modifier) {
     val enter = if (reduced) fadeIn(tween(90)) else fadeIn(tween(420)) + slideInVertically(tween(420, easing = EmphasizedDecelerate)) { it / 3 }
     Column(modifier = modifier) {
         AnimatedVisibility(visible = tags.isNotEmpty(), enter = enter) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 10.dp)) {
                 tags.forEach { QuietChip(it) }
             }
         }
@@ -212,7 +221,10 @@ private fun TheaterText(name: String, tags: List<String>, description: String?, 
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        AnimatedVisibility(visible = !description.isNullOrBlank(), enter = enter) {
+        // One thing under the name: what people say of it, or what it is about when nobody said.
+        CommunityVerdict(community, onOpenCommunity, Modifier.padding(top = 10.dp).widthIn(max = 460.dp))
+        val said = community?.state?.game?.verdict != null
+        AnimatedVisibility(visible = !said && !description.isNullOrBlank(), enter = enter) {
             Text(
                 text = description.orEmpty().replace('\n', ' '),
                 style = MaterialTheme.typography.bodyLarge,
@@ -286,6 +298,16 @@ private fun TheaterButton(icon: ImageVector, label: String, onClick: () -> Unit)
         modifier = Modifier.size(48.dp),
         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.Black.copy(alpha = 0.50f), contentColor = Color.White),
     ) { Icon(icon, contentDescription = label) }
+}
+
+/** Leaves the download where it is and goes to Home's games. Over art of any colour. */
+@Composable
+internal fun BackToGames(onClick: () -> Unit) {
+    val haptics = LocalAccelaHaptics.current
+    TheaterButton(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back to the games", "Voltar aos jogos")) {
+        haptics.perform(AccelaHaptic.Tap)
+        onClick()
+    }
 }
 
 @Composable

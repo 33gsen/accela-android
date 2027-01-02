@@ -20,9 +20,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
 import com.tachibanalabs.accela.ui.components.ContainerTransform
+import com.tachibanalabs.accela.ui.components.unreadUnder
 import com.tachibanalabs.accela.ui.components.LocalTabActive
 import com.tachibanalabs.accela.ui.components.LockTabSwipe
-import com.tachibanalabs.accela.ui.components.HideDock
 import com.tachibanalabs.accela.ui.components.OnTabReselect
 import com.tachibanalabs.accela.ui.components.rememberOriginTracker
 import com.tachibanalabs.accela.ui.i18n.AppText
@@ -342,8 +342,6 @@ fun HubcapScreen(
     LaunchedEffect(tabActive) { if (!tabActive) clearFocus() }
 
     LockTabSwipe(detailResult != null || fieldFocused)
-    // Leaving for Home the dock comes back along the way: Home doesn't have to make room for it on arrival.
-    HideDock(detailResult != null && !handingOff)
     OnTabReselect("hubcap") {
         when (SearchReselect.of(keySetup = needsKeySetup, detailOpen = detailResult != null, handingOff = handingOff)) {
             SearchReselect.NONE -> Unit
@@ -424,7 +422,7 @@ fun HubcapScreen(
                 }
             },
             label = "hubcap-key-morph",
-            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (detailCovers) 0f else 1f },
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (detailCovers) 0f else 1f }.unreadUnder(origin),
         ) { keySetup ->
             if (keySetup) {
                 HubcapConnect(
@@ -505,6 +503,7 @@ fun HubcapScreen(
             card = origin,
             releaseInstantly = DownloadHandoffPolicy.releaseWithoutCollapse(handingOff),
             fillsIn = true,
+            hidesDock = true,
             onCovered = {
                 detailCovers = it
                 if (!it) origin.refresh()

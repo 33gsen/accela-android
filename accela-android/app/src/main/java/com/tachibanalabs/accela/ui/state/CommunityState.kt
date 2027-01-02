@@ -1,5 +1,6 @@
 package com.tachibanalabs.accela.ui.state
 
+import com.tachibanalabs.accela.data.GameSystem
 import com.tachibanalabs.accela.data.ConfigLaunchBlock
 import com.tachibanalabs.accela.data.ConfigLaunchResult
 import com.tachibanalabs.accela.data.community.CommunityDevice
@@ -78,6 +79,10 @@ fun AppUiState.communityOf(appId: String?): CommunityFocus? {
         launch = community.launches[id],
     )
 }
+
+/** Of the game that is downloading, or that just did. EmuReady doesn't speak of the Android versions. */
+fun AppUiState.communityOfJob(): CommunityFocus? =
+    communityOf((activeJob ?: lastFinished)?.takeIf { it.system == GameSystem.WINDOWS && it.port == null }?.appId)
 
 /** A real Steam AppID (custom games carry other identifiers, which EmuReady must not receive). */
 internal fun steamAppIdOrNull(raw: String?): String? =

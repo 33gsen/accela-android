@@ -65,7 +65,7 @@ object DiscoverPolicy {
 
     /** Games that run well here for Home to speak of this device: some of them go to the top of the page. */
     private const val ENOUGH = TRENDING + SHELF_MIN
-    private const val WELL = 2
+    internal const val WELL = 2
     private const val PLAYABLE = 3
 
     /**
@@ -78,10 +78,10 @@ object DiscoverPolicy {
         val rated = ratings.values.any { it.rank != null }
         // Half of Steam's top is online games that don't open here: only what someone got to play.
         val open = games.filter { (!rated || (ratings[it.appId]?.rank ?: Int.MAX_VALUE) <= PLAYABLE) && !isInstalled(it) }
-        fun here(game: DiscoverGame) = ratings[game.appId]?.scope.let { it == VerdictScope.DEVICE || it == VerdictScope.SOC }
+        fun here(game: DiscoverGame) = isHere(ratings[game.appId])
         val aboutThisDevice = open.count { here(it) && it.posterUrl != null && (ratings.getValue(it.appId).rank ?: Int.MAX_VALUE) <= WELL } >= ENOUGH
         // Once there are reports of this device, the ones of others are no promise: those games carry no mark.
-        val pool = open.map { DiscoverPick(it, if (aboutThisDevice && !here(it)) null else ratings[it.appId]?.rank) }
+        val pool = open.map { DiscoverPick(it, mark(ratings[it.appId], aboutThisDevice)) }
         val order = pool.withIndex().associate { (i, pick) -> pick.game.appId to i }
 
         val trending = shown?.trending ?: pool.filter { it.game.heroUrl != null && it.game.posterUrl != null && (!aboutThisDevice || it.rank != null) }
@@ -113,6 +113,23 @@ object DiscoverPolicy {
             genres = genres,
             more = shelf.filter { it.game.appId !in used }.sortedBy { aboutThisDevice && it.rank == null },
         )
+    }
+
+    private fun isHere(rating: GameRating?): Boolean = rating?.scope.let { it == VerdictScope.DEVICE || it == VerdictScope.SOC }
+
+    /** What a cover says about how its game runs. */
+    fun mark(rating: GameRating?, aboutThisDevice: Boolean): Int? = if (aboutThisDevice && !isHere(rating)) null else rating?.rank
+
+    /** What is already known of a [category]: its shelf as it is on Home, then the rest of the [games] that belong to it. */
+    fun known(category: DiscoverCategory, feed: DiscoverFeed, games: List<DiscoverGame>, ratings: Map<String, GameRating>, isInstalled: (DiscoverGame) -> Boolean): List<DiscoverPick> {
+        val rest = games.filterNot(isInstalled).map { DiscoverPick(it, mark(ratings[it.appId], feed.aboutThisDevice)) }
+        return when (category) {
+            DiscoverCategory.RunsWell -> feed.runsWell + rest.filter { (it.rank ?: Int.MAX_VALUE) <= WELL }
+            is DiscoverCategory.Genre -> feed.genres.firstOrNull { it.genre.id == category.tag.id }?.picks.orEmpty() +
+                // What nobody has played here comes after what runs.
+                rest.filter { pick -> pick.game.tags.any { it.id == category.tag.id } }.sortedBy { it.rank == null }
+            DiscoverCategory.All -> feed.more
+        }.distinctBy { it.game.appId }
     }
 
     /**

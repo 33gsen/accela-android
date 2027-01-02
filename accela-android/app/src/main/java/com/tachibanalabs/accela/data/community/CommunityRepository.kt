@@ -11,6 +11,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -139,11 +141,11 @@ class CommunityRepository(
         storedRatings(storedDevice(identity)?.value?.device)
 
     /**
-     * How these games run here. Asked about twice a week per game, a hundred at a time and one request
+     * How these games run here. Asked about once a day per game, a hundred at a time and one request
      * after the other; games nobody reported are remembered too (rank null). When it stops answering
      * halfway, what it said until then counts, and the rest is asked for the next time.
      */
-    suspend fun ratings(steamAppIds: List<String>, identity: DeviceIdentity): Map<String, GameRating> = shared("ratings", force = false) {
+    suspend fun ratings(steamAppIds: List<String>, identity: DeviceIdentity): Map<String, GameRating> = shared("ratings:${steamAppIds.size}:${steamAppIds.hashCode()}", force = false) {
         val device = optional { device(identity) } ?: storedDevice(identity)?.value?.device
         val known = storedRatings(device)
         val missing = steamAppIds.filterNot { id -> known[id]?.let { within(it.fetchedAtMs, RATING_TTL_MS) } == true }
@@ -158,17 +160,22 @@ class CommunityRepository(
             }
             ids.associateWithTo(asked) { id -> verdicts[id].let { GameRating(it?.rank, it?.scope, now) } }
         }
-        val games = steamAppIds.mapNotNull { id -> (asked[id] ?: known[id])?.let { id to it } }.toMap()
-        if (asked.isNotEmpty()) store(CommunityCache.RATINGS, StoredRatings.serializer(), StoredRatings(ratingsOf(device), games))
-        games
+        if (asked.isNotEmpty()) ratingsLock.withLock {
+            // Home and a category ask at the same time: each adds to what the other one learned.
+            val kept = storedRatings(device).filterValues { within(it.fetchedAtMs, RATING_KEPT_MS) }
+            store(CommunityCache.RATINGS, StoredRatings.serializer(), StoredRatings(ratingsOf(device), kept + asked))
+        }
+        steamAppIds.mapNotNull { id -> (asked[id] ?: known[id])?.let { id to it } }.toMap()
     }
+
+    private val ratingsLock = Mutex()
 
     private suspend fun storedRatings(device: CommunityDevice?): Map<String, GameRating> =
         withContext(io) { cache.read(CommunityCache.RATINGS, StoredRatings.serializer()) }
             ?.value?.takeIf { it.device == ratingsOf(device) }?.games.orEmpty()
 
-    /** The number goes up when silence comes to mean something else: 2 = nobody played it, on any device. */
-    private fun ratingsOf(device: CommunityDevice?): String = "2:" + keyOf(device)
+    /** The number goes up when silence comes to mean something else: 3 = nobody played it on PC, on any device. */
+    private fun ratingsOf(device: CommunityDevice?): String = "3:" + keyOf(device)
 
     private fun keyOf(device: CommunityDevice?): String = (device ?: CommunityDevice()).verdictKey
 
@@ -257,12 +264,16 @@ class CommunityRepository(
     companion object {
         private const val MINUTE = 60_000L
         private const val DAY = 24 * 60 * MINUTE
-        const val GAME_TTL_MS = 12 * 60 * MINUTE
+        /** An open page shows what it knows at once and asks again after this long. */
+        const val GAME_TTL_MS = 60 * MINUTE
         const val INCOMPLETE_TTL_MS = 10 * MINUTE
         const val DEVICE_TTL_MS = 30 * DAY
         const val UNKNOWN_DEVICE_TTL_MS = 7 * DAY
         const val CONFIG_TTL_MS = 7 * DAY
-        const val RATING_TTL_MS = 3 * DAY
+        const val RATING_TTL_MS = DAY
+
+        /** Without a connection an old rating is still better than none. */
+        private const val RATING_KEPT_MS = 14 * DAY
         const val RETRY_MS = MINUTE
         private const val MAX_PAUSE_MS = 60 * MINUTE
         private const val DEVICE_KEY = CommunityCache.DEVICE

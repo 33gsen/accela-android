@@ -144,7 +144,7 @@ private fun rankIcon(rank: Int?): ImageVector = when (rank) {
 }
 
 @Composable
-private fun RankTone.color(): Color = when (this) {
+internal fun RankTone.color(): Color = when (this) {
     RankTone.GOOD -> LocalAccelaColors.current.success
     RankTone.FAIR, RankTone.POOR -> LocalAccelaColors.current.warning
     RankTone.BAD -> MaterialTheme.colorScheme.error
@@ -258,9 +258,50 @@ private fun CardData(focus: CommunityFocus, actions: CommunityActions, accent: C
     }
 }
 
+/** The verdict of a game's page on its own, for the page of its download. Nothing while there is none. */
+@Composable
+internal fun CommunityVerdict(focus: CommunityFocus?, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val known = focus?.takeIf { it.state.game?.verdict != null }
+    var shown by remember { mutableStateOf(known) }
+    if (known != null) shown = known
+    val reduced = rememberReducedMotion()
+    val motion = MaterialTheme.motionScheme
+    AnimatedVisibility(
+        visible = known != null,
+        enter = if (reduced) fadeIn(tween(90)) else fadeIn(tween(320, delayMillis = 80)) + expandVertically(motion.defaultSpatialSpec()),
+        exit = if (reduced) fadeOut(tween(60)) else fadeOut(tween(120)) + shrinkVertically(motion.fastSpatialSpec()),
+        modifier = modifier,
+    ) {
+        val shape = RoundedCornerShape(28.dp)
+        Surface(
+            modifier = Modifier.fillMaxWidth().expressiveClickable(
+                shape = shape,
+                haptic = AccelaHaptic.Expand,
+                onClickLabel = tr("Open community reports", "Abrir relatos da comunidade"),
+                onClick = onOpen,
+            ),
+            shape = shape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.72f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+        ) {
+            Box(Modifier.padding(start = 12.dp, top = 10.dp, end = 20.dp, bottom = 10.dp)) { shown?.let { Verdict(it, notes = false) } }
+        }
+    }
+}
+
+/** How a game runs in one word, with its face. */
+@Composable
+internal fun RankMark(rank: Int, modifier: Modifier = Modifier) {
+    val tone = rankTone(rank).color()
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(rankIcon(rank), contentDescription = null, tint = tone, modifier = Modifier.size(22.dp))
+        Text(rankLabel(rank, ""), style = MaterialTheme.typography.titleMedium, color = tone, maxLines = 1)
+    }
+}
+
 /** Face, sentence, sample. Without a verdict it only says how many people reported. */
 @Composable
-private fun Verdict(focus: CommunityFocus) {
+private fun Verdict(focus: CommunityFocus, notes: Boolean = true) {
     val c = MaterialTheme.colorScheme
     val game = focus.state.game ?: return
     val verdict = game.verdict
@@ -285,7 +326,7 @@ private fun Verdict(focus: CommunityFocus) {
             )
             if (verdict != null) {
                 Text(verdictDetail(verdict), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
-                scopeNote(verdict, focus.device)?.let { Note(it) }
+                if (notes) scopeNote(verdict, focus.device)?.let { Note(it) }
             }
         }
     }

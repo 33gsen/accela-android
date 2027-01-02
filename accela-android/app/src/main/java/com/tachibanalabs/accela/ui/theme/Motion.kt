@@ -44,6 +44,9 @@ object AccelaMotion {
     /** [settle] for the longest way there is: from a game's card to its page. */
     val voyage = spring(dampingRatio = 1f, stiffness = 105f, visibilityThreshold = SETTLE)
 
+    /** The same way back. It knows where it is going, so it takes less. */
+    val voyageBack = spring(dampingRatio = 1f, stiffness = 190f, visibilityThreshold = SETTLE)
+
     /** Spatial: position/size, hero shrink, panel entry. */
     val spatial = spring<Float>(dampingRatio = 0.82f, stiffness = 380f, visibilityThreshold = 0.001f)
 

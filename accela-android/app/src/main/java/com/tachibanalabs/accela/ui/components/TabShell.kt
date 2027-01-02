@@ -94,6 +94,9 @@ fun Modifier.dockPadding(): Modifier = composed { padding(LocalDockInsets.curren
 /** Registry of reasons the top-level swipe must be locked (focus/detail open, gestures, etc.). */
 @Stable
 class TabSwipeLocks {
+    /** What hid the dock takes a moment to leave: the dock waits for it. */
+    var late by mutableStateOf(false)
+
     private val locks = mutableStateMapOf<Any, Boolean>()
     val count: Int get() = locks.size
     fun set(key: Any, locked: Boolean) {

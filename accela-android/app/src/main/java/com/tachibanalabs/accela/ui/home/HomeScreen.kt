@@ -3,6 +3,20 @@
 
 package com.tachibanalabs.accela.ui.home
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import com.tachibanalabs.accela.ui.state.communityOfJob
+import com.tachibanalabs.accela.ui.community.CommunitySheet
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import com.tachibanalabs.accela.data.discover.DiscoverGame
+import com.tachibanalabs.accela.ui.components.LocalSurfaceVisible
+import com.tachibanalabs.accela.ui.stage.BackToGames
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.rememberPagerState
@@ -12,7 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import com.tachibanalabs.accela.ui.components.ContainerTransform
-import com.tachibanalabs.accela.ui.components.HideDock
+import com.tachibanalabs.accela.ui.components.unreadUnder
 import com.tachibanalabs.accela.ui.components.LocalTabActive
 import com.tachibanalabs.accela.ui.components.LockTabSwipe
 import com.tachibanalabs.accela.ui.components.OnTabReselect
@@ -197,6 +211,8 @@ fun HomeScreen(
     var chosen by remember { mutableStateOf<HubcapResult?>(null) }
     var queuedAppId by remember { mutableStateOf<String?>(null) }
     var leaving by remember { mutableStateOf(false) }
+    // With the second screen on a game goes there, unless the download has it: then it opens here, over the shelves.
+    var chosenHere by remember { mutableStateOf(true) }
     val origin = rememberOriginTracker()
     val shelves = rememberLazyListState()
     val banner = rememberPagerState { BannerMath.pages(state.discover.feed.trending.size) }
@@ -210,21 +226,60 @@ fun HomeScreen(
         update()
     }
     val idle = state.homeMode == HomeMode.IDLE
-    LaunchedEffect(tabActive, idle, palcoActive) { if (palcoActive && (!tabActive || !idle)) chosen = null }
-    LaunchedEffect(chosen, palcoActive) {
+    // The games are here during a download too: the way out of its page, and a small card that leads back to it.
+    var browsing by rememberSaveable { mutableStateOf(false) }
+    val away = browsing && !idle
+    val busy = state.activeJob != null
+    LaunchedEffect(idle) { if (idle) browsing = false }
+    var counted by remember { mutableStateOf(state.jobs.size) }
+    LaunchedEffect(state.jobs.size) {
+        // Started from another tab: Home opens on it.
+        if (!tabActive && state.jobs.size > counted) browsing = false
+        counted = state.jobs.size
+    }
+    // What people say of the game that is downloading. Only the top screen of two asks here: the page of one screen asks by itself.
+    val jobCommunity by remember(controller) { controller.state.map { it.communityOfJob() }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(remember(controller) { controller.state.value.communityOfJob() })
+    var showReports by remember { mutableStateOf(false) }
+    LaunchedEffect(jobCommunity?.appId, away) {
+        showReports = false
+        if (palcoActive && !away) jobCommunity?.let { controller.community.open(it.appId) }
+    }
+    val leaveJob: () -> Unit = {
+        // A result that was seen doesn't stay around.
+        if (busy) browsing = true else controller.dismissLast()
+        // Whoever comes back wants the games, not the way to start a download.
+        if (banner.currentPage == 0 && state.discover.feed.trending.isNotEmpty()) scope.launch { banner.scrollToPage(1) }
+    }
+    LaunchedEffect(palcoActive) { chosenHere = !palcoActive || (chosen != null && busy) }
+    LaunchedEffect(tabActive, busy, chosenHere) { if (palcoActive && !chosenHere && (!tabActive || busy)) chosen = null }
+    LaunchedEffect(chosen, palcoActive, chosenHere) {
         if (!palcoActive) return@LaunchedEffect
-        val game = chosen
+        val game = chosen.takeIf { !chosenHere }
         if (game != null) PalcoBridge.focusHubcap(game.toPalcoFocus(fromSearch = false)) else if (tabActive) PalcoBridge.clearHubcapFocus()
     }
     LaunchedEffect(chosen == null) { if (chosen == null) PalcoBridge.arrival.value = null }
-    val page = chosen.takeIf { !palcoActive }
-    LockTabSwipe(page != null)
-    HideDock(page != null && !leaving)
+    val page = chosen.takeIf { chosenHere }
+    // "See more": everything there is of one shelf.
+    val category by controller.discover.category.collectAsStateWithLifecycle()
+    val categoryOrigin = rememberOriginTracker()
+    var categoryGrid by remember { mutableStateOf(LazyGridState()) }
+    var categoryCovers by remember { mutableStateOf(false) }
+    var pageCovers by remember { mutableStateOf(false) }
+    LockTabSwipe(page != null || category != null)
     // On the Thor too: Back lets go of the game on the other screen before it leaves the app.
-    BackHandler(enabled = tabActive && chosen != null) { chosen = null }
+    BackHandler(enabled = tabActive && (chosen != null || category != null || (!idle && !browsing))) {
+        when {
+            chosen != null -> chosen = null
+            category != null -> controller.discover.closeCategory()
+            else -> leaveJob()
+        }
+    }
     OnTabReselect("home") {
         when {
             page != null -> chosen = null
+            category != null -> controller.discover.closeCategory()
+            !idle && !browsing -> leaveJob()
             shelves.firstVisibleItemIndex > 0 || shelves.firstVisibleItemScrollOffset > 0 -> shelves.animateScrollToItem(0)
             // Already at the top: back to Lain.
             else -> banner.animateScrollToPage(0)
@@ -242,11 +297,16 @@ fun HomeScreen(
                 queuedAppId = result.appId
                 scope.launch {
                     delay(DownloadHandoffPolicy.holdMillis(reducedMotion))
-                    if (chosen?.appId == result.appId) {
+                    val behind = controller.state.value.activeJob?.appId?.let { it != result.appId } == true
+                    if (chosen?.appId == result.appId && !(behind && browsing)) {
                         // The download is already the screen underneath.
                         leaving = true
+                        browsing = false
+                        controller.discover.closeCategory()
                         chosen = null
                     } else {
+                        // Waiting behind another one: back to where the game was found.
+                        if (chosen?.appId == result.appId) chosen = null
                         notify(tr("${result.name} added to queue", "${result.name} adicionado à fila"))
                     }
                     queuedAppId = null
@@ -255,15 +315,32 @@ fun HomeScreen(
         }
     }
 
+    val selected = chosen?.appId?.takeIf { !chosenHere }
+    val openGame: (DiscoverGame) -> Unit = { game ->
+        leaving = false
+        queuedAppId = null
+        if (controller.state.value.hubcap.downloadFailureAppId != null) controller.dismissDownloadFailure()
+        val here = !palcoActive || busy
+        // On the second screen a second tap puts the game away.
+        val again = !here && !chosenHere && chosen?.appId == game.appId
+        chosenHere = here
+        chosen = if (again) null else controller.suggested(game.appId)
+        if (!here) {
+            // Its page is on the other screen: the card stays where it is.
+            origin.release()
+            if (chosen != null) PalcoBridge.arrival.value = PalcoArrival(stageGameKey(game.appId, game.name))
+        }
+    }
+
     // What the main display shows of a job while the Companion has its progress.
     val job = state.activeJob ?: state.lastFinished
     val theater = job?.takeIf { palcoActive && !idle }?.let { TheaterGame(it.appId, it.displayName.ifBlank { it.fileName }, failed = it.status == JobStatus.FAILED) }
-    DisposableEffect(tabActive, palcoActive) {
-        PalcoBridge.homeOnTop.value = tabActive && palcoActive
+    DisposableEffect(tabActive, palcoActive, browsing) {
+        PalcoBridge.homeOnTop.value = tabActive && palcoActive && !browsing
         onDispose { PalcoBridge.homeOnTop.value = false }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().then(origin.hostModifier())) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize().then(origin.hostModifier()).then(categoryOrigin.hostModifier())) {
         val landscape = maxWidth > maxHeight
         val boxMaxHeight = maxHeight
         val horizontal = if (landscape) 24.dp else 20.dp
@@ -279,18 +356,34 @@ fun HomeScreen(
         var heldTheater by remember { mutableStateOf(theater) }
         if (theater != null) heldTheater = theater
         val discover = state.discover
+        val hasShelves = discover.loading || !discover.feed.isEmpty
         val surfaceKey = when {
+            away -> if (hasShelves) "shelves" else HomeMode.IDLE.name
             embedJob -> "job"
             theater != null -> "theater"
             // Only without a connection, and before the first time there was one, there is nothing to suggest.
-            idle && (discover.loading || !discover.feed.isEmpty) -> "shelves"
+            idle && hasShelves -> "shelves"
             else -> state.homeMode.name
         }
+        // Under a settled page Home is neither drawn nor animated.
+        val surface = LocalSurfaceVisible.current
+        val homeVisible = remember(surface) { derivedStateOf { surface.value && !pageCovers && !categoryCovers } }
+        CompositionLocalProvider(LocalSurfaceVisible provides homeVisible) {
         AnimatedContent(
             targetState = surfaceKey,
             transitionSpec = {
                 if (reducedMotion) {
                     fadeIn(tween(120)) togetherWith fadeOut(tween(80))
+                } else if (!idle && (targetState == "shelves" || initialState == "shelves")) {
+                    // The download steps back into its small card over the dock, or comes out of it.
+                    val card = TransformOrigin(0.5f, 0.94f)
+                    if (targetState == "shelves") {
+                        (fadeIn(tween(240, delayMillis = 60)) + scaleIn(initialScale = 1.04f, animationSpec = AccelaMotion.morphScale)) togetherWith
+                            (fadeOut(tween(200)) + scaleOut(targetScale = 0.82f, transformOrigin = card, animationSpec = tween(240, easing = AccelaMotion.easeOut)))
+                    } else {
+                        (fadeIn(tween(220)) + scaleIn(initialScale = 0.82f, transformOrigin = card, animationSpec = AccelaMotion.morphScale)) togetherWith
+                            (fadeOut(tween(180)) + scaleOut(targetScale = 1.03f, animationSpec = tween(220)))
+                    }
                 } else {
                     val towardsIdle = targetState == HomeMode.IDLE.name || targetState == "shelves"
                     (fadeIn(tween(260, delayMillis = 70)) +
@@ -300,7 +393,7 @@ fun HomeScreen(
                 }
             },
             label = "home-surface",
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (pageCovers || categoryCovers) 0f else 1f }.unreadUnder(origin, categoryOrigin),
         ) { key ->
         val jobState = heldJobState
         val shownTheater = heldTheater
@@ -314,30 +407,28 @@ fun HomeScreen(
                 list = shelves,
                 banner = banner,
                 gifs = settings.gifEnabled,
-                selected = chosen?.appId?.takeIf { palcoActive },
-                open = chosen != null,
+                selected = selected,
+                open = chosen != null || category != null,
                 origin = origin,
-                onOpen = { game ->
-                    leaving = false
-                    queuedAppId = null
-                    if (controller.state.value.hubcap.downloadFailureAppId != null) controller.dismissDownloadFailure()
-                    // On the second screen a second tap puts the game away.
-                    chosen = if (palcoActive && chosen?.appId == game.appId) null else controller.suggested(game.appId)
-                    if (palcoActive) {
-                        // Its page is on the other screen: the card stays where it is.
-                        origin.release()
-                        if (chosen != null) PalcoBridge.arrival.value = PalcoArrival(stageGameKey(game.appId, game.name))
-                    }
-                },
+                onOpen = openGame,
                 onPickZip = launchPicker,
                 onRecentZip = useZip,
                 // The second screen has its own way to the search.
                 onSearch = actions.onOpenHubcap,
+                categories = categoryOrigin,
+                onCategory = { kind, atEnd ->
+                    // From the end of the last shelf it goes on where that one stopped.
+                    categoryGrid = LazyGridState(if (atEnd) discover.feed.more.size else 0)
+                    controller.discover.open(kind)
+                },
             )
         } else if (key == "theater" && shownTheater != null) {
             GameTheater(
                 game = shownTheater,
                 upNext = state.queuedJobs,
+                community = jobCommunity,
+                onOpenCommunity = { showReports = true },
+                onBrowse = leaveJob,
                 onOpenQueue = { showQueue = true },
                 onOpenConsole = { showConsole = true },
                 onPickZip = launchPicker,
@@ -364,6 +455,7 @@ fun HomeScreen(
                     onOpenQueue = if (phone) ({ showQueue = true }) else null,
                     onDismissResult = if (phone) ({ controller.dismissLast() }) else null,
                 )
+                Box(Modifier.accelaTopInset().padding(LocalSideInsets.current.rail).padding(start = 16.dp, top = 12.dp)) { BackToGames(leaveJob) }
             }
         } else Column(
             modifier = Modifier
@@ -394,6 +486,54 @@ fun HomeScreen(
             }
         }
         }
+        }
+
+        // What it shows stays while it leaves.
+        var pillJob by remember { mutableStateOf(job) }
+        if (job != null) pillJob = job
+        AnimatedVisibility(
+            visible = away,
+            enter = if (reducedMotion) fadeIn(tween(90)) else fadeIn(tween(200, delayMillis = 120)) + slideInVertically(AccelaMotion.morph()) { -it / 2 } + scaleIn(initialScale = 0.92f, animationSpec = AccelaMotion.morphScale),
+            exit = if (reducedMotion) fadeOut(tween(60)) else fadeOut(tween(140)) + scaleOut(targetScale = 1.04f, animationSpec = tween(160)),
+            modifier = Modifier
+                // Across from the wordmark: the bottom is the banner's, with what it says of the game.
+                .align(Alignment.TopEnd)
+                .accelaTopInset()
+                .besideRail()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            pillJob?.let { DownloadPill(it, quiet = palcoActive, onOpen = { browsing = false }, modifier = Modifier.width(if (landscape) 300.dp else 232.dp)) }
+        }
+
+        ContainerTransform(
+            target = category,
+            originBounds = categoryOrigin.origin,
+            modifier = Modifier.graphicsLayer { alpha = if (pageCovers) 0f else 1f }.unreadUnder(origin),
+            containerColor = MaterialTheme.colorScheme.background,
+            originCorner = 22.dp,
+            card = categoryOrigin,
+            releaseInstantly = leaving,
+            hidesDock = true,
+            onCovered = {
+                categoryCovers = it
+                if (!it) categoryOrigin.refresh()
+            },
+            onReleased = { categoryOrigin.release() },
+        ) { shown ->
+            CategoryPage(
+                state = shown,
+                title = categoryTitle(shown.category, discover),
+                landscape = landscape,
+                width = maxWidth,
+                poster = posterWidth(landscape, boxMaxHeight),
+                grid = categoryGrid,
+                selected = selected,
+                origin = origin,
+                onOpen = openGame,
+                onMore = controller.discover::readOn,
+                onBack = { controller.discover.closeCategory() },
+            )
+        }
 
         ContainerTransform(
             target = page,
@@ -403,7 +543,11 @@ fun HomeScreen(
             card = origin,
             dissolve = leaving,
             fillsIn = true,
-            onCovered = { if (!it) origin.refresh() },
+            hidesDock = true,
+            onCovered = {
+                pageCovers = it
+                if (!it) origin.refresh()
+            },
             onReleased = {
                 origin.release()
                 leaving = false
@@ -471,6 +615,16 @@ fun HomeScreen(
     }
 
     // ---- Cancel confirmation ----
+    jobCommunity?.takeIf { showReports }?.let { focus ->
+        CommunitySheet(
+            focus = focus,
+            title = job?.displayName.orEmpty(),
+            actions = controller.community,
+            accent = MaterialTheme.colorScheme.primary,
+            initialReport = null,
+            onDismiss = { showReports = false },
+        )
+    }
     if (showCancelDialog) {
         val active = state.activeJob
         AccelaCancelDialog(

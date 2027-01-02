@@ -96,19 +96,27 @@ class EmuReadyApi(
     }
 
     override suspend fun ratings(steamAppIds: List<String>, deviceId: String?, soc: String?): Map<String, CommunityVerdict> {
-        val found = EmuReadyCodec.batch(
-            post("games.batchBySteamAppIds", buildJsonObject {
-                putJsonArray("steamAppIds") { steamAppIds.forEach { add(it) } }
-                put("maxListingsPerGame", 1)
-                put("showNsfw", false)
-            }),
-        )
+        val all = batch(steamAppIds)
+        // Asked about many at once, EmuReady may answer with the Switch or PlayStation version of a game
+        // whose PC version it has too. Asked about a few, it finds the PC one.
+        val found = all.elsewhere.takeIf { steamAppIds.size > FEW }.orEmpty().chunked(FEW).fold(all) { sum, few ->
+            val again = batch(few)
+            BatchLookup(sum.games + again.games, sum.socIds + again.socIds)
+        }
         val socId = soc?.takeIf { deviceId == null }?.let(found.socIds::get)
         val here = verdicts(found.games, deviceId, socId)
         if (deviceId == null && socId == null) return here
         // Silent about this device isn't silent: someone may have played it on another one.
         return here + verdicts(found.games - here.keys, null, null)
     }
+
+    private suspend fun batch(steamAppIds: List<String>): BatchLookup = EmuReadyCodec.batch(
+        post("games.batchBySteamAppIds", buildJsonObject {
+            putJsonArray("steamAppIds") { steamAppIds.forEach { add(it) } }
+            put("maxListingsPerGame", 1)
+            put("showNsfw", false)
+        }),
+    )
 
     private suspend fun verdicts(games: Map<String, String>, deviceId: String?, socId: String?): Map<String, CommunityVerdict> =
         games.entries.chunked(VERDICTS).flatMap { some ->
@@ -198,6 +206,7 @@ class EmuReadyApi(
         /** What EmuReady takes in one request. */
         const val BATCH = 100
         private const val VERDICTS = 50
+        private const val FEW = 10
         private const val MAX_BODY = 6L * 1024 * 1024
         private val JSON = "application/json; charset=utf-8".toMediaType()
 

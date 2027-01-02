@@ -1,6 +1,7 @@
 package com.tachibanalabs.accela.data
 
 import com.tachibanalabs.accela.data.discover.DiscoverGame
+import com.tachibanalabs.accela.data.discover.StorePage
 import com.tachibanalabs.accela.data.discover.DiscoverTag
 import com.tachibanalabs.accela.ui.i18n.AppLanguage
 import com.tachibanalabs.accela.ui.i18n.AppText
@@ -58,9 +59,9 @@ internal object SteamStoreCodec {
     fun query(appIds: List<String>, language: String): String =
         """{"ids":[${appIds.joinToString(",") { """{"appid":$it}""" }}],"context":{"language":"$language","country_code":"US"},"data_request":{"include_assets":true,"include_tag_count":10}}"""
 
-    /** [count] released games you can play alone, in the order of [sort]. */
-    fun chart(sort: Int, start: Int, count: Int): String =
-        """{"query":{"start":$start,"count":$count,"sort":$sort,"filters":{"released_only":true,"type_filters":{"include_games":true},"tagids_must_match":[{"tagids":["$SINGLE_PLAYER"]}]}},""" +
+    /** [count] released games you can play alone, in the order of [sort]; of one kind only with a [tag]. */
+    fun chart(sort: Int, start: Int, count: Int, tag: Int? = null): String =
+        """{"query":{"start":$start,"count":$count,"sort":$sort,"filters":{"released_only":true,"type_filters":{"include_games":true},"tagids_must_match":[${listOfNotNull(SINGLE_PLAYER, tag).joinToString(",") { "{\"tagids\":[\"$it\"]}" }}]}},""" +
             """"context":{"language":"english","country_code":"US"},"data_request":{"include_assets":true,"include_tag_count":10}}"""
 
     fun tagNames(body: String): Map<Int, String> = response(body)?.list("tags").orEmpty().mapNotNull { tag ->
@@ -91,6 +92,13 @@ internal object SteamStoreCodec {
                 sceneUrl = item.scene(),
             )
         }
+
+    /** One stretch of a [chart]: its games, how many Steam sent and how many there are in all. Null when it isn't one. */
+    fun page(body: String, english: Map<Int, String>, portuguese: Map<Int, String>): StorePage? {
+        val answer = response(body) ?: return null
+        val total = ((answer["metadata"] as? JsonObject)?.get("total_matching_records") as? JsonPrimitive)?.intOrNull ?: return null
+        return StorePage(games(body, english, portuguese), answer.list("store_items").size, total)
+    }
 
     /** The store lists them from the most to the least voted. */
     private fun JsonObject.genres(): List<Int> =
@@ -216,6 +224,16 @@ object SteamStoreRepository {
                 .flatMap { SteamStoreCodec.games(it, english.await(), portuguese.await()) }
                 .distinctBy { it.appId }
                 .takeIf { it.isNotEmpty() }
+        }
+    }
+
+    /** One stretch of everything Steam has of a kind ([tag]), or of everything, hottest first. Null when it can't be reached. */
+    suspend fun everything(tag: Int?, start: Int, count: Int): StorePage? = withContext(Dispatchers.IO) {
+        coroutineScope {
+            val english = async { names(ENGLISH) }
+            val portuguese = async { names(PORTUGUESE) }
+            get("IStoreQueryService/Query/v1", "input_json", SteamStoreCodec.chart(CHARTS.first(), start, count, tag), patient)
+                ?.let { SteamStoreCodec.page(it, english.await(), portuguese.await()) }
         }
     }
 

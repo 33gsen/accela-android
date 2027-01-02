@@ -154,6 +154,7 @@ class AppController(
         games = DiscoverRepository(File(appContext.filesDir, "discover.json"), SteamStoreRepository::popular),
         community = emuReady,
         identity = { CommunityPlatform.identity(appContext) },
+        everything = SteamStoreRepository::everything,
     )
 
     /** A game of Home's shelves as the game page wants it. Its size arrives with [GameUpdatesCoordinator.lookup]. */

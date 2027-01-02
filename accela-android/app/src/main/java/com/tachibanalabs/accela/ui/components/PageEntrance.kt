@@ -9,8 +9,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
@@ -18,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
@@ -66,6 +75,7 @@ object EntranceMath {
     private const val FIRST = 0.18f
     private const val STEP = 0.08f
     private const val LASTS = 0.40f
+    private const val WINDOW_OPEN = 0.70f
     private val decelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 
     /** The [order]-th thing of the page, [clock] of the way (0..1) through the filling. */
@@ -74,14 +84,34 @@ object EntranceMath {
         return decelerate.transform(((clock - start) / LASTS).coerceIn(0f, 1f))
     }
 
-    /** The window is open before the spring's slow last stretch, which would keep a strip of Home at the edge. */
-    fun window(p: Float): Float = (p / 0.9f).coerceIn(0f, 1f)
+    /** Home's large art is alone for this long before the page writes over it. */
+    const val BLEED_WAIT_MS = 20
+
+    /** The window is open well before the spring's slow last stretch, and before the art goes out of focus in it. */
+    fun window(p: Float): Float = (p / WINDOW_OPEN).coerceIn(0f, 1f)
 
     /** A small cover is relieved on the way by the same game's large art, which can fill the window. */
     fun sharpAlpha(p: Float): Float = smooth((p - 0.06f) / 0.34f)
 
-    /** The art is itself while it grows, then dissolves into the backdrop it became. */
-    fun artAlpha(p: Float): Float = 1f - smooth((p - 0.60f) / 0.39f)
+    /** A page that grows out of the screen's own art comes up over that art, in the same place... */
+    fun bleedAlpha(p: Float): Float = smooth(p / 0.26f)
+
+    /** ...and only then does the art come closer: two of it in two sizes would show as a double image. */
+    fun bleedGrowth(p: Float): Float = smooth((p - 0.20f) / 0.80f)
+
+    /**
+     * How far the art is in becoming the backdrop (0..1). Not before it fills the window: out of focus beside
+     * the sharp screen under it, its edge would be a cut.
+     */
+    fun settling(p: Float, bleeds: Boolean): Float {
+        val start = if (bleeds) 0.52f else WINDOW_OPEN
+        return ((p - start) / (0.985f - start)).coerceIn(0f, 1f)
+    }
+
+    /** Out of focus in two steps laid over the sharp art, then all of it lets the page's own backdrop through. */
+    fun softAlpha(settling: Float): Float = smooth(settling / 0.38f)
+    fun softerAlpha(settling: Float): Float = smooth((settling - 0.18f) / 0.36f)
+    fun artAlpha(settling: Float): Float = 1f - smooth((settling - 0.44f) / 0.56f)
 
     /** Going back, what filled in steps aside before the art takes the page over. */
     fun leavingAlpha(p: Float): Float = smooth((p - 0.72f) / 0.28f)
@@ -89,6 +119,17 @@ object EntranceMath {
     /** What flew here from the other screen hands over to the page's own text, already in the same place. */
     fun ownAlpha(p: Float): Float = smooth((p - 0.10f) / 0.35f)
     fun flownAlpha(p: Float): Float = 1f - smooth((p - 0.35f) / 0.40f)
+
+    /** The screen's own art coming closer until it covers the [full] window, in its own proportions. */
+    fun grown(from: Rect, full: Rect, t: Float): Rect {
+        if (from.width <= 0f || from.height <= 0f) return full
+        val s = maxOf(BLEED_CLOSER, full.width / from.width, full.height / from.height)
+        val to = Size(from.width * s, from.height * s).let { Rect(Offset(full.center.x - it.width / 2f, full.center.y - it.height / 2f), it) }
+        return ContainerTransformMath.rectAt(from, to, t)
+    }
+
+    /** How much closer it comes at the least. */
+    private const val BLEED_CLOSER = 1.12f
 
     private fun smooth(t: Float): Float = t.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
 }
@@ -136,6 +177,21 @@ suspend fun PageEntrance.play(delayMs: Int = 0) {
 
 /** From where a thing comes when the page fills in. */
 enum class FillFrom { BELOW, END, PLACE }
+
+/**
+ * False for the first [frames] frames of a page that fills in. The page's heavy parts aren't seen yet
+ * then, and putting all of them together in the same frame is what makes the trip stumble at its start.
+ */
+@Composable
+internal fun builtAfter(frames: Int): Boolean {
+    val entrance = LocalPageEntrance.current ?: return true
+    var built by remember(entrance) { mutableStateOf(entrance.clock.value > 0f) }
+    if (!built) LaunchedEffect(entrance) {
+        repeat(frames) { withFrameNanos { } }
+        built = true
+    }
+    return built
+}
 
 /** The [order]-th thing to arrive. Nothing happens on pages that open whole. */
 fun Modifier.fillsIn(order: Int, from: FillFrom = FillFrom.BELOW): Modifier = composed {
@@ -243,35 +299,87 @@ internal fun ArrivingArt() {
 @Composable
 private fun GrowingArt(entrance: PageEntrance, origin: OriginTracker, tall: Boolean) {
     val context = LocalContext.current
+    val bleeds = origin.bleeds
     val url = origin.art?.let { if (tall) it.tall ?: it.wide else it.wide ?: it.tall }
     val large = rememberAsyncImagePainter(remember(url, context) { ImageRequest.Builder(context).data(url).size(CoilSize(Dimension.Undefined, Dimension.Pixels(LARGE_PX))).build() })
     val state by large.state.collectAsState()
+    val arrived = state is AsyncImagePainter.State.Success
     // It may arrive halfway: then it comes up quickly instead of cutting in.
-    val here by animateFloatAsState(if (state is AsyncImagePainter.State.Success) 1f else 0f, tween(160), label = "large-art")
-    Canvas(
-        Modifier.fillMaxSize().graphicsLayer {
-            val p = entrance.travel().coerceIn(0f, 1f)
-            alpha = EntranceMath.artAlpha(p)
-            // Out of focus as it lets go: the backdrop under it is the same art, blurred.
-            val radius = (1f - alpha) * 26.dp.toPx()
-            renderEffect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && radius > 0.5f && alpha > 0f) BlurEffect(radius, radius, TileMode.Clamp) else null
-        },
-    ) {
+    val here by animateFloatAsState(if (arrived) 1f else 0f, tween(160), label = "large-art")
+    val background = MaterialTheme.colorScheme.background
+    val soft = rememberSoftCopy(smaller = 4, blur = 11.dp)
+    val softer = rememberSoftCopy(smaller = 10, blur = 34.dp)
+    Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = EntranceMath.artAlpha(EntranceMath.settling(entrance.travel().coerceIn(0f, 1f), bleeds)) }) {
         val p = entrance.travel().coerceIn(0f, 1f)
-        val from = origin.origin
-        if (p >= 1f || from == null) return@Canvas
-        val window = ContainerTransformMath.rectAt(from, size.toRect(), EntranceMath.window(p))
-        drawCover(origin.picture, window)
-        val clear = EntranceMath.sharpAlpha(p) * here
-        val art = large.intrinsicSize
-        if (clear > 0f && art.isSpecified && art.width > 0f && art.height > 0f) {
-            val s = maxOf(window.width / art.width, window.height / art.height)
-            val covering = Size(art.width * s, art.height * s)
-            translate(window.center.x - covering.width / 2f, window.center.y - covering.height / 2f) {
-                with(large) { draw(covering, alpha = clear) }
+        val from = (if (bleeds) origin.here() else origin.origin) ?: return@Canvas
+        if (p >= 1f) return@Canvas
+        val full = size.toRect()
+        /** The art [at] this moment of the way. */
+        fun DrawScope.art(at: Float) {
+            if (bleeds) {
+                // Where it ends it already is the page's own dark: there is no edge to see.
+                drawRect(background)
+                drawCover(origin.picture, EntranceMath.grown(from, full, EntranceMath.bleedGrowth(at)))
+                return
+            }
+            val window = ContainerTransformMath.rectAt(from, full, EntranceMath.window(at))
+            drawCover(origin.picture, window)
+            val clear = EntranceMath.sharpAlpha(at) * here
+            val art = large.intrinsicSize
+            if (clear > 0f && art.isSpecified && art.width > 0f && art.height > 0f) {
+                val s = maxOf(window.width / art.width, window.height / art.height)
+                val covering = Size(art.width * s, art.height * s)
+                translate(window.center.x - covering.width / 2f, window.center.y - covering.height / 2f) {
+                    with(large) { draw(covering, alpha = clear) }
+                }
             }
         }
+        val settling = EntranceMath.settling(p, bleeds)
+        val softerAlpha = EntranceMath.softerAlpha(settling)
+        // Each one covers what is under it, so nothing that is hidden is drawn.
+        if (softerAlpha < 1f) {
+            if (EntranceMath.softAlpha(settling) < 1f) art(p)
+            soft.draw(this, EntranceMath.softAlpha(settling), arrived) { art(1f) }
+        }
+        softer.draw(this, softerAlpha, arrived) { art(1f) }
     }
+}
+
+/**
+ * The art as it will fill the page, small and out of focus. Taken once and only faded after that: a blur that
+ * changes its radius on every frame is worked out again on every frame, and flickers.
+ */
+private class SoftCopy(private val layer: GraphicsLayer, private val smaller: Int, private val blurPx: Float) {
+    private var taken: Any? = null
+
+    fun draw(scope: DrawScope, alpha: Float, of: Any, art: DrawScope.() -> Unit) = with(scope) {
+        if (alpha <= 0f) return@with
+        val small = IntSize((size.width / smaller).roundToInt().coerceAtLeast(1), (size.height / smaller).roundToInt().coerceAtLeast(1))
+        if (taken != small to of) {
+            val whole = size
+            layer.compositingStrategy = CompositingStrategy.Offscreen
+            val radius = blurPx / smaller
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) layer.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
+            layer.record(small) {
+                withTransform({ scale(small.width / whole.width, small.height / whole.height, pivot = Offset.Zero) }) {
+                    val outer = drawContext.size
+                    drawContext.size = whole
+                    art()
+                    drawContext.size = outer
+                }
+            }
+            taken = small to of
+        }
+        layer.alpha = alpha
+        withTransform({ scale(size.width / small.width, size.height / small.height, pivot = Offset.Zero) }) { drawLayer(layer) }
+    }
+}
+
+@Composable
+private fun rememberSoftCopy(smaller: Int, blur: Dp): SoftCopy {
+    val layer = rememberGraphicsLayer()
+    val blurPx = with(LocalDensity.current) { blur.toPx() }
+    return remember(layer, smaller, blurPx) { SoftCopy(layer, smaller, blurPx) }
 }
 
 private const val LARGE_PX = 1_000
