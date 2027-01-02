@@ -1,4 +1,4 @@
-{"version": 1, "updated": "2027-01-01T18:30:51Z", "games":{
+{"version": 1, "updated": "2027-01-02T01:47:03Z", "games":{
 "10":{"name":"Counter-Strike","antiCheat":["VAC"],"onlineOnly":true},
 "20":{"name":"Team Fortress Classic","antiCheat":["VAC"],"onlineOnly":true},
 "30":{"name":"Day of Defeat","antiCheat":["VAC"],"onlineOnly":true},
@@ -779,6 +779,7 @@
 "2221490":{"name":"Tom Clancy’s The Division® 2","antiCheat":["Easy Anti-Cheat"]},
 "2221920":{"name":"Immortals Fenyx Rising","denuvo":true},
 "2231380":{"name":"Tom Clancy's Ghost Recon® Breakpoint","denuvo":true,"antiCheat":["BattlEye"]},
+"2239550":{"name":"Watch Dogs®: Legion","denuvo":true},
 "2244210":{"name":"Echoes of Aincrad","denuvo":true},
 "2246340":{"name":"Monster Hunter Wilds","denuvo":true},
 "2247220":{"name":"Revenblade","antiCheat":["Easy Anti-Cheat"]},
@@ -835,7 +836,7 @@
 "2479810":{"name":"Gray Zone Warfare","antiCheat":["Easy Anti-Cheat","AnyBrain"]},
 "2484250":{"name":"ASTRA: Knights of Veda","antiCheat":["Anti-Cheat Expert"]},
 "2486820":{"name":"Sonic Racing: CrossWorlds","denuvo":true},
-"2488620":{"name":"F1® 24","antiCheat":["EA Javelin"]},
+"2488620":{"name":"F1® 24","denuvo":true,"antiCheat":["EA Javelin"]},
 "2495100":{"name":"Hello Kitty Island Adventure","denuvo":true},
 "2500500":{"name":"Survival Of Runt","antiCheat":["Easy Anti-Cheat"]},
 "2506530":{"name":"It Has My Face","antiCheat":["VAC"],"onlineOnly":true},
@@ -862,7 +863,7 @@
 "2646460":{"name":"Soulmask","antiCheat":["VAC"],"onlineOnly":true},
 "2649560":{"name":"Persona 6","denuvo":true},
 "2668080":{"name":"Snowbreak: Containment Zone (ROW/INTL)","antiCheat":["Seasun Protect"],"onlineOnly":true},
-"2669320":{"name":"EA SPORTS FC™ 25","antiCheat":["EA Javelin"]},
+"2669320":{"name":"EA SPORTS FC™ 25","denuvo":true,"antiCheat":["EA Javelin"]},
 "2679460":{"name":"Metaphor: ReFantazio","denuvo":true},
 "2680010":{"name":"The First Berserker: Khazan","denuvo":true},
 "2682580":{"name":"DUCKSIDE","antiCheat":["BattlEye","Easy Anti-Cheat"]},
